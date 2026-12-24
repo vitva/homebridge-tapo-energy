@@ -1,0 +1,73 @@
+{
+  "pluginAlias": "TapoEnergy",
+  "pluginType": "platform",
+  "singular": true,
+  "customUi": true,
+  "headerDisplay": "Collects local Tapo readings and publishes one virtual electricity-company meter to Apple Home using Matter ElectricalMeter, following the Evergy model.",
+  "schema": {
+    "type": "object",
+    "required": [
+      "email",
+      "password"
+    ],
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Tapo Energy"
+      },
+      "email": {
+        "title": "Tapo account email",
+        "type": "string",
+        "description": "Email used by the Tapo app."
+      },
+      "password": {
+        "title": "Tapo account password",
+        "type": "string",
+        "format": "password",
+        "description": "Used only for local KLAP authentication."
+      },
+      "hosts": {
+        "title": "Known device IP addresses",
+        "type": "string",
+        "description": "Optional. IP addresses separated by commas or new lines."
+      },
+      "pollSeconds": {
+        "title": "Polling interval (seconds)",
+        "type": "integer",
+        "default": 30,
+        "minimum": 10,
+        "maximum": 600
+      },
+      "sweep": {
+        "title": "Scan local /24 network",
+        "type": "boolean",
+        "default": false
+      },
+      "publishPower": {
+        "title": "Publish current power in Apple Home",
+        "type": "boolean",
+        "default": true,
+        "description": "Publish the sum of current power readings from compatible Tapo devices."
+      },
+      "publishEnergy": {
+        "title": "Publish cumulative energy in Apple Home",
+        "type": "boolean",
+        "default": true,
+        "description": "Publish the sum of persistent cumulative energy counters from all Tapo devices."
+      },
+      "companyName": {
+        "title": "Virtual electricity company",
+        "type": "string",
+        "default": "Tapo Energy",
+        "description": "Company name shown as the manufacturer of the virtual electricity meter."
+      },
+      "meterName": {
+        "title": "Virtual electricity meter name",
+        "type": "string",
+        "default": "Electricity",
+        "description": "Name of the single aggregate electricity meter shown in Apple Home."
+      }
+    }
+  }
+}

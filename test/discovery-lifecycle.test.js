@@ -1,0 +1,73 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { EventEmitter } = require('node:events');
+const { TapoEnergyPlatform } = require('../platform');
+
+function makePlatform() {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-discovery-'));
+  const events = new EventEmitter();
+  const api = { user: { storagePath: () => directory }, on: events.on.bind(events) };
+  const log = { error(){}, warn(){}, info(){}, debug(){} };
+  const platform = new TapoEnergyPlatform(log, { email: 'test@example.invalid', password: 'test' }, api);
+  platform.readDevice = async dev => {
+    dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
+    dev.counter = platform.store.counter(dev.id);
+    dev.totalWh = dev.counter.update(dev.reading);
+    platform.store.record(dev.id, dev.reading, dev.totalWh);
+  };
+  platform.syncMatter = async () => {};
+  return { platform, directory };
+}
+
+const device = (ip, id = 'device-001') => ({
+  id, ip, mac: 'AA:BB:CC:DD:EE:FF', model: 'P110', type: 'SMART.TAPOPLUG',
+  protocol: 'klap', port: 80, nickname: 'Test plug',
+});
+
+test('newly discovered KLAP devices enter the shared registry and persistent device list', async t => {
+  const { platform, directory } = makePlatform();
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  platform.discover = async () => [device('192.168.1.20')];
+
+  await platform.poll();
+
+  assert.equal(platform.devices.size, 1);
+  assert.equal(platform.devices.get('device-001').ip, '192.168.1.20');
+  const saved = JSON.parse(fs.readFileSync(platform.deviceCacheFile, 'utf8'));
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].id, 'device-001');
+});
+
+test('rediscovery updates a device IP without creating a duplicate; temporary absence does not erase its counter', async t => {
+  const { platform, directory } = makePlatform();
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  let discovered = [device('192.168.1.20')];
+  const discoveryCalls = [];
+  platform.discover = async options => {
+    discoveryCalls.push(options);
+    return discovered;
+  };
+
+  await platform.poll();
+  const original = platform.devices.get('device-001');
+  let hostUpdate;
+  original.transport.setHost = host => { hostUpdate = host; };
+
+  discovered = [];
+  await platform.poll();
+  assert.equal(platform.devices.size, 1);
+  assert.equal(platform.store.counter('device-001').totalWh, 20);
+
+  discovered = [device('192.168.1.35')];
+  await platform.poll();
+  assert.equal(platform.devices.size, 1);
+  assert.equal(platform.devices.get('device-001'), original);
+  assert.equal(platform.devices.get('device-001').ip, '192.168.1.35');
+  assert.equal(hostUpdate, '192.168.1.35');
+  assert.equal(platform.store.counter('device-001').totalWh, 20);
+  assert.ok(discoveryCalls[1].hosts.includes('192.168.1.20'));
+});

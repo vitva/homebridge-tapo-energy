@@ -1,0 +1,114 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { TapoEnergyPlatform } = require('../platform');
+
+function makePlatform(config = {}, storagePath = '/tmp/tapo-energy-test') {
+  const events = new EventEmitter();
+  const calls = { registered: [], updated: [], removed: [] };
+  const api = {
+    user: { storagePath: () => storagePath },
+    on: events.on.bind(events),
+    matter: {
+      deviceTypes: { ElectricalMeter: 'ElectricalMeter' },
+      registerPlatformAccessories: async (...args) => calls.registered.push(args),
+      updateAccessoryState: async (...args) => calls.updated.push(args),
+      unregisterPlatformAccessories: async (...args) => calls.removed.push(args),
+    },
+    hap: { uuid: { generate: s => `uuid:${s}` } },
+  };
+  const log = { error(){}, warn(){}, info(){}, debug(){} };
+  const platform = new TapoEnergyPlatform(log, config, api);
+  return { platform, calls };
+}
+
+test('reads actual KLAP energy and live electrical telemetry without changing the transport path', async () => {
+  const { platform } = makePlatform();
+  const calls = [];
+  const dev = {
+    id: 'dev-envelope', ip: '192.0.2.10', protocol: 'klap', model: 'P110', mac: 'AA:BB',
+    transport: { send: async request => {
+      calls.push(request.method);
+      if (request.method === 'get_device_info') return { error_code: 0, result: { nickname: 'VGVzdCBwbHVn' } };
+      if (request.method === 'get_energy_usage') return { error_code: 0, result: { current_power: 12500, today_energy: 321, today_energy_mwh: 321456, month_energy: 4321, month_energy_mwh: 4321456 } };
+      return { error_code: 0, result: { voltage_mv: 230400, current_ma: 543, power_mw: 12500 } };
+    } },
+  };
+  await platform.readDevice(dev);
+  assert.deepEqual(calls, ['get_device_info', 'get_energy_usage', 'get_emeter_data']);
+  assert.equal(dev.name, 'Test plug');
+  assert.deepEqual(dev.reading, { watts: 12.5, voltage: 230.4, current: 0.543, todayWh: 321.456, monthWh: 4321.456 });
+  assert.equal(dev.totalWh, 4321.456);
+});
+
+test('does not treat a KLAP error envelope as valid telemetry', async () => {
+  const { platform } = makePlatform();
+  const dev = { id: 'dev-error', model: 'P110', transport: { send: async () => ({ error_code: -1501, result: {} }) } };
+  await platform.readDevice(dev);
+  assert.equal(dev.reading, null);
+});
+
+test('checks Homebridge Matter enablement and supports API versions without isMatterEnabled', async () => {
+  const { platform, calls } = makePlatform();
+  platform.api.isMatterEnabled = undefined;
+  assert.equal(platform.matterEnabled(), true);
+  platform.store.counter('dev-a').update({ todayWh: 1, monthWh: 10 });
+  platform.devices.set('dev-a', { id: 'dev-a', powerCapable: true, reading: { watts: 1 } });
+  await platform.syncMatter();
+  assert.equal(calls.registered.length, 1);
+});
+
+test('keeps individual device counters and publishes a single aggregate meter after a device is offline', async () => {
+  const { platform, calls } = makePlatform();
+  const counter = platform.store.counter('dev-a');
+  counter.update({ todayWh: 5, monthWh: 50 });
+  platform.devices.set('dev-a', { id: 'dev-a', protocol: 'klap', powerCapable: true });
+  await platform.syncMatter();
+  assert.equal(calls.registered.length, 1);
+  assert.equal(calls.registered[0][2][0].clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 50000);
+  assert.equal(calls.removed.length, 0);
+});
+
+test('prefers live emeter power over stale zero current_power', async () => {
+  const { platform } = makePlatform();
+  const dev = {
+    id: 'dev-live-power', ip: '192.0.2.11', protocol: 'klap', model: 'P110',
+    transport: { send: async request => {
+      if (request.method === 'get_device_info') return { error_code: 0, result: { nickname: 'Live plug' } };
+      if (request.method === 'get_energy_usage') return { error_code: 0, result: { current_power: 0, today_energy_mwh: 1000, month_energy_mwh: 5000 } };
+      return { error_code: 0, result: { power_mw: 897700, voltage_mv: 223300, current_ma: 4011 } };
+    } },
+  };
+  await platform.readDevice(dev);
+  assert.equal(dev.reading.watts, 897.7);
+  assert.equal(dev.powerCapable, true);
+});
+
+test('writes a read-only dashboard snapshot with aggregate and per-device telemetry', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-dashboard-'));
+  try {
+    const { platform } = makePlatform({}, directory);
+    const counter = platform.store.counter('plug-a');
+    counter.update({ todayWh: 25, monthWh: 125 });
+    platform.devices.set('plug-a', {
+      id: 'plug-a', name: 'Kitchen', model: 'P110', ip: '192.0.2.20',
+      powerCapable: true, lastSeen: '2026-12-24T10:00:00.000Z',
+      reading: { watts: 850, voltage: 230, current: 3.7, todayWh: 25, monthWh: 125 },
+      totalWh: 125,
+    });
+    platform.writeDashboardSnapshot();
+    const snapshot = JSON.parse(fs.readFileSync(path.join(directory, 'tapo-energy', 'dashboard.json'), 'utf8'));
+    assert.equal(snapshot.totals.deviceCount, 1);
+    assert.equal(snapshot.totals.onlineCount, 1);
+    assert.equal(snapshot.totals.activePowerW, 850);
+    assert.equal(snapshot.totals.totalWh, 125);
+    assert.equal(snapshot.devices[0].name, 'Kitchen');
+    assert.equal(snapshot.devices[0].current, 3.7);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

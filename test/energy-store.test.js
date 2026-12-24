@@ -1,0 +1,89 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { EnergyStore } = require('../src/energy-store');
+
+function withStore(run) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-'));
+  try {
+    run(new EnergyStore(directory, { warn() {}, error() {} }), directory);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test('integrates samples and stores per-device plus combined period totals', () => {
+  withStore((store) => {
+    const start = new Date(2026, 10, 25, 12).getTime();
+    store.recordPower('plug-1', 100, start, { name: 'Plug 1', model: 'P110M' });
+    store.recordPower('plug-2', 50, start, { name: 'Plug 2', model: 'S112' });
+    store.recordPower('plug-1', 100, start + 60 * 60 * 1000);
+    store.recordPower('plug-2', 50, start + 60 * 60 * 1000);
+
+    const summary = store.getSummary();
+    assert.equal(summary.totals.daily['2026-11-25'], 150);
+    assert.equal(summary.devices['plug-1'].totals.daily['2026-11-25'], 100);
+    assert.equal(summary.devices['plug-2'].totals.monthly['2026-11'], 50);
+    assert.equal(summary.devices['plug-1'].energyWh, 100);
+    assert.equal(summary.devices['plug-2'].energyWh, 50);
+    assert.equal(summary.devices['plug-1'].name, 'Plug 1');
+  });
+});
+
+test('ignores invalid IDs and negative/non-finite power readings', () => {
+  withStore((store) => {
+    const now = Date.now();
+    store.recordPower('', 10, now);
+    store.recordPower('plug-1', -1, now);
+    store.recordPower('plug-1', Number.NaN, now);
+    assert.equal(Object.keys(store.getSummary().devices).length, 0);
+  });
+});
+
+test('persists and reloads device-level and combined history', () => {
+  withStore((store, directory) => {
+    const start = new Date(2026, 10, 25, 12).getTime();
+    store.recordPower('plug-1', 200, start);
+    store.recordPower('plug-1', 200, start + 30 * 60 * 1000);
+
+    const reloaded = new EnergyStore(directory, { warn() {}, error() {} });
+    const summary = reloaded.getSummary();
+    assert.equal(summary.totals.daily['2026-11-25'], 100);
+    assert.equal(summary.devices['plug-1'].totals.daily['2026-11-25'], 100);
+  });
+});
+
+test('loads legacy version 1 data and upgrades it in memory', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'tapo-energy-history.json'), JSON.stringify({
+      version: 1,
+      devices: { old: { powerW: 10, timestamp: 1, energyWh: 4 } },
+      totals: { daily: {}, monthly: {}, yearly: {} }
+    }));
+    const store = new EnergyStore(directory, { warn() {}, error() {} });
+    assert.equal(store.getSummary().version, 2);
+    assert.deepEqual(store.getSummary().devices.old.totals, { daily: {}, monthly: {}, yearly: {} });
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('marks removed devices inactive without deleting their historical totals', () => {
+  withStore((store) => {
+    const start = new Date(2026, 10, 25, 12).getTime();
+    store.recordPower('plug-1', 100, start);
+    store.recordPower('plug-1', 100, start + 60 * 60 * 1000);
+    store.recordPower('plug-2', 50, start);
+    store.setActiveDevices(['plug-2']);
+    const summary = store.getSummary();
+    assert.equal(summary.devices['plug-1'].active, false);
+    assert.equal(summary.devices['plug-2'].active, true);
+    assert.equal(summary.devices['plug-1'].energyWh, 100);
+    assert.equal(summary.totals.daily['2026-11-25'], 100);
+  });
+});

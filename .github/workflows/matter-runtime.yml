@@ -1,0 +1,152 @@
+name: Matter runtime integration
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  matter-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install Homebridge and local test plugins
+        run: |
+          mkdir -p "$RUNNER_TEMP/homebridge-runtime"
+          npm install --prefix "$RUNNER_TEMP/homebridge-runtime" --ignore-scripts \
+            homebridge@^2.5.0 \
+            "$GITHUB_WORKSPACE" \
+            "$GITHUB_WORKSPACE/test/fixtures/matter-runtime-verifier" \
+            @matter/nodejs-shell@0.18.2
+      - name: Prepare isolated Homebridge instance and persisted Tapo counter
+        run: |
+          export HB_STORAGE="$RUNNER_TEMP/homebridge-storage"
+          mkdir -p "$HB_STORAGE/tapo-energy"
+          cat > "$HB_STORAGE/config.json" <<JSON
+          {
+            "bridge": {
+              "name": "Tapo Energy Matter CI",
+              "username": "CC:22:3D:E3:CE:30",
+              "port": 51826,
+              "pin": "548-25-187",
+              "matter": { "port": 5540 }
+            },
+            "platforms": [
+              {
+                "platform": "TapoEnergy",
+                "name": "Tapo Energy",
+                "email": "matter-ci@example.invalid",
+                "password": "not-a-real-account-password",
+                "pollSeconds": 120
+              },
+              {
+                "platform": "MatterRuntimeVerifier",
+                "resultFile": "$HB_STORAGE/matter-runtime-result.json"
+              }
+            ]
+          }
+          JSON
+          cat > "$HB_STORAGE/tapo-energy/energy.json" <<'JSON'
+          {
+            "savedAt": "2026-12-24T00:00:00.000Z",
+            "devices": {
+              "CI-ENERGY-METER": {
+                "totalWh": 1234.5,
+                "lastToday": 12,
+                "lastTodayKey": "2026-12-24",
+                "todayHighWatermark": 12,
+                "lastMonth": 34,
+                "lastMonthKey": "2026-12",
+                "monthHighWatermark": 34,
+                "started": true
+              }
+            },
+            "rows": []
+          }
+          JSON
+      - name: Start real Homebridge Matter server and verify accessory state
+        shell: bash
+        run: |
+          set -euo pipefail
+          HB_STORAGE="$RUNNER_TEMP/homebridge-storage"
+          HB_BIN="$RUNNER_TEMP/homebridge-runtime/node_modules/.bin/homebridge"
+          LOG="$RUNNER_TEMP/homebridge-matter.log"
+          RESULT="$HB_STORAGE/matter-runtime-result.json"
+
+          "$HB_BIN" -U "$HB_STORAGE" -P "$RUNNER_TEMP/homebridge-runtime/node_modules" >"$LOG" 2>&1 &
+          HB_PID=$!
+          cleanup() {
+            kill -TERM "$HB_PID" 2>/dev/null || true
+            for _ in $(seq 1 10); do
+              if ! kill -0 "$HB_PID" 2>/dev/null; then
+                wait "$HB_PID" 2>/dev/null || true
+                return
+              fi
+              sleep 0.5
+            done
+            kill -KILL "$HB_PID" 2>/dev/null || true
+            wait "$HB_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for _ in $(seq 1 80); do
+            if [[ -f "$RESULT" ]]; then
+              break
+            fi
+            if ! kill -0 "$HB_PID" 2>/dev/null; then
+              echo "Homebridge exited before Matter verification completed."
+              cat "$LOG"
+              exit 1
+            fi
+            sleep 0.5
+          done
+
+          echo "=== Homebridge Matter runtime log ==="
+          cat "$LOG"
+          test -f "$RESULT"
+          grep -q "Registered virtual Matter electricity account" "$LOG"
+          grep -q "MATTER_RUNTIME_VERIFICATION_PASS" "$LOG"
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (r.error) throw new Error(r.error);
+            if (r.initialEnergyMWh !== 1234500) throw new Error("Initial energy mismatch");
+            if (r.updatedEnergyMWh !== 1235500) throw new Error("Updated energy mismatch");
+            if (r.updatedPowerMilliwatts !== 42000) throw new Error("Updated power mismatch");
+            if (r.unavailableVoltage !== null || r.unavailableCurrent !== null) {
+              throw new Error("Unavailable electrical values were not preserved as null");
+            }
+            console.log("Real Homebridge Matter API registration, state readback, updates and null handling passed.");
+          ' "$RESULT"
+
+          # Commission an independent Matter controller over the local IP path,
+          # then read the two measurement clusters from the actual Matter node.
+          PAIR_CODE="$(grep -m1 -oE 'Manual Pairing Code: [0-9-]+' "$LOG" | sed 's/.*: //')"
+          DEVICE_IP="$(ip -4 route get 1.1.1.1 | awk '{print $7; exit}')"
+          MATTER_SHELL="$RUNNER_TEMP/homebridge-runtime/node_modules/.bin/matter-shell"
+          CONTROLLER_LOG="$RUNNER_TEMP/matter-controller.log"
+          test -n "$PAIR_CODE"
+          test -n "$DEVICE_IP"
+          {
+            printf 'commission pair 5000 %s 5540 --pairing-code %s\n' "$DEVICE_IP" "$PAIR_CODE"
+            sleep 15
+            printf 'nodes list\n'
+            sleep 2
+            printf 'nodes connect 5000\n'
+            sleep 8
+            printf 'attributes by-id 0x91 read 0x1 5000 2\n'
+            sleep 4
+            printf 'attributes by-id 0x90 read 0x8 5000 2\n'
+            sleep 4
+            printf 'exit\n'
+          } | timeout 90s "$MATTER_SHELL" 1 >"$CONTROLLER_LOG" 2>&1
+
+          echo "=== Independent Matter controller log ==="
+          cat "$CONTROLLER_LOG"
+          ! grep -q "ERROR: Could not get attribute" "$CONTROLLER_LOG"
+          grep -Eiq 'CumulativeEnergyImported.*1235500|1235500.*CumulativeEnergyImported' "$CONTROLLER_LOG"
+          grep -Eiq 'ActivePower.*42000|42000.*ActivePower' "$CONTROLLER_LOG"
+          echo "Independent Matter controller commissioned the bridge and read cumulative energy (mWh) and active power (mW)."

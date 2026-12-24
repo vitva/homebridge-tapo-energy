@@ -1,0 +1,5 @@
+This project contains adapted code from:
+- pirates-killer/homebridge-tapo-hub, Copyright its contributors, Apache License 2.0 (KLAP transport and Tapo UDP discovery).
+- tech4life2015/homebridge-evergy, Copyright its contributors, Apache License 2.0 (Matter ElectricalMeter registration pattern).
+
+Modifications: extracted the local Tapo KLAP/discovery path into a standalone plugin and connected its energy readings to Matter ElectricalMeter publication with persistent local counters and CSV history.

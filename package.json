@@ -1,0 +1,48 @@
+{
+  "name": "homebridge-tapo-energy",
+  "displayName": "Tapo Energy Local Edition",
+  "version": "0.1.9",
+  "description": "Local Tapo KLAP energy monitoring for Apple Home through Matter ElectricalMeter. No Tapo cloud required.",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "platform.js",
+    "lib",
+    "config.schema.json",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "homebridge-ui/"
+  ],
+  "engines": {
+    "node": "^20.18.0 || ^22.12.0 || ^24.0.0 || ^26.0.0",
+    "homebridge": "^2.5.0"
+  },
+  "keywords": [
+    "homebridge-plugin",
+    "homebridge",
+    "tapo",
+    "tp-link",
+    "energy",
+    "electricity",
+    "matter",
+    "supports-matter"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm test"
+  },
+  "dependencies": {
+    "@homebridge/plugin-ui-utils": "^2.2.6"
+  },
+  "pluginType": "platform",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vitva/homebridge-tapo-energy.git"
+  },
+  "homepage": "https://github.com/vitva/homebridge-tapo-energy",
+  "bugs": {
+    "url": "https://github.com/vitva/homebridge-tapo-energy/issues"
+  }
+}

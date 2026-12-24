@@ -1,0 +1,13 @@
+{
+  "name": "homebridge-matter-runtime-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": ">=22",
+    "homebridge": "^2.5.0"
+  },
+  "keywords": [
+    "homebridge-plugin"
+  ]
+}

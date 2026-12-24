@@ -1,0 +1,332 @@
+<div class="container-fluid p-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h3 class="mb-1">Tapo Energy</h3>
+      <div class="text-muted small">Локальная статистика устройств и общий счётчик электроэнергии</div>
+    </div>
+    <button id="refresh" class="btn btn-outline-primary" type="button">Обновить</button>
+  </div>
+
+  <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
+  <section id="dashboard" hidden>
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Текущая мощность</div><div class="fs-3 fw-semibold" id="power">—</div><div class="small text-muted" id="power-note"></div></div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Накопленная энергия</div><div class="fs-3 fw-semibold" id="total">—</div><div class="small text-muted">По сохранённым счётчикам</div></div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">За сегодня</div><div class="fs-3 fw-semibold" id="today">—</div><div class="small text-muted">Сумма устройств</div></div></div></div>
+      <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">За месяц</div><div class="fs-3 fw-semibold" id="month">—</div><div class="small text-muted">Сумма устройств</div></div></div></div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
+      <div><h5 class="mb-1">История потребления</h5><div class="small text-muted" id="history-summary">—</div></div>
+      <div class="d-flex flex-wrap gap-2">
+        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option></select></div>
+        <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Вся установка</option></select></div>
+        <div><label class="form-label small mb-1">&nbsp;</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Экспорт CSV</button></div>
+      </div>
+    </div>
+    <div class="card mb-4"><div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><span class="small text-muted">Мощность, W</span><strong id="period-energy">—</strong></div>
+      <div id="chart" role="img" aria-label="График мощности за выбранный период"></div>
+      <div class="small text-muted mt-2" id="chart-caption">История строится по фактическим записям локального архива.</div>
+    </div></div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+      <div><h5 class="mb-1">Устройства</h5><div class="small text-muted" id="device-count">—</div></div>
+      <div class="small text-muted" id="updated">—</div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead><tr><th>Устройство</th><th>Модель / IP</th><th>Связь</th><th class="text-end">Мощность</th><th class="text-end">Напряжение</th><th class="text-end">Ток</th><th class="text-end">Сегодня</th><th class="text-end">Месяц</th><th class="text-end">Всего</th></tr></thead>
+        <tbody id="devices"></tbody>
+      </table>
+    </div>
+    <div class="small text-muted mt-2">История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.</div>
+  </section>
+
+  <hr class="my-4">
+  <h5>Настройки плагина</h5>
+  <p class="text-muted small">Ниже — штатная форма Homebridge для учётной записи Tapo, интервала опроса и параметров Matter.</p>
+  <div id="settings-form"></div>
+</div>
+
+<style>
+#chart svg{display:block;width:100%;height:auto;min-height:180px}
+#chart .axis{stroke:var(--bs-border-color);stroke-width:1}
+#chart .line{fill:none;stroke:var(--bs-primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#chart .point{fill:var(--bs-primary)}
+#chart .chart-label{fill:var(--bs-secondary-color);font-size:11px}
+#devices td{white-space:nowrap}
+#devices td:first-child{white-space:normal;min-width:120px}
+</style>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fmt = (value, digits = 2) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('ru-RU', { maximumFractionDigits: digits });
+  const kwh = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : fmt(Number(value) / 1000, 3) + ' kWh';
+  let dashboard = null;
+
+  function message(text, type = 'secondary') {
+    const node = $('status');
+    node.textContent = text;
+    node.className = 'alert alert-' + type;
+    node.hidden = false;
+  }
+
+  function cell(tr, value, className = '') {
+    const td = document.createElement('td');
+    td.textContent = value;
+    if (className) td.className = className;
+    tr.appendChild(td);
+  }
+
+  function renderDevices(data) {
+    const body = $('devices');
+    body.replaceChildren();
+    const devices = [...(data.devices || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ru'));
+    const selected = $('device-filter').value;
+    const known = new Set(devices.map(d => d.id));
+    if (selected && !known.has(selected)) $('device-filter').value = '';
+    const filter = $('device-filter');
+    const old = filter.value;
+    filter.replaceChildren(new Option('Вся установка', ''));
+    for (const device of devices) filter.add(new Option(device.name + (device.ip ? ' · ' + device.ip : ''), device.id));
+    filter.value = known.has(old) ? old : '';
+
+    for (const device of devices) {
+      const tr = document.createElement('tr');
+      cell(tr, device.name || device.id);
+      cell(tr, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
+      const status = device.online ? 'В сети' : (device.lastError ? 'Ошибка связи' : 'Нет данных');
+      cell(tr, status, device.online ? 'text-success' : 'text-warning');
+      cell(tr, Number.isFinite(device.watts) ? fmt(device.watts, 1) + ' W' : '—', 'text-end');
+      cell(tr, Number.isFinite(device.voltage) ? fmt(device.voltage, 1) + ' V' : '—', 'text-end');
+      cell(tr, Number.isFinite(device.current) ? fmt(device.current, 3) + ' A' : '—', 'text-end');
+      cell(tr, kwh(device.todayWh), 'text-end');
+      cell(tr, kwh(device.monthWh), 'text-end');
+      cell(tr, kwh(device.totalWh), 'text-end');
+      body.appendChild(tr);
+    }
+    $('device-count').textContent = devices.length + ' устройств · ' + (data.totals?.onlineCount || 0) + ' на связи';
+  }
+
+  function renderDashboard(data) {
+    dashboard = data;
+    $('dashboard').hidden = false;
+    $('status').hidden = true;
+    const totals = data.totals || {};
+    $('power').textContent = Number.isFinite(totals.activePowerW) ? fmt(totals.activePowerW, 1) + ' W' : 'Недоступна';
+    $('power-note').textContent = totals.powerComplete ? 'Все измерители мощности на связи' : 'Нет полного набора актуальных показаний';
+    $('total').textContent = kwh(totals.totalWh);
+    $('today').textContent = kwh(totals.todayWh);
+    $('month').textContent = kwh(totals.monthWh);
+    $('updated').textContent = data.updatedAt ? 'Обновлено: ' + new Date(data.updatedAt).toLocaleString('ru-RU') : 'Ожидаем первый опрос';
+    renderDevices(data);
+  }
+
+  function renderChart(result) {
+    const host = $('chart');
+    host.replaceChildren();
+    const points = (result.points || []).filter(p => Number.isFinite(p.watts));
+    $('period-energy').textContent = 'За период: ' + kwh(result.energyWh);
+    $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей в архиве';
+    if (points.length < 2) {
+      host.textContent = 'Пока недостаточно исторических данных для графика.';
+      return;
+    }
+    const width = 900, height = 240, left = 54, right = 18, top = 14, bottom = 34;
+    const values = points.map(p => Math.max(0, p.watts));
+    const max = Math.max(1, ...values) * 1.12;
+    const x = i => left + i * (width - left - right) / (points.length - 1);
+    const y = value => height - bottom - value / max * (height - top - bottom);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    for (let i = 0; i <= 4; i++) {
+      const yy = top + i * (height - top - bottom) / 4;
+      const line = document.createElementNS(svg.namespaceURI, 'line');
+      line.setAttribute('x1', left); line.setAttribute('x2', width - right);
+      line.setAttribute('y1', yy); line.setAttribute('y2', yy); line.setAttribute('class', 'axis');
+      svg.appendChild(line);
+      const label = document.createElementNS(svg.namespaceURI, 'text');
+      label.setAttribute('x', left - 8); label.setAttribute('y', yy + 4);
+      label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-label');
+      label.textContent = fmt(max * (4 - i) / 4, 0);
+      svg.appendChild(label);
+    }
+    const poly = document.createElementNS(svg.namespaceURI, 'polyline');
+    poly.setAttribute('class', 'line');
+    poly.setAttribute('points', values.map((v, i) => x(i) + ',' + y(v)).join(' '));
+    svg.appendChild(poly);
+    const first = document.createElementNS(svg.namespaceURI, 'text');
+    first.setAttribute('x', left); first.setAttribute('y', height - 8); first.setAttribute('class', 'chart-label');
+    first.textContent = new Date(points[0].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    svg.appendChild(first);
+    const last = document.createElementNS(svg.namespaceURI, 'text');
+    last.setAttribute('x', width - right); last.setAttribute('y', height - 8); last.setAttribute('text-anchor', 'end'); last.setAttribute('class', 'chart-label');
+    last.textContent = new Date(points[points.length - 1].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    svg.appendChild(last);
+    host.appendChild(svg);
+  }
+
+  async function refreshDashboard(loadHistory = false) {
+    $('refresh').disabled = true;
+    try {
+      const data = await homebridge.request('/dashboard');
+      renderDashboard(data);
+      if (loadHistory) await refreshHistory();
+    } catch (error) {
+      message('Не удалось получить статистику: ' + error.message, 'danger');
+    } finally {
+      $('refresh').disabled = false;
+    }
+  }
+
+  async function refreshHistory() {
+    try {
+      const result = await homebridge.request('/history', { range: $('period').value, deviceId: $('device-filter').value });
+      renderChart(result);
+    } catch (error) {
+      $('chart').textContent = 'Ошибка чтения истории: ' + error.message;
+    }
+  }
+
+  async function exportCsv() {
+    $('export').disabled = true;
+    try {
+      const result = await homebridge.request('/export', { range: $('period').value, deviceId: $('device-filter').value });
+      const blob = new Blob([result.csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = result.filename || 'tapo-energy-history.csv';
+      document.body.appendChild(link); link.click(); link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      homebridge.toast.error('Не удалось экспортировать историю: ' + error.message);
+    } finally {
+      $('export').disabled = false;
+    }
+  }
+
+
+  async function renderSettingsForm() {
+    const host = $('settings-form');
+    host.replaceChildren();
+    const loading = document.createElement('div');
+    loading.className = 'text-muted small';
+    loading.textContent = 'Загрузка настроек…';
+    host.appendChild(loading);
+
+    try {
+      const [blocks, pluginSchema] = await Promise.all([
+        homebridge.getPluginConfig(),
+        homebridge.getPluginConfigSchema(),
+      ]);
+      const properties = pluginSchema?.schema?.properties || {};
+      if (!Object.keys(properties).length) throw new Error('В config.schema.json не найдены поля настроек');
+
+      const configBlocks = Array.isArray(blocks) ? blocks : [];
+      const alias = pluginSchema.pluginAlias || 'TapoEnergy';
+      let configIndex = configBlocks.findIndex(block => block && block.platform === alias);
+      if (configIndex < 0 && configBlocks.length) configIndex = 0;
+      const original = configIndex >= 0 ? { ...configBlocks[configIndex] } : { platform: alias };
+      const controls = new Map();
+      const form = document.createElement('form');
+      form.className = 'vstack gap-3';
+
+      for (const [key, definition] of Object.entries(properties)) {
+        if (key === '_bridge') continue;
+        const group = document.createElement('div');
+        group.className = definition.type === 'boolean' ? 'form-check' : 'mb-1';
+        const label = document.createElement('label');
+        label.className = definition.type === 'boolean' ? 'form-check-label' : 'form-label';
+        label.textContent = definition.title || key;
+        const input = document.createElement('input');
+        input.id = 'tapo-setting-' + key;
+        input.name = key;
+        input.className = definition.type === 'boolean' ? 'form-check-input' : 'form-control';
+        const value = Object.prototype.hasOwnProperty.call(original, key) ? original[key] : definition.default;
+        if (definition.type === 'boolean') {
+          input.type = 'checkbox';
+          input.checked = value === true;
+          label.htmlFor = input.id;
+          group.append(input, label);
+        } else {
+          input.type = definition.format === 'password' ? 'password' : (definition.type === 'integer' || definition.type === 'number' ? 'number' : 'text');
+          if (input.type === 'number') {
+            input.step = definition.type === 'integer' ? '1' : 'any';
+            if (Number.isFinite(definition.minimum)) input.min = String(definition.minimum);
+            if (Number.isFinite(definition.maximum)) input.max = String(definition.maximum);
+          }
+          input.value = value === undefined || value === null ? '' : String(value);
+          input.required = (pluginSchema.schema.required || []).includes(key) || definition.required === true;
+          label.htmlFor = input.id;
+          group.append(label, input);
+        }
+        if (definition.description) {
+          const help = document.createElement('div');
+          help.className = 'form-text';
+          help.textContent = definition.description;
+          group.appendChild(help);
+        }
+        controls.set(key, { input, definition });
+        form.appendChild(group);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'd-flex align-items-center gap-2';
+      const save = document.createElement('button');
+      save.type = 'submit';
+      save.className = 'btn btn-primary';
+      save.textContent = 'Сохранить настройки';
+      const note = document.createElement('span');
+      note.className = 'small text-muted';
+      note.textContent = 'Авторизация Tapo сохраняется в конфигурации Homebridge.';
+      actions.append(save, note);
+      form.appendChild(actions);
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        save.disabled = true;
+        try {
+          const updated = { ...original, platform: original.platform || alias };
+          for (const [key, control] of controls) {
+            const { input, definition } = control;
+            if (definition.type === 'boolean') updated[key] = input.checked;
+            else if (definition.type === 'integer' || definition.type === 'number') {
+              if (input.value.trim() === '') delete updated[key];
+              else updated[key] = Number(input.value);
+            } else updated[key] = input.value;
+          }
+          const nextBlocks = [...configBlocks];
+          if (configIndex >= 0) nextBlocks[configIndex] = updated;
+          else nextBlocks.push(updated);
+          await homebridge.updatePluginConfig(nextBlocks);
+          await homebridge.savePluginConfig();
+          homebridge.toast.success('Настройки Tapo Energy сохранены');
+        } catch (error) {
+          homebridge.toast.error('Не удалось сохранить настройки: ' + error.message);
+        } finally {
+          save.disabled = false;
+        }
+      });
+
+      host.replaceChildren(form);
+    } catch (error) {
+      host.textContent = 'Не удалось загрузить форму настроек: ' + error.message;
+      host.className = 'alert alert-danger';
+    }
+  }
+
+  $('refresh').addEventListener('click', () => refreshDashboard(true));
+  $('period').addEventListener('change', refreshHistory);
+  $('device-filter').addEventListener('change', refreshHistory);
+  $('export').addEventListener('click', exportCsv);
+
+  homebridge.addEventListener('ready', () => {
+    renderSettingsForm();
+    refreshDashboard(true);
+    setInterval(() => refreshDashboard(false), 15000);
+    setInterval(refreshHistory, 300000);
+  });
+})();
+</script>
