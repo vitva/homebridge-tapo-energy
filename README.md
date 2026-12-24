@@ -32,7 +32,7 @@ The dashboard reads a small atomic snapshot written by the polling process and t
 
 ## Install
 
-This is the **Local Edition** of Tapo Energy. It is a separate package from the cloud-based `homebridge-tapo-energy-monitor` project. Once published, install it from **Homebridge UI → Plugins** by searching for `homebridge-tapo-energy`, or with:
+This is the **Local Edition** of Tapo Energy. It is a separate package from the cloud-based `homebridge-tapo-energy-monitor` project. Install it from **Homebridge UI → Plugins** by searching for `homebridge-tapo-energy`, or with:
 
 ```sh
 npm install -g homebridge-tapo-energy
