@@ -38,6 +38,8 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
+**Latest release:** [Tapo Energy Local Edition v0.1.9](https://github.com/vitva/homebridge-tapo-energy/releases/tag/v0.1.9).
+
 For a locally transferred npm tarball:
 
 ```sh
