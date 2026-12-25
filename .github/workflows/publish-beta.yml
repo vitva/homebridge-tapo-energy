@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.23 publication with the sticky Y-axis fix
+# beta.24 publication with compact symmetric chart margins
 
 on:
   workflow_dispatch:
@@ -64,7 +64,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Verify this is the intended beta version
         run: |
-          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.23') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
+          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.24') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
       - name: Verify npm credentials
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
