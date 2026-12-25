@@ -1,0 +1,120 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { buildHistory, RANGE_CONFIG } = require('../lib/history-chart');
+
+const now = Date.parse('2026-12-25T12:00:00.000Z');
+const iso = value => new Date(value).toISOString();
+const row = (at, id, total) => ({
+  timestamp: iso(at), device_id: id, power_w: '0', lifetime_wh: String(total),
+});
+
+test('24-hour range creates 24 hourly energy buckets from cumulative deltas', () => {
+  const start = now - 23 * 60 * 60 * 1000;
+  const rows = [
+    row(start - 1000, 'a', 1000),
+    row(start + 10 * 3600000, 'a', 1100),
+    row(start + 11 * 3600000, 'a', 1125),
+    row(start + 23 * 3600000, 'a', 1200),
+  ];
+  const result = buildHistory(rows, { range: 'day', now });
+  assert.equal(result.points.length, 24);
+  assert.equal(result.points[10].energyWh, 100);
+  assert.equal(result.points[11].energyWh, 25);
+  assert.equal(result.points[23].energyWh, 75);
+  assert.equal(result.energyWh, 200);
+});
+
+test('daily and hourly bars align to calendar boundaries', () => {
+  const result = buildHistory([
+    row(now - 86400000, 'a', 100),
+    row(now - 1000, 'a', 110),
+  ], { range: 'day', now });
+  assert.equal(new Date(result.startAt).getMinutes(), 0);
+  assert.equal(new Date(result.startAt).getSeconds(), 0);
+  assert.equal(result.points.length, 24);
+  assert.equal(new Date(result.points[23].at).getMinutes(), 0);
+});
+
+test('7-day and 30-day ranges create one daily bar for every selected day', () => {
+  const week = buildHistory([
+    row(now - 8 * 86400000, 'a', 100),
+    row(now - 6 * 86400000, 'a', 110),
+    row(now - 2 * 86400000, 'a', 150),
+  ], { range: 'week', now });
+  const month = buildHistory([
+    row(now - 31 * 86400000, 'a', 100),
+    row(now - 29 * 86400000, 'a', 110),
+    row(now - 15 * 86400000, 'a', 140),
+    row(now - 1 * 86400000, 'a', 170),
+  ], { range: 'month', now });
+  assert.equal(week.points.length, 7);
+  assert.equal(week.energyWh, 50);
+  assert.equal(month.points.length, 30);
+  assert.equal(month.energyWh, 70);
+  assert.equal(week.bucketMs, 86400000);
+  assert.equal(month.bucketMs, 86400000);
+});
+
+test('multiple devices are summed without mixing their cumulative baselines', () => {
+  const rows = [
+    row(now - 2 * 86400000, 'a', 100),
+    row(now - 2 * 86400000, 'b', 500),
+    row(now - 1000, 'a', 150),
+    row(now - 1000, 'b', 530),
+  ];
+  const result = buildHistory(rows, { range: 'week', now });
+  assert.equal(result.energyWh, 80);
+  assert.equal(result.deviceEnergyWh.a, 50);
+  assert.equal(result.deviceEnergyWh.b, 30);
+});
+
+test('device filtering excludes other devices and retains its own baseline', () => {
+  const rows = [
+    row(now - 2 * 86400000, 'a', 100),
+    row(now - 2 * 86400000, 'b', 500),
+    row(now - 1000, 'a', 150),
+    row(now - 1000, 'b', 530),
+  ];
+  const result = buildHistory(rows, { range: 'week', deviceId: 'a', now });
+  assert.equal(result.energyWh, 50);
+  assert.deepEqual(Object.keys(result.deviceEnergyWh), ['a']);
+  assert.equal(result.sampleCount, 2);
+});
+
+test('empty buckets are null rather than fabricated zero readings', () => {
+  const result = buildHistory([
+    row(now - 2 * 86400000, 'a', 100),
+    row(now - 1000, 'a', 110),
+  ], { range: 'week', now });
+  assert.equal(result.points.length, 7);
+  assert.equal(result.points[0].energyWh, null);
+  assert.equal(result.points[6].energyWh, 10);
+});
+
+test('bucket with samples but no cumulative baseline is unknown, not zero', () => {
+  const result = buildHistory([
+    row(now - 1000, 'a', 100),
+  ], { range: 'week', now });
+  const latest = result.points[6];
+  assert.equal(latest.sampleCount, 1);
+  assert.equal(latest.deltaCount, 0);
+  assert.equal(latest.energyWh, null);
+});
+
+test('counter reset does not create negative energy or a false positive spike', () => {
+  const result = buildHistory([
+    row(now - 2 * 86400000, 'a', 500),
+    row(now - 86400000, 'a', 20),
+    row(now - 1000, 'a', 25),
+  ], { range: 'week', now });
+  assert.equal(result.energyWh, 5);
+});
+
+test('unknown range safely falls back to 24 hours', () => {
+  const result = buildHistory([row(now - 1000, 'a', 100)], { range: 'unknown', now });
+  assert.equal(result.range, 'day');
+  assert.equal(result.bucketMs, RANGE_CONFIG.day.bucketMs);
+  assert.equal(result.points.length, 24);
+});

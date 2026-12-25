@@ -1,21 +1,21 @@
 'use strict';
-// Shared layout rules for the 24-hour, 7-day, and 30-day history views.
-
+// Fixed bucket geometry for hourly and daily energy-consumption bars.
 (function (root) {
-  function getChartLayout(range, pointCount, viewportWidth = 900) {
+  function getChartLayout(range, viewportWidth = 900) {
     const settings = {
-      day: { pointSpacing: 12, tickEvery: 12 },
-      week: { pointSpacing: 18, tickEvery: 48 },
-      month: { pointSpacing: 10, tickEvery: 12 },
+      day: { bucketCount: 24, pointSpacing: 54, tickEvery: 2 },
+      week: { bucketCount: 7, pointSpacing: 112, tickEvery: 1 },
+      month: { bucketCount: 30, pointSpacing: 48, tickEvery: 2 },
     };
     const selected = settings[range] || settings.day;
-    const left = 56, right = 20;
-    const width = Math.max(viewportWidth, left + right + Math.max(1, pointCount - 1) * selected.pointSpacing);
+    const left = 64, right = 24;
+    const width = Math.max(viewportWidth, left + right + selected.bucketCount * selected.pointSpacing);
     return {
-      width, height: 270, left, right, top: 18, bottom: 58,
+      width, height: 300, left, right, top: 24, bottom: 66,
       tickEvery: selected.tickEvery,
       pointSpacing: selected.pointSpacing,
-      visiblePoints: Math.max(2, Math.floor((viewportWidth - left - right) / selected.pointSpacing) + 1),
+      bucketCount: selected.bucketCount,
+      visiblePoints: Math.max(1, Math.floor((viewportWidth - left - right) / selected.pointSpacing)),
     };
   }
   const api = { getChartLayout };
