@@ -69,8 +69,8 @@ test('server history endpoint reads the release CSV archive and export uses form
 
 test('export UI delegates the actual save to the platform-compatible downloader', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
-  assert.match(html, /<script src="csv-download\\.js"><\\/script>/);
-  assert.match(html, /await window\\.TapoCsvDownload\\.download\\(result\\.csv/);
+  assert.ok(html.includes('<script src="csv-download.js"></script>'));
+  assert.ok(html.includes('await window.TapoCsvDownload.download(result.csv'));
 });
 
 test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', async () => {
@@ -95,7 +95,7 @@ test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', 
   await download('Дата;Энергия\\n25.12.2026;123', 'tapo-energy-day.csv', fakeWindow);
   assert.equal(clicks.length, 1);
   assert.equal(clicks[0].download, 'tapo-energy-day.csv');
-  assert.match(clicks[0].href, /^data:text\\/csv;charset=utf-8;base64,/);
+  assert.ok(clicks[0].href.startsWith('data:text/csv;charset=utf-8;base64,'));
   assert.equal(appended.length, 1);
 });
 
