@@ -3,8 +3,8 @@
 (function (root) {
   function getChartLayout(range, viewportWidth = 900) {
     const settings = {
-      day: { bucketCount: 24, pointSpacing: 38, barWidth: 18, labelFontSize: 10, tickEvery: 1 },
-      week: { bucketCount: 7, pointSpacing: 68, barWidth: 24, labelFontSize: 11, tickEvery: 1 },
+      day: { bucketCount: 24, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
+      week: { bucketCount: 7, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
       month: { bucketCount: 30, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
     };
     const selected = settings[range] || settings.day;
