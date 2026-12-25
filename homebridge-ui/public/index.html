@@ -82,6 +82,7 @@
 #chart{color:var(--bs-body-color,#212529)}
 #chart .axis{stroke:var(--bs-body-color,#212529);stroke-opacity:.22;stroke-width:1}
 #chart .chart-label{fill:var(--bs-body-color,#212529);fill-opacity:.94;font-size:13px}
+#chart-frame .chart-y-axis-overlay .chart-label{font-size:11px}
 #chart .axis-label{fill:var(--bs-body-color,#212529);fill-opacity:.9;font-size:12px}
 #chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
 #chart .bar.is-empty{opacity:.22}
@@ -187,7 +188,7 @@
     const measureCanvas = document.createElement('canvas');
     const measureContext = measureCanvas.getContext('2d');
     const labelFontFamily = getComputedStyle(host).fontFamily || 'sans-serif';
-    measureContext.font = '13px ' + labelFontFamily;
+    measureContext.font = '11px ' + labelFontFamily;
     const maxYAxisLabelWidth = Math.max(0, ...yScale.ticks.map(value =>
       measureContext.measureText(window.TapoChartLayout.formatYAxisTick(value)).width));
     const layout = window.TapoChartLayout.getChartLayout(
