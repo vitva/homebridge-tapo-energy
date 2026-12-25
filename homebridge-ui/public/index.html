@@ -9,10 +9,6 @@
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
-    <div class="d-flex gap-2 mb-3 energy-actions">
-      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сброс накоплений</button>
-      <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
-    </div>
     <div class="row g-3 mb-4">
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Текущая мощность</div><div class="fs-3 fw-semibold" id="power">—</div><div class="small text-muted" id="power-note"></div></div></div></div>
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Накопленная энергия</div><div class="fs-3 fw-semibold" id="total">—</div><div class="small text-muted">По сохранённым счётчикам</div></div></div></div>
@@ -48,14 +44,6 @@
   </section>
 
   <hr class="my-4">
-  <h5>Данные плагина</h5>
-  <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. При обычном удалении плагина Homebridge не показывает пользовательское подтверждение от самого плагина, поэтому выбери действие здесь заранее.</p>
-  <div class="d-flex flex-wrap gap-2 mb-2">
-    <button id="keep-data" class="btn btn-outline-secondary btn-sm" type="button">Оставить данные для переустановки</button>
-    <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить все данные плагина</button>
-  </div>
-  <div class="small text-muted mb-3" id="data-management-note">По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.</div>
-  <hr class="my-4">
   <h5>Настройки плагина</h5>
   <p class="text-muted small">Ниже — штатная форма Homebridge для учётной записи Tapo, интервала опроса и параметров Matter.</p>
   <div id="settings-form"></div>
@@ -73,7 +61,6 @@
 #chart .chart-peak-label{font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:3px;stroke-linejoin:round}
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
-#dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
 </style>
 
 <script>
@@ -219,94 +206,23 @@
     }
   }
 
-  async function runMaintenanceAction(buttonId, endpoint, confirmation, successText) {
-    if (!window.confirm(confirmation)) return;
-    const button = $(buttonId);
-    button.disabled = true;
-    try {
-      const result = await homebridge.request(endpoint);
-      homebridge.toast.success(result.message || successText);
-      message(successText, 'info');
-    } catch (error) {
-      homebridge.toast.error('Не удалось выполнить действие: ' + error.message);
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  async function resetAccumulation() {
-    return runMaintenanceAction(
-      'reset-accumulation',
-      '/reset-accumulation',
-      'Обнулить накопленную энергию? История измерений останется. Текущие показания Tapo сохранятся как новая базовая точка.',
-      'Запрос на сброс накоплений принят.'
-    );
-  }
-
-  async function clearHistory() {
-    return runMaintenanceAction(
-      'clear-history',
-      '/clear-history',
-      'Удалить архив измерений и записи истории? Накопленные значения энергии останутся без изменений.',
-      'Запрос на очистку истории принят.'
-    );
-  }
-
-  async function deleteAllData() {
-    return runMaintenanceAction(
-      'delete-all-data',
-      '/delete-all-data',
-      'Удалить ВСЕ сохранённые данные Tapo Energy: накопления, историю, архив CSV, снимок панели и кэш устройств? Плагин останется установленным. Операцию нельзя отменить.',
-      'Запрос на удаление данных принят. После переустановки история не восстановится.'
-    );
-  }
-
-  function keepData() {
-    $('data-management-note').textContent = 'Данные не изменены. При удалении и последующей переустановке плагина они останутся в каталоге Homebridge.';
-    homebridge.toast.success('Данные оставлены без изменений');
-  }
-
   async function exportCsv() {
-    const button = $('export');
-    // Reserve a result tab synchronously: mobile browsers may block a popup
-    // created only after the asynchronous Homebridge request has completed.
-    const preview = window.open('about:blank', '_blank');
-    if (!preview) {
-      homebridge.toast.error('Браузер заблокировал окно экспорта. Разрешите всплывающие окна для Homebridge и повторите попытку.');
-      return;
-    }
-
-    button.disabled = true;
+    $('export').disabled = true;
     try {
-      const result = await homebridge.request('/export', {
-        range: $('period').value,
-        deviceId: $('device-filter').value,
-      });
-      if (!result || typeof result.csv !== 'string' || !result.csv.trim()) {
-        throw new Error('Архив не содержит записей для выбранного периода');
-      }
-
-      const filename = result.filename || 'tapo-energy-history.csv';
-      const blob = new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
+      const result = await homebridge.request('/export', { range: $('period').value, deviceId: $('device-filter').value });
+      const blob = new Blob([result.csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      preview.document.open();
-      preview.document.write('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Экспорт истории</title><body style="font:16px -apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:CanvasText;background:Canvas"><h2>История Tapo Energy</h2><p>CSV-файл подготовлен. Если скачивание не началось автоматически, нажмите ссылку ниже.</p><a id="download" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#0d6efd;color:white;text-decoration:none" download></a></body></html>');
-      preview.document.close();
-      const link = preview.document.getElementById('download');
-      link.href = url;
-      link.download = filename;
-      link.textContent = 'Скачать CSV-файл';
-      link.click();
-      homebridge.toast.success('CSV-файл подготовлен для скачивания.');
-      // Keep the Blob URL alive while the fallback download link is available.
-      setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+      const link = document.createElement('a');
+      link.href = url; link.download = result.filename || 'tapo-energy-history.csv';
+      document.body.appendChild(link); link.click(); link.remove();
+      URL.revokeObjectURL(url);
     } catch (error) {
-      try { if (!preview.closed) preview.close(); } catch {}
       homebridge.toast.error('Не удалось экспортировать историю: ' + error.message);
     } finally {
-      button.disabled = false;
+      $('export').disabled = false;
     }
   }
+
 
   async function renderSettingsForm() {
     const host = $('settings-form');
@@ -421,10 +337,6 @@
   $('period').addEventListener('change', refreshHistory);
   $('device-filter').addEventListener('change', refreshHistory);
   $('export').addEventListener('click', exportCsv);
-  $('reset-accumulation').addEventListener('click', resetAccumulation);
-  $('clear-history').addEventListener('click', clearHistory);
-  $('delete-all-data').addEventListener('click', deleteAllData);
-  $('keep-data').addEventListener('click', keepData);
 
   homebridge.addEventListener('ready', () => {
     renderSettingsForm();
