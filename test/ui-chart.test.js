@@ -5,44 +5,44 @@ const assert = require('node:assert/strict');
 const { getChartLayout } = require('../homebridge-ui/public/chart-layout');
 
 test('24-hour chart uses narrow hourly bars with readable hourly labels', () => {
-  const x = getChartLayout('day', 900);
+  const x = getChartLayout('day', 900, 50);
   assert.equal(x.bucketCount, 24);
   assert.equal(x.pointSpacing, 38);
   assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 10);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.left, 104); // reserved width for Y-axis labels
+  assert.equal(x.left, 56); // measured label width + 8px frame inset + 8px bar gap
   assert.equal(x.right, 8);
   assert.equal(x.top, 8);
   assert.equal(x.bottom, 8);
-  assert.ok(x.width >= 1014);
+  assert.ok(x.width >= 966);
   assert.ok(x.visiblePoints >= 20);
 });
 
 test('7-day chart groups daily bars closer while keeping each date label', () => {
-  const x = getChartLayout('week', 900);
+  const x = getChartLayout('week', 900, 50);
   assert.equal(x.bucketCount, 7);
   assert.equal(x.pointSpacing, 38);
   assert.equal(x.barWidth, 17);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.width, 900);
+  assert.equal(x.width, 320); // natural chart width; centered in a wider viewport
   assert.ok(x.visiblePoints >= 20);
 });
 
 test('30-day chart uses narrow bars and compact readable date labels', () => {
-  const x = getChartLayout('month', 900);
+  const x = getChartLayout('month', 900, 50);
   assert.equal(x.bucketCount, 30);
   assert.equal(x.pointSpacing, 38);
   assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 10);
   assert.equal(x.tickEvery, 1);
-  assert.ok(x.width >= 1242);
+  assert.ok(x.width >= 1194);
   assert.ok(x.visiblePoints >= 20);
 });
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
-  const x = getChartLayout('month', 340);
-  assert.ok(x.width >= 1242);
+  const x = getChartLayout('month', 340, 50);
+  assert.ok(x.width >= 1194);
   assert.ok(x.visiblePoints < 10);
 });
 
@@ -73,4 +73,16 @@ test('Y-axis scale remains valid for empty and fractional readings', () => {
   assert.equal(fractional.step, 0.025);
   assert.equal(formatYAxisTick(1000), '1 kWh');
   assert.equal(formatYAxisTick(250), '250 Wh');
+});
+
+
+test('Y-axis label lane grows only to the measured label width and preserves 8px gaps', () => {
+  const narrow = getChartLayout('day', 900, 30);
+  const wide = getChartLayout('day', 900, 60);
+  assert.equal(narrow.left, 36);
+  assert.equal(wide.left, 66);
+  assert.equal(narrow.right, 8);
+  assert.equal(wide.right, 8);
+  const barInset = (wide.pointSpacing - wide.barWidth) / 2;
+  assert.equal(wide.left + barInset - (8 + 60), 8);
 });
