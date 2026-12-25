@@ -42,6 +42,6 @@ test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable
   assert.ok(x.visiblePoints < 10);
 });
 
-test('short history still fills the viewport', () => {
-  assert.equal(getChartLayout('week', 2, 900).width, 900);
+test('short chart content still fills a wider viewport', () => {
+  assert.equal(getChartLayout('week', 1200).width, 1200);
 });
