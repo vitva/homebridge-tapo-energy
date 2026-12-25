@@ -66,7 +66,7 @@ test('history chart uses exact range timestamps and includes live current power'
   assert.match(server, /bucketReadings/);
   assert.match(server, /sample\.at < bucket - selected\.bucketMs \* 3/);
   assert.match(html, /const x = at => left \+/);
-  assert.match(html, /Текущее потребление:/);
+  assert.match(html, /Текущая мощность:/);
   assert.match(html, /chart-live-point/);
   assert.match(html, /const history = \(result\.points \|\| \[\]\)/);
   assert.match(html, /line\.setAttribute\('points', history\.map/);
