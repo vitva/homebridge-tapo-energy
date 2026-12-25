@@ -55,6 +55,7 @@
     <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить все данные плагина</button>
   </div>
   <div class="small text-muted mb-3" id="data-management-note">По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.</div>
+  <div id="maintenance-pending" class="small mb-3" aria-live="polite"></div>
   <hr class="my-4">
   <h5>Настройки плагина</h5>
   <p class="text-muted small">Ниже — штатная форма Homebridge для учётной записи Tapo, интервала опроса и параметров Matter.</p>
@@ -78,6 +79,7 @@
   const fmt = (value, digits = 2) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('ru-RU', { maximumFractionDigits: digits });
   const kwh = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : fmt(Number(value) / 1000, 3) + ' kWh';
   let dashboard = null;
+  let lastMaintenanceResultKey = null;
 
   function message(text, type = 'secondary') {
     const node = $('status');
@@ -203,6 +205,58 @@
     }
   }
 
+  async function refreshMaintenanceStatus() {
+    const host = $('maintenance-pending');
+    try {
+      const result = await homebridge.request('/maintenance-status');
+      host.replaceChildren();
+      const active = (result.actions || []).filter(action => action.status !== 'idle');
+      if (!active.length) {
+        host.textContent = 'Нет ожидающих действий обслуживания.';
+      } else {
+        for (const action of active) {
+          const row = document.createElement('div');
+          row.className = 'd-flex flex-wrap align-items-center gap-2 mb-2';
+          const description = document.createElement('span');
+          description.textContent = action.label + ': ' + (action.status === 'processing'
+            ? 'выполняется — отменить уже нельзя.'
+            : 'ожидает следующего успешного опроса устройства.');
+          row.appendChild(description);
+          if (action.status === 'pending') {
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn btn-outline-danger btn-sm';
+            cancel.textContent = 'Отменить';
+            cancel.addEventListener('click', async () => {
+              cancel.disabled = true;
+              try {
+                const response = await homebridge.request('/cancel-maintenance', { action: action.id });
+                if (response.success) homebridge.toast.success(response.message || 'Действие отменено.');
+                else homebridge.toast.error(response.message || 'Не удалось отменить действие.');
+              } catch (error) {
+                homebridge.toast.error('Ошибка отмены: ' + error.message);
+              } finally {
+                await refreshMaintenanceStatus();
+              }
+            });
+            row.appendChild(cancel);
+          }
+          host.appendChild(row);
+        }
+      }
+      const completed = result.lastCompleted;
+      if (completed?.completedAt) {
+        const key = completed.action + ':' + completed.completedAt;
+        if (key !== lastMaintenanceResultKey) {
+          lastMaintenanceResultKey = key;
+          $('data-management-note').textContent = completed.label + ' выполнено: ' + new Date(completed.completedAt).toLocaleString('ru-RU') + '.';
+        }
+      }
+    } catch (error) {
+      host.textContent = 'Не удалось проверить состояние отложенных действий: ' + error.message;
+    }
+  }
+
   async function runMaintenanceAction(buttonId, endpoint, confirmation, successText) {
     if (!window.confirm(confirmation)) return;
     const button = $(buttonId);
@@ -211,6 +265,7 @@
       const result = await homebridge.request(endpoint);
       homebridge.toast.success(result.message || successText);
       message(successText, 'info');
+      await refreshMaintenanceStatus();
     } catch (error) {
       homebridge.toast.error('Не удалось выполнить действие: ' + error.message);
     } finally {
@@ -232,7 +287,7 @@
 
   async function deleteAllData() {
     return runMaintenanceAction('delete-all-data', '/delete-all-data',
-      'Удалить ВСЕ сохранённые данные Tapo Energy: накопления, историю, архив CSV, снимок панели и кэш устройств? Плагин останется установленным. Операцию нельзя отменить.',
+      'Удалить ВСЕ сохранённые данные Tapo Energy: накопления, историю, архив CSV, снимок панели и кэш устройств? Плагин останется установленным. Отменить запрос можно до начала выполнения.',
       'Запрос на удаление данных принят. После переустановки история не восстановится.');
   }
 
@@ -382,7 +437,9 @@
   homebridge.addEventListener('ready', () => {
     renderSettingsForm();
     refreshDashboard(true);
+    refreshMaintenanceStatus();
     setInterval(() => refreshDashboard(false), 15000);
+    setInterval(refreshMaintenanceStatus, 5000);
     setInterval(refreshHistory, 300000);
   });
 })();
