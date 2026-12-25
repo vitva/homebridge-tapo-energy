@@ -14,6 +14,7 @@ on:
       - 'lib/**'
       - 'config.schema.json'
       - 'homebridge-ui/**'
+      - 'test/**'
       - 'README.md'
       - 'LICENSE'
       - 'NOTICE'
