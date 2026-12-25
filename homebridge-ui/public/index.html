@@ -250,27 +250,65 @@
   }
 
   async function exportCsv() {
-    $('export').disabled = true;
+    const button = $('export');
+    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    // Open a fallback tab synchronously from the click handler; mobile browsers
+    // may block a window opened only after the asynchronous server request.
+    const preview = mobile && !(navigator.share && navigator.canShare)
+      ? window.open('about:blank', '_blank')
+      : null;
+    button.disabled = true;
     try {
       const result = await homebridge.request('/export', { range: $('period').value, deviceId: $('device-filter').value });
       if (!result || typeof result.csv !== 'string') {
         throw new Error('Сервер не вернул CSV-файл');
       }
+      if (!result.csv.trim()) {
+        throw new Error('Архив не содержит записей для выбранного периода');
+      }
+      const filename = result.filename || 'tapo-energy-history.csv';
       const blob = new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
+
+      // iOS and Android can hand the CSV to Files, Mail, etc. through the
+      // native share sheet, avoiding unsupported iframe download behavior.
+      const file = new File([blob], filename, { type: 'text/csv;charset=utf-8' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: filename });
+          homebridge.toast.success('CSV подготовлен для передачи');
+          return;
+        } catch (error) {
+          if (error && error.name === 'AbortError') return;
+          // Fall through to a browser-based save/open method.
+        }
+      }
+
       const url = URL.createObjectURL(blob);
+      if (preview && !preview.closed) {
+        preview.document.title = filename;
+        preview.location.href = url;
+        homebridge.toast.success('CSV открыт в отдельной вкладке — его можно сохранить или отправить');
+        // Keep the object URL alive while the preview tab is using it.
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        return;
+      }
+
       const link = document.createElement('a');
       link.href = url;
-      link.download = result.filename || 'tapo-energy-history.csv';
+      link.download = filename;
+      link.textContent = 'Скачать ' + filename;
+      link.className = 'btn btn-primary btn-sm';
       link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
       link.remove();
-      // Keep the object URL alive briefly so the browser can start the download.
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      homebridge.toast.success('Экспорт CSV запущен');
     } catch (error) {
+      if (preview && !preview.closed) preview.close();
       homebridge.toast.error('Не удалось экспортировать историю: ' + error.message);
     } finally {
-      $('export').disabled = false;
+      button.disabled = false;
     }
   }
 
