@@ -630,13 +630,26 @@
   $('keep-data').addEventListener('click', keepData);
 
 
-  homebridge.addEventListener('ready', () => {
+  homebridge.addEventListener('ready', async () => {
     renderSettingsForm();
     refreshDashboard(true);
     refreshMaintenanceStatus();
     setInterval(() => refreshDashboard(false), 15000);
     setInterval(refreshMaintenanceStatus, 5000);
-    setInterval(refreshHistory, 300000);
+
+    // Refresh only the chart at the same cadence as the plugin's Tapo polling.
+    // This reads the existing setting; it does not change the plugin poller.
+    let pollSeconds = 30;
+    try {
+      const blocks = await homebridge.getPluginConfig();
+      const config = (Array.isArray(blocks) ? blocks : [])
+        .find(block => block && block.platform === 'TapoEnergy');
+      const configured = Number(config?.pollSeconds);
+      if (Number.isFinite(configured) && configured >= 10 && configured <= 600) {
+        pollSeconds = configured;
+      }
+    } catch {}
+    setInterval(refreshHistory, pollSeconds * 1000);
   });
 })();
 </script>
