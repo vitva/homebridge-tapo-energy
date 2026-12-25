@@ -9,6 +9,9 @@
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
+    <div class="d-flex justify-content-end mb-3">
+      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить накопления и историю</button>
+    </div>
     <div class="row g-3 mb-4">
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Текущая мощность</div><div class="fs-3 fw-semibold" id="power">—</div><div class="small text-muted" id="power-note"></div></div></div></div>
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Накопленная энергия</div><div class="fs-3 fw-semibold" id="total">—</div><div class="small text-muted">По сохранённым счётчикам</div></div></div></div>
@@ -190,6 +193,22 @@
     }
   }
 
+  async function resetAccumulation() {
+    const confirmed = window.confirm('Сбросить накопленную энергию и очистить историю измерений? Текущие показания Tapo сохранятся как новая базовая точка. Операцию нельзя отменить.');
+    if (!confirmed) return;
+    const button = $('reset-accumulation');
+    button.disabled = true;
+    try {
+      const result = await homebridge.request('/reset-accumulation');
+      homebridge.toast.success(result.message || 'Запрос на сброс принят');
+      message('Сброс будет выполнен при следующем опросе устройств.', 'info');
+    } catch (error) {
+      homebridge.toast.error('Не удалось выполнить сброс: ' + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function exportCsv() {
     $('export').disabled = true;
     try {
@@ -321,6 +340,7 @@
   $('period').addEventListener('change', refreshHistory);
   $('device-filter').addEventListener('change', refreshHistory);
   $('export').addEventListener('click', exportCsv);
+  $('reset-accumulation').addEventListener('click', resetAccumulation);
 
   homebridge.addEventListener('ready', () => {
     renderSettingsForm();
