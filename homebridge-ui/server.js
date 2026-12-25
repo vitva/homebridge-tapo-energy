@@ -170,7 +170,7 @@ function rangeConfig(value) {
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
       const file = path.join(this.directory, 'energy-history.csv');
       const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a';
-      if (!fs.existsSync(file)) return { filename: 'tapo-energy-history.csv', csv: header + '\\n' };
+      if (!fs.existsSync(file)) return { filename: 'tapo-energy-history.csv', csv: header + '\n' };
       const output = [header];
       const stream = fs.createReadStream(file, { encoding: 'utf8' });
       const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
@@ -186,13 +186,13 @@ function rangeConfig(value) {
       }
       return {
         filename: 'tapo-energy-' + (payload.range || 'day') + '.csv',
-        csv: output.join('\\n') + '\\n',
+        csv: output.join('\n') + '\n',
       };
     }
   }
 
   new TapoEnergyUiServer();
 })().catch(error => {
-  process.stderr.write('Tapo Energy UI server failed: ' + error.message + '\\n');
+  process.stderr.write('Tapo Energy UI server failed: ' + error.message + '\n');
   process.exitCode = 1;
 });
