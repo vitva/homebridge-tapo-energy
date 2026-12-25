@@ -167,6 +167,8 @@
     const y = value => height - bottom - value / max * (height - top - bottom);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
     for (let i = 0; i <= 4; i++) {
       const yy = top + i * (height - top - bottom) / 4;
       const line = document.createElementNS(svg.namespaceURI, 'line');
