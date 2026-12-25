@@ -30,8 +30,14 @@
     </div>
     <div class="card mb-4"><div class="card-body">
       <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><span class="small text-muted">Мощность, W</span><strong id="period-energy">—</strong></div>
-      <div id="chart" role="img" aria-label="График мощности за выбранный период"></div>
-      <div class="small text-muted mt-2" id="chart-caption">История строится по фактическим записям локального архива.</div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-navigation">
+        <span class="small text-muted" id="chart-position" aria-live="polite">—</span>
+        <button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button>
+      </div>
+      <div id="chart-viewport" tabindex="0" role="region" aria-label="Прокручиваемый график истории потребления">
+        <div id="chart" role="img" aria-label="График мощности за выбранный период"></div>
+      </div>
+      <div class="small text-muted mt-2" id="chart-caption">Проведите по графику в сторону, чтобы просмотреть историю. Нажмите на точку для точных показаний.</div>
     </div></div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
@@ -63,17 +69,24 @@
 </div>
 
 <style>
-#chart svg{display:block;width:100%;height:auto;min-height:180px}
+#chart-viewport{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;cursor:grab;scrollbar-width:thin}
+#chart-viewport:active{cursor:grabbing}
+#chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
+#chart svg{display:block;height:270px;max-width:none}
 #chart .axis{stroke:var(--bs-border-color);stroke-width:1}
 #chart .line{fill:none;stroke:var(--bs-primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-#chart .point{fill:var(--bs-primary)}
+#chart .point{fill:var(--bs-primary);stroke:var(--bs-body-bg);stroke-width:1}
 #chart .chart-label{fill:var(--bs-secondary-color);font-size:11px}
+#chart .axis-label{fill:var(--bs-secondary-color);font-size:10px}
+#chart-position{min-height:1.25rem}
+#chart-latest{white-space:nowrap}
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
 </style>
 
 <script src="csv-download.js"></script>
+<script src="chart-layout.js"></script>
 
 <script>
 (() => {
@@ -141,23 +154,31 @@
     renderDevices(data);
   }
 
-  function renderChart(result) {
+  function renderChart(result, jumpToLatest = false) {
     const host = $('chart');
+    const viewport = $('chart-viewport');
     host.replaceChildren();
     const points = (result.points || []).filter(p => Number.isFinite(p.watts));
     $('period-energy').textContent = 'За период: ' + kwh(result.energyWh);
     $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей в архиве';
     if (points.length < 2) {
       host.textContent = 'Пока недостаточно исторических данных для графика.';
+      $('chart-position').textContent = 'Недостаточно данных';
+      $('chart-latest').disabled = true;
       return;
     }
-    const width = 900, height = 240, left = 54, right = 18, top = 14, bottom = 34;
+    const layout = window.TapoChartLayout.getChartLayout(result.range, points.length, viewport.clientWidth || 900);
+    const { width, height, left, right, top, bottom, tickEvery } = layout;
+    const plotWidth = width - left - right;
     const values = points.map(p => Math.max(0, p.watts));
     const max = Math.max(1, ...values) * 1.12;
-    const x = i => left + i * (width - left - right) / (points.length - 1);
+    const x = i => left + i * plotWidth / (points.length - 1);
     const y = value => height - bottom - value / max * (height - top - bottom);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('width', width); svg.setAttribute('height', height);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Мощность за выбранный период; график можно прокручивать по горизонтали');
     for (let i = 0; i <= 4; i++) {
       const yy = top + i * (height - top - bottom) / 4;
       const line = document.createElementNS(svg.namespaceURI, 'line');
@@ -165,32 +186,74 @@
       line.setAttribute('y1', yy); line.setAttribute('y2', yy); line.setAttribute('class', 'axis');
       svg.appendChild(line);
       const label = document.createElementNS(svg.namespaceURI, 'text');
-      label.setAttribute('x', left - 8); label.setAttribute('y', yy + 4);
+      label.setAttribute('x', left - 9); label.setAttribute('y', yy + 4);
       label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-label');
-      label.textContent = fmt(max * (4 - i) / 4, 0);
-      svg.appendChild(label);
+      label.textContent = fmt(max * (4 - i) / 4, 0); svg.appendChild(label);
     }
     const poly = document.createElementNS(svg.namespaceURI, 'polyline');
     poly.setAttribute('class', 'line');
     poly.setAttribute('points', values.map((v, i) => x(i) + ',' + y(v)).join(' '));
     svg.appendChild(poly);
-    const first = document.createElementNS(svg.namespaceURI, 'text');
-    first.setAttribute('x', left); first.setAttribute('y', height - 8); first.setAttribute('class', 'chart-label');
-    first.textContent = new Date(points[0].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    svg.appendChild(first);
-    const last = document.createElementNS(svg.namespaceURI, 'text');
-    last.setAttribute('x', width - right); last.setAttribute('y', height - 8); last.setAttribute('text-anchor', 'end'); last.setAttribute('class', 'chart-label');
-    last.textContent = new Date(points[points.length - 1].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    svg.appendChild(last);
+    points.forEach((point, index) => {
+      const circle = document.createElementNS(svg.namespaceURI, 'circle');
+      circle.setAttribute('cx', x(index)); circle.setAttribute('cy', y(values[index]));
+      circle.setAttribute('r', points.length > 220 ? '2' : '3'); circle.setAttribute('class', 'point');
+      const detail = document.createElementNS(svg.namespaceURI, 'title');
+      detail.textContent = new Date(point.at).toLocaleString('ru-RU') + ' · ' + fmt(point.watts, 1) + ' W';
+      circle.appendChild(detail); svg.appendChild(circle);
+    });
+    for (let i = 0; i < points.length; i += tickEvery) {
+      const date = new Date(points[i].at);
+      const label = document.createElementNS(svg.namespaceURI, 'text');
+      label.setAttribute('x', x(i)); label.setAttribute('y', height - 23);
+      label.setAttribute('text-anchor', 'middle'); label.setAttribute('class', 'axis-label');
+      label.textContent = result.range === 'day'
+        ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+        : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+      svg.appendChild(label);
+    }
+    const lastLabel = document.createElementNS(svg.namespaceURI, 'text');
+    lastLabel.setAttribute('x', x(points.length - 1)); lastLabel.setAttribute('y', height - 23);
+    lastLabel.setAttribute('text-anchor', 'end'); lastLabel.setAttribute('class', 'axis-label');
+    lastLabel.textContent = new Date(points[points.length - 1].at).toLocaleString('ru-RU', {
+      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+    svg.appendChild(lastLabel);
+    const axisTitle = document.createElementNS(svg.namespaceURI, 'text');
+    axisTitle.setAttribute('x', left); axisTitle.setAttribute('y', height - 5);
+    axisTitle.setAttribute('class', 'chart-label'); axisTitle.textContent = 'Время';
+    svg.appendChild(axisTitle);
     host.appendChild(svg);
+    viewport.dataset.pointCount = String(points.length);
+    viewport.dataset.plotWidth = String(plotWidth);
+    viewport.dataset.firstAt = String(points[0].at);
+    viewport.dataset.lastAt = String(points[points.length - 1].at);
+    $('chart-latest').disabled = false;
+    updateChartPosition();
+    if (jumpToLatest) viewport.scrollLeft = viewport.scrollWidth;
+    updateChartPosition();
   }
 
+  function updateChartPosition() {
+    const viewport = $('chart-viewport');
+    const count = Number(viewport.dataset.pointCount || 0);
+    if (!count) return;
+    const maxScroll = Math.max(1, viewport.scrollWidth - viewport.clientWidth);
+    const firstRatio = Math.max(0, Math.min(1, viewport.scrollLeft / maxScroll));
+    const lastRatio = Math.max(0, Math.min(1, (viewport.scrollLeft + viewport.clientWidth) / maxScroll));
+    const firstAt = Number(viewport.dataset.firstAt), lastAt = Number(viewport.dataset.lastAt);
+    const first = new Date(firstAt + (lastAt - firstAt) * firstRatio);
+    const last = new Date(firstAt + (lastAt - firstAt) * lastRatio);
+    $('chart-position').textContent = first.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' – ' +
+      last.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) +
+      (viewport.scrollLeft >= maxScroll - 2 ? ' · последние данные' : ' · прокрутите для продолжения');
+  }
   async function refreshDashboard(loadHistory = false) {
     $('refresh').disabled = true;
     try {
       const data = await homebridge.request('/dashboard');
       renderDashboard(data);
-      if (loadHistory) await refreshHistory();
+      if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
     } finally {
@@ -198,10 +261,10 @@
     }
   }
 
-  async function refreshHistory() {
+  async function refreshHistory(jumpToLatest = false) {
     try {
       const result = await homebridge.request('/history', { range: $('period').value, deviceId: $('device-filter').value });
-      renderChart(result);
+      renderChart(result, jumpToLatest);
     } catch (error) {
       $('chart').textContent = 'Ошибка чтения истории: ' + error.message;
     }
@@ -423,8 +486,12 @@
   }
 
   $('refresh').addEventListener('click', () => refreshDashboard(true));
-  $('period').addEventListener('change', refreshHistory);
-  $('device-filter').addEventListener('change', refreshHistory);
+  $('period').addEventListener('change', () => refreshHistory(true));
+  $('device-filter').addEventListener('change', () => refreshHistory(true));
+  $('chart-viewport').addEventListener('scroll', updateChartPosition, { passive: true });
+  $('chart-latest').addEventListener('click', () => {
+    $('chart-viewport').scrollTo({ left: $('chart-viewport').scrollWidth, behavior: 'smooth' });
+  });
   $('export').addEventListener('click', exportCsv);
   $('reset-accumulation').addEventListener('click', resetAccumulation);
   $('clear-history').addEventListener('click', clearHistory);
