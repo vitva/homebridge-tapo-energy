@@ -38,6 +38,8 @@ function rangeConfig(value) {
       this.onRequest('/history', this.getHistory.bind(this));
       this.onRequest('/export', this.exportHistory.bind(this));
       this.onRequest('/reset-accumulation', this.requestAccumulationReset.bind(this));
+      this.onRequest('/clear-history', this.requestHistoryClear.bind(this));
+      this.onRequest('/delete-all-data', this.requestDeleteAllData.bind(this));
       this.ready();
     }
 
@@ -50,13 +52,27 @@ function rangeConfig(value) {
       catch { return null; }
     }
 
-    requestAccumulationReset() {
+    enqueueMaintenanceRequest(name) {
       fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-      const target = path.join(this.directory, 'reset-accumulation.request');
+      const target = path.join(this.directory, name);
       const temporary = target + '.tmp';
       fs.writeFileSync(temporary, JSON.stringify({ requestedAt: new Date().toISOString() }), { mode: 0o600 });
       fs.renameSync(temporary, target);
-      return { success: true, message: 'Сброс будет применён при следующем опросе устройств.' };
+    }
+
+    requestAccumulationReset() {
+      this.enqueueMaintenanceRequest('reset-accumulation.request');
+      return { success: true, message: 'Сброс накоплений будет применён при следующем успешном опросе устройства.' };
+    }
+
+    requestHistoryClear() {
+      this.enqueueMaintenanceRequest('clear-history.request');
+      return { success: true, message: 'Очистка истории будет применена при следующем успешном опросе устройства.' };
+    }
+
+    requestDeleteAllData() {
+      this.enqueueMaintenanceRequest('delete-all-data.request');
+      return { success: true, message: 'Удаление сохранённых данных будет применено при следующем успешном опросе устройства.' };
     }
 
     getDashboard() {
