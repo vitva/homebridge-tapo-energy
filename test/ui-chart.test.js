@@ -23,7 +23,7 @@ test('7-day chart has seven daily bars', () => {
 test('30-day chart has thirty daily bars and remains scrollable', () => {
   const layout = getChartLayout('month', 900);
   assert.equal(layout.bucketCount, 30);
-  assert.equal(layout.tickEvery, 2);
+  assert.equal(layout.tickEvery, 1);
   assert.ok(layout.width > 1400);
 });
 
