@@ -69,7 +69,7 @@
 #chart .axis{stroke:var(--bs-border-color);stroke-width:1}
 #chart .line{fill:none;stroke:var(--bs-primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 #chart .point{fill:var(--bs-primary)}
-#chart .chart-label{fill:var(--bs-secondary-color);font-size:11px}
+#chart .chart-label{fill:var(--bs-secondary-color);font-size:11px}\n#chart .chart-peak-label{font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:3px;stroke-linejoin:round}
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
@@ -151,35 +151,47 @@
     const host = $('chart');
     host.replaceChildren();
     const range = result.range || $('period').value;
-    const startAt = Number.isFinite(result.rangeStart) ? result.rangeStart : Date.now() - (range === 'week' ? 7 : range === 'month' ? 30 : 1) * 86400000;
+    const duration = range === 'week' ? 7 : range === 'month' ? 30 : 1;
+    const startAt = Number.isFinite(result.rangeStart) ? result.rangeStart : Date.now() - duration * 86400000;
     const endAt = Number.isFinite(result.rangeEnd) ? result.rangeEnd : Date.now();
-    const points = (result.points || []).filter(p => Number.isFinite(p.at) && Number.isFinite(p.watts));
-    if (Number.isFinite(result.currentPowerW)) {
-      points.push({ at: Number.isFinite(result.currentAt) ? result.currentAt : endAt, watts: result.currentPowerW, live: true });
-    }
-    points.sort((a, b) => a.at - b.at);
+
+    // Historical samples are kept separate from the live snapshot. The live
+    // value must never replace or become the only point in the history series.
+    const history = (result.points || [])
+      .filter(point => Number.isFinite(point.at) && Number.isFinite(point.watts))
+      .map(point => ({ at: point.at, watts: Math.max(0, point.watts) }))
+      .sort((a, b) => a.at - b.at);
+    const live = Number.isFinite(result.currentPowerW)
+      ? { at: Number.isFinite(result.currentAt) ? result.currentAt : endAt, watts: Math.max(0, result.currentPowerW) }
+      : null;
+
     $('period-energy').textContent = 'Энергия за период: ' + kwh(result.energyWh);
     const bucketMinutes = Math.round((result.bucketMs || 300000) / 60000);
-    $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей · интервал ' + bucketMinutes + ' мин · ' +
-      new Date(startAt).toLocaleString('ru-RU') + ' — ' + new Date(endAt).toLocaleString('ru-RU');
-    if (points.length < 2) {
-      host.textContent = Number.isFinite(result.currentPowerW)
-        ? 'Текущее потребление: ' + fmt(result.currentPowerW, 1) + ' W. Для линии истории пока недостаточно записей.'
-        : 'Нет достаточных исторических данных или актуальных показаний мощности.';
+    $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей в архиве · ' +
+      history.length + ' точек графика · шаг ' + bucketMinutes + ' мин · ' +
+      new Date(startAt).toLocaleString('ru-RU', { hourCycle: 'h23' }) + ' — ' +
+      new Date(endAt).toLocaleString('ru-RU', { hourCycle: 'h23' });
+
+    if (history.length < 2) {
+      host.textContent = history.length === 1
+        ? 'В архиве пока только одна историческая точка: ' + fmt(history[0].watts, 1) + ' W. Текущая мощность: ' + (live ? fmt(live.watts, 1) + ' W' : 'нет данных') + '.'
+        : (live ? 'Текущая мощность: ' + fmt(live.watts, 1) + ' W. Исторических записей за выбранный период не найдено.' : 'Исторических записей за выбранный период и актуальных показаний нет.');
       return;
     }
 
     const width = range === 'month' ? 2100 : range === 'week' ? 1800 : 1500;
     const height = 300, left = 76, right = 28, top = 20, bottom = 54;
-    const plotWidth = width - left - right, plotHeight = height - top - bottom;
-    const values = points.map(p => Math.max(0, p.watts));
+    const plotWidth = width - left - right;
+    const values = history.map(point => point.watts);
+    if (live && live.at >= startAt && live.at <= endAt) values.push(live.watts);
     const max = Math.max(10, ...values) * 1.12;
     const x = at => left + Math.max(0, Math.min(1, (at - startAt) / Math.max(1, endAt - startAt))) * plotWidth;
-    const y = value => height - bottom - value / max * plotHeight;
+    const y = value => height - bottom - value / max * (height - top - bottom);
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-    svg.setAttribute('width', width); svg.setAttribute('height', height);
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
 
     for (let i = 0; i <= 4; i++) {
       const value = max * (4 - i) / 4, yy = y(value);
@@ -190,43 +202,86 @@
       const label = document.createElementNS(ns, 'text');
       label.setAttribute('x', left - 10); label.setAttribute('y', yy + 4);
       label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-label');
-      label.textContent = fmt(value, 0) + ' W'; svg.appendChild(label);
+      label.textContent = fmt(value, 0) + ' W';
+      svg.appendChild(label);
     }
 
     const span = endAt - startAt;
-    const tickCount = range === 'day' ? 8 : range === 'week' ? 7 : 10;
+    const tickCount = range === 'day' ? 12 : range === 'week' ? 7 : 10;
     for (let i = 0; i <= tickCount; i++) {
       const at = startAt + span * i / tickCount, xx = x(at);
       const tick = document.createElementNS(ns, 'line');
       tick.setAttribute('x1', xx); tick.setAttribute('x2', xx);
       tick.setAttribute('y1', height - bottom); tick.setAttribute('y2', height - bottom + 6);
-      tick.setAttribute('class', 'axis'); svg.appendChild(tick);
+      tick.setAttribute('class', 'axis');
+      svg.appendChild(tick);
       const label = document.createElementNS(ns, 'text');
       label.setAttribute('x', xx); label.setAttribute('y', height - 14);
       label.setAttribute('text-anchor', 'middle'); label.setAttribute('class', 'chart-label');
       const date = new Date(at);
       label.textContent = range === 'day'
-        ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+        ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
         : range === 'week'
           ? date.toLocaleDateString('ru-RU', { weekday: 'short', day: '2-digit' })
           : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
       svg.appendChild(label);
     }
 
+    // Draw the archived series only. This prevents a live reading from
+    // visually masking missing history or being mistaken for historical data.
     const line = document.createElementNS(ns, 'polyline');
     line.setAttribute('class', 'line');
-    line.setAttribute('points', points.map(p => x(p.at) + ',' + y(p.watts)).join(' '));
+    line.setAttribute('points', history.map(point => x(point.at) + ',' + y(point.watts)).join(' '));
     svg.appendChild(line);
 
-    points.forEach(point => {
+    const peakGap = Math.max(2, Math.ceil(history.length / 24));
+    let lastLabeledPeak = -peakGap;
+    const peakIndexes = [];
+    for (let i = 1; i < history.length - 1; i++) {
+      const current = history[i].watts;
+      if (current >= history[i - 1].watts && current >= history[i + 1].watts &&
+          (current > history[i - 1].watts || current > history[i + 1].watts) &&
+          i - lastLabeledPeak >= peakGap) {
+        peakIndexes.push(i);
+        lastLabeledPeak = i;
+      }
+    }
+    const globalPeakIndex = history.reduce((best, point, index) =>
+      point.watts > history[best].watts ? index : best, 0);
+    if (!peakIndexes.includes(globalPeakIndex)) peakIndexes.push(globalPeakIndex);
+
+    history.forEach((point, index) => {
       const dot = document.createElementNS(ns, 'circle');
       dot.setAttribute('cx', x(point.at)); dot.setAttribute('cy', y(point.watts));
-      dot.setAttribute('r', point.live ? '6' : (points.length > 200 ? '2.5' : '4'));
-      dot.setAttribute('class', point.live ? 'chart-live-point' : 'chart-point');
+      dot.setAttribute('r', history.length > 200 ? '2.8' : '4');
+      dot.setAttribute('class', 'chart-point');
       const tip = document.createElementNS(ns, 'title');
-      tip.textContent = (point.live ? 'Сейчас · ' : '') + new Date(point.at).toLocaleString('ru-RU') + ' · ' + fmt(point.watts, 1) + ' W';
-      dot.appendChild(tip); svg.appendChild(dot);
+      tip.textContent = new Date(point.at).toLocaleString('ru-RU', { hourCycle: 'h23' }) + ' · потребление ' + fmt(point.watts, 1) + ' W';
+      dot.appendChild(tip);
+      svg.appendChild(dot);
     });
+
+    // Label local peaks and the absolute maximum directly on the chart.
+    for (const index of peakIndexes) {
+      const point = history[index];
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', x(point.at));
+      label.setAttribute('y', Math.max(top + 12, y(point.watts) - 10));
+      label.setAttribute('text-anchor', 'middle');
+      label.setAttribute('class', 'chart-label chart-peak-label');
+      label.textContent = fmt(point.watts, 0) + ' W';
+      svg.appendChild(label);
+    }
+
+    if (live && live.at >= startAt && live.at <= endAt) {
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', x(live.at)); dot.setAttribute('cy', y(live.watts));
+      dot.setAttribute('r', '6'); dot.setAttribute('class', 'chart-live-point');
+      const tip = document.createElementNS(ns, 'title');
+      tip.textContent = 'Сейчас · ' + new Date(live.at).toLocaleString('ru-RU', { hourCycle: 'h23' }) + ' · потребление ' + fmt(live.watts, 1) + ' W';
+      dot.appendChild(tip);
+      svg.appendChild(dot);
+    }
 
     host.appendChild(svg);
     host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth);
