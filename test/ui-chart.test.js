@@ -99,4 +99,6 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{font-size:11px}'));
   assert.match(html, /measureContext\.font = '11px ' \+ labelFontFamily;/);
   assert.ok(html.includes('#chart .chart-label{fill:var(--bs-body-color,#212529);fill-opacity:.94;font-size:13px}'));
+  assert.ok(html.includes("label.setAttribute('y', height - 25);"));
+  assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
