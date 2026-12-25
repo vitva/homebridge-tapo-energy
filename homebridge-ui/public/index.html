@@ -173,7 +173,7 @@
       new Date(startAt).toLocaleString('ru-RU', { hourCycle: 'h23' }) + ' — ' +
       new Date(endAt).toLocaleString('ru-RU', { hourCycle: 'h23' });
 
-    if (history.length < 2) {
+    if (history.length === 0) {
       host.textContent = history.length === 1
         ? 'В архиве пока только одна историческая точка: ' + fmt(history[0].watts, 1) + ' W. Текущая мощность: ' + (live ? fmt(live.watts, 1) + ' W' : 'нет данных') + '.'
         : (live ? 'Текущая мощность: ' + fmt(live.watts, 1) + ' W. Исторических записей за выбранный период не найдено.' : 'Исторических записей за выбранный период и актуальных показаний нет.');
