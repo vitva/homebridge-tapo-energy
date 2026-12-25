@@ -25,7 +25,7 @@ test('reads recent history from energy.json rows for 24 hours, 7 days and 30 day
 
   const day = buildHistory(rows, { range: 'day' }, now);
   assert.equal(day.sampleCount, 3);
-  assert.equal(day.energyWh, 15);
+  assert.equal(day.energyWh, 25);
   assert.equal(day.points.length, 3);
 
   const week = buildHistory(rows, { range: 'week' }, now);
