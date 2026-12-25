@@ -26,7 +26,7 @@ test('reset clears accumulated total but preserves history and Tapo baselines', 
     assert.equal(reset.todayHighWatermark, 25);
     assert.equal(reset.monthHighWatermark, 350);
     assert.equal(store.rows.length, 1);
-    assert.equal(fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8').trimEnd().split('\\n').length, 2);
+    assert.equal(fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8').trimEnd().split('\n').length, 2);
 
     assert.equal(reset.update({ todayWh: 25, monthWh: 350 }, new Date(2026, 11, 25, 1)), 0);
     assert.equal(reset.update({ todayWh: 30, monthWh: 355 }, new Date(2026, 11, 25, 2)), 5);
