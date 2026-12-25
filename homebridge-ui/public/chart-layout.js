@@ -1,18 +1,23 @@
 'use strict';
 // Fixed bucket geometry for hourly and daily energy-consumption bars.
 (function (root) {
-  function getChartLayout(range, viewportWidth = 900) {
+  function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
       day: { bucketCount: 24, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
       week: { bucketCount: 7, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
       month: { bucketCount: 30, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
     };
     const selected = settings[range] || settings.day;
-    // Keep a dedicated Y-axis label lane; the visible label itself sits 8px from the frame.
-    const left = 104, right = 8, top = 8, bottom = 8;
+    // The label lane is content-sized: 8px frame inset + measured label + 8px bar gap.
+    // `left` is the grid origin; the first bar begins half the unused bucket width later.
+    const barInset = (selected.pointSpacing - selected.barWidth) / 2;
+    const left = Math.max(0, Math.ceil(8 + Math.max(0, yAxisLabelWidth) + 8 - barInset));
+    const right = 8, top = 8, bottom = 8;
     const lastBarRight = left + (selected.bucketCount - 1) * selected.pointSpacing +
       selected.pointSpacing / 2 + selected.barWidth / 2;
-    const width = Math.max(viewportWidth, Math.ceil(lastBarRight + right));
+    const contentWidth = Math.ceil(lastBarRight + right);
+    // Seven daily bars use their natural width and are centered in the available viewport.
+    const width = selected.bucketCount === 7 ? contentWidth : Math.max(viewportWidth, contentWidth);
     return {
       width, height: 300, left, right, top, bottom,
       tickEvery: selected.tickEvery,
