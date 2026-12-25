@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, 'fix/settings-form-render', 'beta/**', 'fix/chart-x-labels-below-bars-beta24']
   pull_request:
-    branches: [main]
+    branches: [main, 'beta/**']
 
 jobs:
   test:
