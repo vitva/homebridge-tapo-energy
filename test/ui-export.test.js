@@ -67,9 +67,53 @@ test('server history endpoint reads the release CSV archive and export uses form
   assert.match(server, /onRequest\('\/delete-all-data'/);
 });
 
-test('export UI adds UTF-8 BOM and downloads a named CSV file', () => {
+test('export UI delegates the actual save to the platform-compatible downloader', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
-  assert.match(html, /new Blob\(\['\\uFEFF', result\.csv\]/);
-  assert.match(html, /link\.download = result\.filename/);
-  assert.match(html, /setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 60000\)/);
+  assert.match(html, /<script src="csv-download\\.js"><\\/script>/);
+  assert.match(html, /await window\\.TapoCsvDownload\\.download\\(result\\.csv/);
+});
+
+test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', async () => {
+  const { download } = require('../homebridge-ui/public/csv-download');
+  const clicks = [];
+  const appended = [];
+  const fakeWindow = {
+    navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_4 like Mac OS X) AppleWebKit/605.1.15' },
+    Blob: class { constructor(parts, options) { this.parts = parts; this.type = options.type; } },
+    FileReader: class {
+      readAsDataURL(blob) {
+        this.result = 'data:' + blob.type + ';base64,' + Buffer.from(blob.parts.join('')).toString('base64');
+        queueMicrotask(() => this.onload());
+      }
+    },
+    document: {
+      body: { appendChild(node) { appended.push(node); } },
+      createElement() { return { click() { clicks.push({ href: this.href, download: this.download }); }, remove() {} }; },
+    },
+    URL: { createObjectURL() { throw new Error('Blob URL must not be used on iOS'); } },
+  };
+  await download('Дата;Энергия\\n25.12.2026;123', 'tapo-energy-day.csv', fakeWindow);
+  assert.equal(clicks.length, 1);
+  assert.equal(clicks[0].download, 'tapo-energy-day.csv');
+  assert.match(clicks[0].href, /^data:text\\/csv;charset=utf-8;base64,/);
+  assert.equal(appended.length, 1);
+});
+
+test('CSV downloader retains Blob URL download on desktop browsers', async () => {
+  const { download } = require('../homebridge-ui/public/csv-download');
+  const clicks = [];
+  const revoked = [];
+  const fakeWindow = {
+    navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36' },
+    Blob: class { constructor(parts, options) { this.parts = parts; this.type = options.type; } },
+    document: {
+      body: { appendChild() {} },
+      createElement() { return { click() { clicks.push({ href: this.href, download: this.download }); }, remove() {} }; },
+    },
+    URL: { createObjectURL() { return 'blob:csv-test'; }, revokeObjectURL(url) { revoked.push(url); } },
+    setTimeout(callback) { callback(); },
+  };
+  await download('energy', 'tapo-energy-day.csv', fakeWindow);
+  assert.deepEqual(clicks, [{ href: 'blob:csv-test', download: 'tapo-energy-day.csv' }]);
+  assert.deepEqual(revoked, ['blob:csv-test']);
 });
