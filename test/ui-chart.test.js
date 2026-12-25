@@ -46,8 +46,12 @@ test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable
   assert.ok(x.visiblePoints < 10);
 });
 
-test('short chart content still fills a wider viewport', () => {
-  assert.equal(getChartLayout('week', 1200).width, 1200);
+test('short chart content keeps an 8px right margin even in a wide viewport', () => {
+  const x = getChartLayout('week', 1200, 50);
+  assert.equal(x.width, 320);
+  const lastBarRight = x.left + (x.bucketCount - 1) * x.pointSpacing +
+    x.pointSpacing / 2 + x.barWidth / 2;
+  assert.equal(x.width - lastBarRight, 8.5);
 });
 
 
