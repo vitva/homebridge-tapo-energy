@@ -27,7 +27,8 @@
     "energy",
     "electricity",
     "matter",
-    "supports-matter"
+    "supports-matter",
+    "history-chart"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
