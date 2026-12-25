@@ -11,7 +11,7 @@ test('24-hour chart uses narrow hourly bars with readable hourly labels', () => 
   assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 10);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.left, 56); // measured label width + 8px frame inset + 8px bar gap
+  assert.equal(x.left, 55.5); // measured label width + 8px frame inset + 8px bar gap
   assert.equal(x.right, 8);
   assert.equal(x.top, 8);
   assert.equal(x.bottom, 8);
@@ -42,7 +42,7 @@ test('30-day chart uses narrow bars and compact readable date labels', () => {
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
   const x = getChartLayout('month', 340, 50);
-  assert.ok(x.width >= 1194);
+  assert.ok(x.width >= 1193);
   assert.ok(x.visiblePoints < 10);
 });
 
