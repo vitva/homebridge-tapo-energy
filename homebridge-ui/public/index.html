@@ -287,7 +287,7 @@
       }
 
       const filename = result.filename || 'tapo-energy-history.csv';
-      const blob = new Blob(['\\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
+      const blob = new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       preview.document.open();
       preview.document.write('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Экспорт истории</title><body style="font:16px -apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:CanvasText;background:Canvas"><h2>История Tapo Energy</h2><p>CSV-файл подготовлен. Если скачивание не началось автоматически, нажмите ссылку ниже.</p><a id="download" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#0d6efd;color:white;text-decoration:none" download></a></body></html>');
