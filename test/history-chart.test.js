@@ -69,8 +69,8 @@ test('device filtering and cumulative energy baseline remain independent', () =>
   ];
   const result = buildHistory(rows, { range: 'week', deviceId: 'a', now });
   assert.equal(result.sampleCount, 2);
-  assert.equal(result.points.length, 1);
-  assert.equal(result.points[0].watts, 15);
+  assert.equal(result.points.length, 2);
+  assert.deepEqual(result.points.map(point => point.watts), [10, 15]);
   assert.equal(result.energyWh, 50);
 });
 
