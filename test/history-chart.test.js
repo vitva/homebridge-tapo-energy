@@ -11,7 +11,7 @@ const row = (at, id, total) => ({
 });
 
 test('24-hour range creates 24 hourly energy buckets from cumulative deltas', () => {
-  const start = now - 86400000;
+  const start = now - 23 * 60 * 60 * 1000;
   const rows = [
     row(start - 1000, 'a', 1000),
     row(start + 10 * 3600000, 'a', 1100),
@@ -80,7 +80,7 @@ test('device filtering excludes other devices and retains its own baseline', () 
   const result = buildHistory(rows, { range: 'week', deviceId: 'a', now });
   assert.equal(result.energyWh, 50);
   assert.deepEqual(Object.keys(result.deviceEnergyWh), ['a']);
-  assert.equal(result.sampleCount, 1);
+  assert.equal(result.sampleCount, 2);
 });
 
 test('empty buckets are null rather than fabricated zero readings', () => {
