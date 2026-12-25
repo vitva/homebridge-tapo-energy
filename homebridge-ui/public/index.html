@@ -169,11 +169,13 @@
       return;
     }
     const layout = window.TapoChartLayout.getChartLayout(result.range, points.length, viewport.clientWidth || 900);
-    const { width, height, left, right, top, bottom, tickEvery } = layout;
-    const plotWidth = width - left - right;
+    const { width, height, left, right, top, bottom, tickEvery, pointSpacing, bucketCount } = layout;
     const values = points.map(p => Math.max(0, p.watts));
     const max = Math.max(1, ...values) * 1.12;
-    const x = i => left + i * plotWidth / (points.length - 1);
+    const startAt = Number.isFinite(result.startAt) ? result.startAt : points[0].at;
+    const endAt = Number.isFinite(result.endAt) ? result.endAt : points[points.length - 1].at;
+    const x = point => left + (point.at - startAt) / result.bucketMs * pointSpacing;
+    const tickX = bucket => left + bucket * pointSpacing;
     const y = value => height - bottom - value / max * (height - top - bottom);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
@@ -191,35 +193,37 @@
       label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-label');
       label.textContent = fmt(max * (4 - i) / 4, 0); svg.appendChild(label);
     }
-    const poly = document.createElementNS(svg.namespaceURI, 'polyline');
-    poly.setAttribute('class', 'line');
-    poly.setAttribute('points', values.map((v, i) => x(i) + ',' + y(v)).join(' '));
-    svg.appendChild(poly);
+    const line = document.createElementNS(svg.namespaceURI, 'path');
+    line.setAttribute('class', 'line');
+    let pathData = '';
+    let previousBucket = null;
+    points.forEach((point, index) => {
+      const bucketIndex = Math.round((point.at - startAt) / result.bucketMs);
+      pathData += (previousBucket === null || bucketIndex - previousBucket > 1 ? 'M' : 'L') +
+        x(point) + ',' + y(values[index]) + ' ';
+      previousBucket = bucketIndex;
+    });
+    line.setAttribute('d', pathData.trim());
+    svg.appendChild(line);
     points.forEach((point, index) => {
       const circle = document.createElementNS(svg.namespaceURI, 'circle');
-      circle.setAttribute('cx', x(index)); circle.setAttribute('cy', y(values[index]));
+      circle.setAttribute('cx', x(point)); circle.setAttribute('cy', y(values[index]));
       circle.setAttribute('r', points.length > 220 ? '2' : '3'); circle.setAttribute('class', 'point');
       const detail = document.createElementNS(svg.namespaceURI, 'title');
       detail.textContent = new Date(point.at).toLocaleString('ru-RU') + ' · ' + fmt(point.watts, 1) + ' W';
       circle.appendChild(detail); svg.appendChild(circle);
     });
-    for (let i = 0; i < points.length; i += tickEvery) {
-      const date = new Date(points[i].at);
+    for (let bucket = 0; bucket <= bucketCount; bucket += tickEvery) {
+      const date = new Date(startAt + bucket * result.bucketMs);
       const label = document.createElementNS(svg.namespaceURI, 'text');
-      label.setAttribute('x', x(i)); label.setAttribute('y', height - 23);
-      label.setAttribute('text-anchor', 'middle'); label.setAttribute('class', 'axis-label');
+      label.setAttribute('x', tickX(bucket)); label.setAttribute('y', height - 23);
+      label.setAttribute('text-anchor', bucket === bucketCount ? 'end' : 'middle');
+      label.setAttribute('class', 'axis-label');
       label.textContent = result.range === 'day'
         ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
         : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
       svg.appendChild(label);
     }
-    const lastLabel = document.createElementNS(svg.namespaceURI, 'text');
-    lastLabel.setAttribute('x', x(points.length - 1)); lastLabel.setAttribute('y', height - 23);
-    lastLabel.setAttribute('text-anchor', 'end'); lastLabel.setAttribute('class', 'axis-label');
-    lastLabel.textContent = new Date(points[points.length - 1].at).toLocaleString('ru-RU', {
-      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-    });
-    svg.appendChild(lastLabel);
     const axisTitle = document.createElementNS(svg.namespaceURI, 'text');
     axisTitle.setAttribute('x', left); axisTitle.setAttribute('y', height - 5);
     axisTitle.setAttribute('class', 'chart-label'); axisTitle.textContent = 'Время';
@@ -227,8 +231,8 @@
     host.appendChild(svg);
     viewport.dataset.pointCount = String(points.length);
     viewport.dataset.plotWidth = String(plotWidth);
-    viewport.dataset.firstAt = String(points[0].at);
-    viewport.dataset.lastAt = String(points[points.length - 1].at);
+    viewport.dataset.firstAt = String(startAt);
+    viewport.dataset.lastAt = String(endAt);
     $('chart-latest').disabled = false;
     updateChartPosition();
     if (jumpToLatest) viewport.scrollLeft = viewport.scrollWidth;
