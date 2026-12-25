@@ -8,7 +8,7 @@ test('24-hour chart uses narrow hourly bars with readable hourly labels', () => 
   const x = getChartLayout('day', 900);
   assert.equal(x.bucketCount, 24);
   assert.equal(x.pointSpacing, 38);
-  assert.equal(x.barWidth, 18);
+  assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 10);
   assert.equal(x.tickEvery, 1);
   assert.ok(x.width >= 1000);
@@ -18,11 +18,11 @@ test('24-hour chart uses narrow hourly bars with readable hourly labels', () => 
 test('7-day chart groups daily bars closer while keeping each date label', () => {
   const x = getChartLayout('week', 900);
   assert.equal(x.bucketCount, 7);
-  assert.equal(x.pointSpacing, 68);
-  assert.equal(x.barWidth, 24);
+  assert.equal(x.pointSpacing, 38);
+  assert.equal(x.barWidth, 17);
   assert.equal(x.tickEvery, 1);
   assert.equal(x.width, 900);
-  assert.ok(x.visiblePoints >= 11);
+  assert.ok(x.visiblePoints >= 20);
 });
 
 test('30-day chart uses narrow bars and compact readable date labels', () => {
