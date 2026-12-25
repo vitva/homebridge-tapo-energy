@@ -19,7 +19,7 @@ test('CSV export prepares a downloadable file with a fallback link', () => {
 
   assert.match(handler, /window\.open\('about:blank', '_blank'\)/);
   assert.ok(handler.indexOf('window.open') < handler.indexOf("homebridge.request('/export'"));
-  assert.match(handler, /new Blob\(\['\\\\uFEFF', result\.csv\]/);
+  assert.match(handler, /new Blob\(\['\\uFEFF', result\.csv\]/);
   assert.match(handler, /link\.download = filename/);
   assert.match(handler, /link\.click\(\)/);
   assert.match(handler, /Скачать CSV-файл/);
