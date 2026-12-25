@@ -23,6 +23,9 @@ test('narrow mobile viewport keeps chart scrollable rather than shrinking it', (
   const x = getChartLayout('day', 288, 340);
   assert.ok(x.width > 3000); assert.ok(x.visiblePoints < 30);
 });
-test('short history still fills the viewport', () => {
-  assert.equal(getChartLayout('week', 2, 900).width, 900);
+test('short history preserves the complete selected-period timeline', () => {
+  const fullWeek = getChartLayout('week', 2, 900);
+  const populatedWeek = getChartLayout('week', 336, 900);
+  assert.equal(fullWeek.width, populatedWeek.width);
+  assert.equal(fullWeek.width, 56 + 20 + 336 * 18);
 });
