@@ -36,7 +36,7 @@ test('device labels hide raw UUIDs and reset controls share one horizontal row',
     'utf8',
   );
   assert.match(html, /function deviceDisplayName\(device\)/);
-  assert.match(html, /looksLikeId = \/\^\[a-f0-9\]\{32\}\$\/i\.test\(name\)/);
+  assert.ok(html.includes('const looksLikeId = !name || name === device.id || /^[a-f0-9-]{32,36}$/i.test(name);'));
   assert.match(html, /deviceDisplayName\(device\) \+ \(device\.ip/);
   assert.match(html, /cell\(tr, \[device\.model, device\.ip\]\.filter\(Boolean\)/);
   assert.doesNotMatch(html, /'ID: ' \+ device\.id/);
@@ -49,8 +49,8 @@ test('device labels hide raw UUIDs and reset controls share one horizontal row',
 
 test('device labels reject UUID variants and daily graph is horizontally scrollable', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
-  assert.match(html, /name === device\\.id \\|\\| \/\\^\\[a-f0-9-\\]\\{32,36\\}\\$\/i\\.test\\(name\\)/);
+  assert.ok(html.includes('name === device.id || /^[a-f0-9-]{32,36}$/i.test(name)'));
   assert.match(html, /chart-viewport/);
-  assert.match(html, /Math\\.max\\(900, points\\.length \\* 9\\)/);
-  assert.match(html, /host\\.scrollLeft = Math\\.max/);
+  assert.ok(html.includes('Math.max(900, points.length * 9)'));
+  assert.ok(html.includes('host.scrollLeft = Math.max'));
 });
