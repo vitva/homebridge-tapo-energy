@@ -1,0 +1,61 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { exportHistory } = require('../lib/csv-export');
+
+test('CSV export uses readable device identity and accumulated-energy columns', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-export-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'dashboard.json'), JSON.stringify({
+      devices: [{ id: 'dev-1', name: 'Кухня', model: 'P110M', ip: '192.168.1.10' }],
+    }));
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-25T10:00:00.000Z","dev-1","800","230","10","200","500","3.4"',
+      '',
+    ].join('\n'));
+    const result = await exportHistory({ directory, range: 'day', now: Date.parse('2026-12-25T12:00:00.000Z') });
+    assert.match(result.csv, /^sep=;/);
+    assert.match(result.csv, /Дата и время;Устройство;Модель;IP-адрес/);
+    assert.match(result.csv, /Накопленная энергия, Вт·ч/);
+    assert.match(result.csv, /Кухня/);
+    assert.match(result.csv, /P110M/);
+    assert.match(result.csv, /192\.168\.1\.10/);
+    assert.match(result.csv, /"500"/);
+    assert.match(result.csv, /"3,4"/);
+    assert.doesNotMatch(result.csv, /dev-1/);
+    assert.equal(result.filename, 'tapo-energy-day.csv');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('CSV export filters by selected device and period', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-filter-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'dashboard.json'), JSON.stringify({
+      devices: [
+        { id: 'dev-1', name: 'Кухня', model: 'P110M', ip: '192.168.1.10' },
+        { id: 'dev-2', name: 'Обогреватель', model: 'P110M', ip: '192.168.1.11' },
+      ],
+    }));
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-24T10:00:00.000Z","dev-1","100","230","1","20","300","0.5"',
+      '"2026-12-25T10:00:00.000Z","dev-2","900","230","9","200","700","4"',
+      '',
+    ].join('\n'));
+    const result = await exportHistory({
+      directory, range: 'day', deviceId: 'dev-2', now: Date.parse('2026-12-25T12:00:00.000Z'),
+    });
+    assert.match(result.csv, /Обогреватель/);
+    assert.doesNotMatch(result.csv, /Кухня/);
+    assert.match(result.csv, /"700"/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
