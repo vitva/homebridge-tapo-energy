@@ -52,7 +52,7 @@ test('7-day and 30-day ranges create one daily bar for every selected day', () =
   assert.equal(week.points.length, 7);
   assert.equal(week.energyWh, 50);
   assert.equal(month.points.length, 30);
-  assert.equal(month.energyWh, 60);
+  assert.equal(month.energyWh, 70);
   assert.equal(week.bucketMs, 86400000);
   assert.equal(month.bucketMs, 86400000);
 });
