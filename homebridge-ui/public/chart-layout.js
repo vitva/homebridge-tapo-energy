@@ -1,4 +1,5 @@
 'use strict';
+// Shared layout rules for the 24-hour, 7-day, and 30-day history views.
 
 (function (root) {
   function getChartLayout(range, pointCount, viewportWidth = 900) {
