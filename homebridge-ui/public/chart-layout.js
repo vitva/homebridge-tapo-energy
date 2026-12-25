@@ -8,7 +8,7 @@
       month: { bucketCount: 30, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
     };
     const selected = settings[range] || settings.day;
-    const left = 64, right = 24;
+    const left = 104, right = 24;
     const width = Math.max(viewportWidth, left + right + selected.bucketCount * selected.pointSpacing);
     return {
       width, height: 300, left, right, top: 24, bottom: 66,
