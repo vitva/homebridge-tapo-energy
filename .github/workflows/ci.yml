@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'fix/settings-form-render']
+    branches: [main, 'fix/settings-form-render', 'beta/**']
   pull_request:
     branches: [main]
 
