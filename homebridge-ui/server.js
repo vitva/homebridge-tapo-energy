@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
+const { buildHistory } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 
 function parseCsvLine(line) {
@@ -102,17 +103,10 @@ function rangeConfig(value) {
     }
 
     async getHistory(payload = {}) {
-      const selected = rangeConfig(payload.range);
-      const start = Date.now() - selected.ms;
+      const range = ['day', 'week', 'month'].includes(payload.range) ? payload.range : 'day';
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
       const file = path.join(this.directory, 'energy-history.csv');
-      const previousTotals = new Map();
-      const baselines = new Map();
-      const endTotals = new Map();
-      const latestPower = new Map();
-      const points = [];
-      let currentBucket = null;
-      let samples = 0;
+      const rows = [];
 
       if (fs.existsSync(file)) {
         const stream = fs.createReadStream(file, { encoding: 'utf8' });
@@ -120,53 +114,17 @@ function rangeConfig(value) {
         let header = null;
         for await (const line of lines) {
           if (!line) continue;
-          if (!header) { header = line.split(','); continue; }
-          const fields = parseCsvLine(line);
-          const row = Object.fromEntries(header.map((key, index) => [key, fields[index] ?? '']));
-          const timestamp = Date.parse(row.timestamp);
-          if (!Number.isFinite(timestamp)) continue;
-          const id = row.device_id;
-          if (deviceId && id !== deviceId) continue;
-          const total = row.lifetime_wh === '' ? null : Number(row.lifetime_wh);
-          const watts = row.power_w === '' ? null : Number(row.power_w);
-          if (timestamp < start) {
-            if (Number.isFinite(total)) previousTotals.set(id, total);
-            if (Number.isFinite(watts)) latestPower.set(id, watts);
+          if (!header) {
+            header = parseCsvLine(line).map(value => value.trim());
             continue;
           }
-          const bucket = Math.floor(timestamp / selected.bucketMs) * selected.bucketMs;
-          if (currentBucket !== null && bucket !== currentBucket) {
-            const values = [...latestPower.values()];
-            points.push({ at: currentBucket, watts: values.length ? values.reduce((a, b) => a + b, 0) : null });
-          }
-          currentBucket = bucket;
-          if (Number.isFinite(watts)) latestPower.set(id, watts);
-          if (Number.isFinite(total)) {
-            if (!baselines.has(id)) baselines.set(id, previousTotals.has(id) ? previousTotals.get(id) : total);
-            endTotals.set(id, total);
-          }
-          samples++;
-        }
-        if (currentBucket !== null) {
-          const values = [...latestPower.values()];
-          points.push({ at: currentBucket, watts: values.length ? values.reduce((a, b) => a + b, 0) : null });
+          const fields = parseCsvLine(line);
+          const row = Object.fromEntries(header.map((key, index) => [key, fields[index] ?? '']));
+          rows.push(row);
         }
       }
 
-      const deviceEnergyWh = {};
-      for (const [id, end] of endTotals) {
-        const base = baselines.get(id);
-        deviceEnergyWh[id] = Math.max(0, end - (Number.isFinite(base) ? base : end));
-      }
-      return {
-        range: payload.range === 'week' || payload.range === 'month' ? payload.range : 'day',
-        deviceId,
-        points: points.slice(-600),
-        energyWh: Object.values(deviceEnergyWh).reduce((sum, value) => sum + value, 0),
-        deviceEnergyWh,
-        sampleCount: samples,
-        bucketMs: selected.bucketMs,
-      };
+      return buildHistory(rows, { range, deviceId, now: Date.now() });
     }
 
     async exportHistory(payload = {}) {
