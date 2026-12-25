@@ -82,7 +82,7 @@ test('persists per-device counter state through the EnergyStore file', () => {
 });
 
 
-test('migrates the six-column archive header, preserves rows, and restores the missing JSON tail once', () => {
+test('migrates the six-column archive header, preserves rows, and restores the missing JSON tail once without duplicate rows', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-csv-migration-'));
   const csvPath = path.join(directory, 'energy-history.csv');
   const jsonPath = path.join(directory, 'energy.json');
