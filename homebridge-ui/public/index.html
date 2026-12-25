@@ -320,7 +320,7 @@
     for (const value of yScale.ticks) {
       const yy = height - bottom - value / max * plotHeight;
       const label = document.createElementNS(svg.namespaceURI, 'text');
-      label.setAttribute('x', 10);
+      label.setAttribute('x', 8);
       label.setAttribute('y', yy + 4);
       label.setAttribute('text-anchor', 'start');
       label.setAttribute('class', 'chart-label');
