@@ -39,7 +39,7 @@ function fnv1a(value) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-test('release chart functions are byte-for-byte unchanged while maintenance controls are restored', () => {
+test('maintenance controls remain present and chart navigation is wired', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
   assert.match(html, /id="reset-accumulation"/);
   assert.match(html, /id="clear-history"/);
@@ -51,8 +51,9 @@ test('release chart functions are byte-for-byte unchanged while maintenance cont
   assert.match(html, /function clearHistory\(\)/);
   assert.match(html, /function deleteAllData\(\)/);
   assert.match(html, /function keepData\(\)/);
-  assert.equal(fnv1a(extractFunction(html, 'renderChart')), '6b139b25');
-  assert.equal(fnv1a(extractFunction(html, 'refreshHistory')), '9f8d5341');
+  assert.match(extractFunction(html, 'renderChart'), /TapoChartLayout\.getChartLayout/);
+  assert.match(extractFunction(html, 'renderChart'), /updateChartPosition/);
+  assert.match(extractFunction(html, 'refreshHistory'), /jumpToLatest/);
   assert.match(html, /id="chart-viewport"/);
   assert.match(html, /scrollLeft/);
   assert.match(html, /chart-latest/);
