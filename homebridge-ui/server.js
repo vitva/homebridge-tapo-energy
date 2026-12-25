@@ -25,12 +25,6 @@ function parseCsvLine(line) {
   return values;
 }
 
-function rangeConfig(value) {
-  if (value === 'week') return { ms: 7 * 86400000, bucketMs: 30 * 60000 };
-  if (value === 'month') return { ms: 30 * 86400000, bucketMs: 2 * 3600000 };
-  return { ms: 86400000, bucketMs: 5 * 60000 };
-}
-
 (async () => {
   const { HomebridgePluginUiServer } = await import('@homebridge/plugin-ui-utils');
 
