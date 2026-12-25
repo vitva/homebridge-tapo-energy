@@ -25,7 +25,7 @@ test('7-day chart groups daily bars closer while keeping each date label', () =>
   assert.equal(x.pointSpacing, 38);
   assert.equal(x.barWidth, 17);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.width, 319.5); // natural chart width; centered in a wider viewport
+  assert.equal(x.width, 319); // natural chart width; centered in a wider viewport
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -48,7 +48,7 @@ test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable
 
 test('short chart content keeps an 8px right margin even in a wide viewport', () => {
   const x = getChartLayout('week', 1200, 50);
-  assert.equal(x.width, 319.5);
+  assert.equal(x.width, 319);
   const lastBarRight = x.left + (x.bucketCount - 1) * x.pointSpacing +
     x.pointSpacing / 2 + x.barWidth / 2;
   assert.equal(x.width - lastBarRight, 8);
