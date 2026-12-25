@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readHistory } = require('../lib/history');
+const { exportHistory: buildCsvExport } = require('../lib/csv-export');
 const readline = require('node:readline');
 
 function parseCsvLine(line) {
@@ -38,6 +39,9 @@ function rangeConfig(value) {
       this.onRequest('/dashboard', this.getDashboard.bind(this));
       this.onRequest('/history', this.getHistory.bind(this));
       this.onRequest('/export', this.exportHistory.bind(this));
+      this.onRequest('/reset-accumulation', this.requestAccumulationReset.bind(this));
+      this.onRequest('/clear-history', this.requestHistoryClear.bind(this));
+      this.onRequest('/delete-all-data', this.requestDeleteAllData.bind(this));
       this.ready();
     }
 
@@ -48,6 +52,29 @@ function rangeConfig(value) {
     readJson(file) {
       try { return JSON.parse(fs.readFileSync(path.join(this.directory, file), 'utf8')); }
       catch { return null; }
+    }
+
+    enqueueMaintenanceRequest(name) {
+      fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+      const target = path.join(this.directory, name);
+      const temporary = target + '.tmp';
+      fs.writeFileSync(temporary, JSON.stringify({ requestedAt: new Date().toISOString() }), { mode: 0o600 });
+      fs.renameSync(temporary, target);
+    }
+
+    requestAccumulationReset() {
+      this.enqueueMaintenanceRequest('reset-accumulation.request');
+      return { success: true, message: 'Сброс накоплений будет применён при следующем успешном опросе устройства.' };
+    }
+
+    requestHistoryClear() {
+      this.enqueueMaintenanceRequest('clear-history.request');
+      return { success: true, message: 'Очистка истории будет применена при следующем успешном опросе устройства.' };
+    }
+
+    requestDeleteAllData() {
+      this.enqueueMaintenanceRequest('delete-all-data.request');
+      return { success: true, message: 'Удаление сохранённых данных будет применено при следующем успешном опросе устройства.' };
     }
 
     getDashboard() {
@@ -79,29 +106,11 @@ function rangeConfig(value) {
     }
 
     async exportHistory(payload = {}) {
-      const selected = rangeConfig(payload.range);
-      const start = Date.now() - selected.ms;
-      const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
-      const file = path.join(this.directory, 'energy-history.csv');
-      const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a';
-      if (!fs.existsSync(file)) return { filename: 'tapo-energy-history.csv', csv: header + '\n' };
-      const output = [header];
-      const stream = fs.createReadStream(file, { encoding: 'utf8' });
-      const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
-      let first = true;
-      for await (const line of lines) {
-        if (first) { first = false; continue; }
-        if (!line) continue;
-        const fields = parseCsvLine(line);
-        const timestamp = Date.parse(fields[0]);
-        if (!Number.isFinite(timestamp) || timestamp < start) continue;
-        if (deviceId && fields[1] !== deviceId) continue;
-        output.push(line);
-      }
-      return {
-        filename: 'tapo-energy-' + (payload.range || 'day') + '.csv',
-        csv: output.join('\n') + '\n',
-      };
+      return buildCsvExport({
+        directory: this.directory,
+        range: payload.range,
+        deviceId: typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null,
+      });
     }
   }
 
