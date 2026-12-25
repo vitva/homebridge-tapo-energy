@@ -37,7 +37,7 @@
       <div id="chart-viewport" tabindex="0" role="region" aria-label="Прокручиваемый график истории потребления">
         <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
       </div>
-      <div class="small text-muted mt-2" id="chart-detail" aria-live="polite">Выберите столбец, чтобы увидеть потребление за интервал.</div><div class="small text-muted mt-1" id="chart-caption">24 часа — почасовое потребление; 7 и 30 дней — потребление за каждый день. На телефоне график можно прокручивать по горизонтали.</div>
+      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа — почасовое потребление; 7 и 30 дней — потребление за каждый день. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
@@ -83,6 +83,11 @@
 #chart .bar:focus{outline:none;stroke:var(--bs-body-color,#212529);stroke-width:2}
 #chart .bar-hit{fill:transparent;cursor:pointer}
 #chart-detail{min-height:1.4rem}
+.chart-selection{padding:.75rem 1rem;border:1px solid var(--bs-border-color);border-left:4px solid var(--bs-primary);border-radius:.5rem;background:var(--bs-tertiary-bg);color:var(--bs-body-color)}
+.chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
+#chart-detail-period{font-weight:600}
+#chart-detail-energy{font-size:1.15rem;color:var(--bs-emphasis-color);white-space:nowrap}
+#chart .selected-value{fill:var(--bs-primary);font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 #chart-position{min-height:1.25rem}
 #chart-latest{white-space:nowrap}
 #chart-position{min-height:1.25rem}
@@ -170,14 +175,13 @@
     $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей в архиве';
 
     const layout = window.TapoChartLayout.getChartLayout(result.range, viewport.clientWidth || 900);
-    const { width, height, left, right, top, bottom, tickEvery, pointSpacing, bucketCount } = layout;
+    const { width, height, left, right, top, bottom, tickEvery, pointSpacing, barWidth, labelFontSize, bucketCount } = layout;
     const values = points.map(point => Number.isFinite(point.energyWh) ? Math.max(0, point.energyWh) : null);
     const maxValue = Math.max(1, ...values.filter(Number.isFinite));
     const max = maxValue * 1.15;
     const plotHeight = height - top - bottom;
     const plotWidth = width - left - right;
-    const barWidth = Math.max(8, Math.min(34, pointSpacing * 0.62));
-    const y = value => height - bottom - value / max * plotHeight;
+        const y = value => height - bottom - value / max * plotHeight;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('width', width); svg.setAttribute('height', height);
@@ -203,6 +207,16 @@
       if (points[index].sampleCount > 0) { selectedIndex = index; break; }
     }
 
+    const selectedValueLabel = document.createElementNS(svg.namespaceURI, 'text');
+    selectedValueLabel.setAttribute('class', 'selected-value');
+    selectedValueLabel.setAttribute('text-anchor', 'middle');
+    selectedValueLabel.setAttribute('visibility', 'hidden');
+    const valueForLabel = index => {
+      const value = values[index];
+      const barTop = value === null ? height - bottom - 2 : y(value);
+      return Math.max(top + 13, barTop - 8);
+    };
+
     function describePoint(index) {
       const point = points[index];
       if (!point) return;
@@ -212,7 +226,15 @@
           new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit' })
         : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long' });
       const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
-      $('chart-detail').textContent = dateLabel + ' · ' + amount + ' · записей: ' + fmt(point.sampleCount, 0);
+      $('chart-detail-period').textContent = dateLabel;
+      $('chart-detail-energy').textContent = amount;
+      $('chart-detail-samples').textContent = 'Записей в архиве за интервал: ' + fmt(point.sampleCount, 0);
+      const center = left + index * pointSpacing + pointSpacing / 2;
+      selectedValueLabel.setAttribute('x', center);
+      selectedValueLabel.setAttribute('y', valueForLabel(index));
+      selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
+        (values[index] >= 1000 ? kwh(values[index]) : fmt(values[index], 0) + ' Wh');
+      selectedValueLabel.setAttribute('visibility', 'visible');
       for (const bar of svg.querySelectorAll('.bar')) {
         bar.classList.toggle('is-selected', Number(bar.dataset.index) === index);
         bar.setAttribute('aria-pressed', Number(bar.dataset.index) === index ? 'true' : 'false');
@@ -248,6 +270,7 @@
       });
       svg.appendChild(rect);
     });
+    svg.appendChild(selectedValueLabel);
 
     for (let index = 0; index < bucketCount; index += tickEvery) {
       const point = points[index];
@@ -257,6 +280,7 @@
       label.setAttribute('y', height - 31);
       label.setAttribute('text-anchor', 'middle');
       label.setAttribute('class', 'axis-label');
+      label.setAttribute('font-size', String(labelFontSize));
       const date = new Date(point.at);
       label.textContent = result.range === 'day'
         ? date.toLocaleTimeString('ru-RU', { hour: '2-digit' })
@@ -277,7 +301,12 @@
     viewport.dataset.lastAt = String(result.endAt);
     $('chart-latest').disabled = points.length === 0;
     if (selectedIndex >= 0) describePoint(selectedIndex);
-    else $('chart-detail').textContent = 'Пока нет записей в выбранном периоде.';
+    else {
+      $('chart-detail-period').textContent = 'Нет записей в выбранном периоде';
+      $('chart-detail-energy').textContent = '—';
+      $('chart-detail-samples').textContent = 'Выберите другой период или устройство.';
+      selectedValueLabel.setAttribute('visibility', 'hidden');
+    }
     if (jumpToLatest) viewport.scrollLeft = viewport.scrollWidth;
     updateChartPosition();
   }
