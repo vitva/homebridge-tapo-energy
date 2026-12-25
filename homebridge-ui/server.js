@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
+const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 
 function parseCsvLine(line) {
   const values = [];
@@ -41,6 +42,8 @@ function rangeConfig(value) {
       this.onRequest('/reset-accumulation', this.requestAccumulationReset.bind(this));
       this.onRequest('/clear-history', this.requestHistoryClear.bind(this));
       this.onRequest('/delete-all-data', this.requestDeleteAllData.bind(this));
+      this.onRequest('/maintenance-status', this.getMaintenanceStatus.bind(this));
+      this.onRequest('/cancel-maintenance', this.cancelMaintenanceRequest.bind(this));
       this.ready();
     }
 
@@ -53,27 +56,28 @@ function rangeConfig(value) {
       catch { return null; }
     }
 
-    enqueueMaintenanceRequest(name) {
-      fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-      const target = path.join(this.directory, name);
-      const temporary = target + '.tmp';
-      fs.writeFileSync(temporary, JSON.stringify({ requestedAt: new Date().toISOString() }), { mode: 0o600 });
-      fs.renameSync(temporary, target);
-    }
 
     requestAccumulationReset() {
-      this.enqueueMaintenanceRequest('reset-accumulation.request');
+      queueMaintenanceRequest(this.directory, 'resetAccumulation');
       return { success: true, message: 'Сброс накоплений будет применён при следующем успешном опросе устройства.' };
     }
 
     requestHistoryClear() {
-      this.enqueueMaintenanceRequest('clear-history.request');
+      queueMaintenanceRequest(this.directory, 'clearHistory');
       return { success: true, message: 'Очистка истории будет применена при следующем успешном опросе устройства.' };
     }
 
     requestDeleteAllData() {
-      this.enqueueMaintenanceRequest('delete-all-data.request');
+      queueMaintenanceRequest(this.directory, 'deleteAllData');
       return { success: true, message: 'Удаление сохранённых данных будет применено при следующем успешном опросе устройства.' };
+    }
+
+    getMaintenanceStatus() {
+      return readMaintenanceStatus(this.directory);
+    }
+
+    cancelMaintenanceRequest(payload = {}) {
+      return cancelQueuedMaintenanceRequest(this.directory, payload.action);
     }
 
     getDashboard() {
