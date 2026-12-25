@@ -10,7 +10,7 @@
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
     <div class="d-flex gap-2 mb-3 energy-actions">
-      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить накопления</button>
+      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сброс накоплений</button>
       <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
     </div>
     <div class="row g-3 mb-4">
@@ -115,7 +115,7 @@
     for (const device of devices) {
       const tr = document.createElement('tr');
       cell(tr, deviceDisplayName(device));
-      cell(tr, [device.model, device.ip, device.id ? 'ID: ' + device.id : null].filter(Boolean).join(' · ') || '—');
+      cell(tr, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
       const status = device.online ? 'В сети' : (device.lastError ? 'Ошибка связи' : 'Нет данных');
       cell(tr, status, device.online ? 'text-success' : 'text-warning');
       cell(tr, Number.isFinite(device.watts) ? fmt(device.watts, 1) + ' W' : '—', 'text-end');
