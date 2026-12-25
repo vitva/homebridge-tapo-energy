@@ -3,9 +3,9 @@
 (function (root) {
   function getChartLayout(range, viewportWidth = 900) {
     const settings = {
-      day: { bucketCount: 24, pointSpacing: 54, tickEvery: 2 },
+      day: { bucketCount: 24, pointSpacing: 54, tickEvery: 1 },
       week: { bucketCount: 7, pointSpacing: 112, tickEvery: 1 },
-      month: { bucketCount: 30, pointSpacing: 48, tickEvery: 2 },
+      month: { bucketCount: 30, pointSpacing: 48, tickEvery: 1 },
     };
     const selected = settings[range] || settings.day;
     const left = 64, right = 24;
