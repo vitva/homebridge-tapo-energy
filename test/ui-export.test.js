@@ -28,3 +28,16 @@ test('CSV export opens a window synchronously and navigates it to the CSV blob',
   assert.doesNotMatch(handler, /navigator\.share|navigator\.canShare/);
   assert.doesNotMatch(handler, /createElement\(['"]a['"]\)|link\.download|Скачать CSV-файл/);
 });
+
+
+test('device labels hide raw UUIDs and reset controls share one horizontal row', () => {
+  const html = fs.readFileSync(
+    path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'),
+    'utf8',
+  );
+  assert.match(html, /function deviceDisplayName\(device\)/);
+  assert.match(html, /looksLikeId = \/\^\[a-f0-9\]\{32\}\$\/i\.test\(name\)/);
+  assert.match(html, /deviceDisplayName\(device\) \+ \(device\.ip/);
+  assert.match(html, /d-flex gap-2 mb-3 energy-actions/);
+  assert.match(html, /energy-actions>button\{flex:1 1 0;min-width:0;white-space:nowrap\}/);
+});
