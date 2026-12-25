@@ -132,3 +132,31 @@ test('unknown action cannot be cancelled or used to select an arbitrary file', (
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('duplicate enqueue is rejected without replacing the original request', () => {
+  const directory = temporaryDirectory('tapo-maintenance-duplicate-');
+  try {
+    enqueueMaintenanceRequest(directory, 'resetAccumulation', new Date('2026-12-25T10:00:00.000Z'));
+    assert.throws(() => enqueueMaintenanceRequest(directory, 'resetAccumulation', new Date('2026-12-25T10:01:00.000Z')), /already/);
+    const status = getMaintenanceStatus(directory).actions.find(a => a.id === 'resetAccumulation');
+    assert.equal(status.status, 'pending');
+    assert.equal(status.requestedAt, '2026-12-25T10:00:00.000Z');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('failed maintenance action is restored to pending instead of being silently lost', () => {
+  const directory = temporaryDirectory('tapo-maintenance-failure-');
+  try {
+    const store = new EnergyStore(directory);
+    enqueueMaintenanceRequest(directory, 'clearHistory');
+    store.clearHistory = () => { throw new Error('simulated file failure'); };
+    assert.throws(() => store.counter('plug-1'), /simulated file failure/);
+    const status = getMaintenanceStatus(directory).actions.find(a => a.id === 'clearHistory');
+    assert.equal(status.status, 'pending');
+    assert.equal(fs.existsSync(path.join(directory, 'clear-history.request.processing')), false);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
