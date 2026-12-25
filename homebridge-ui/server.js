@@ -37,6 +37,7 @@ function rangeConfig(value) {
       this.onRequest('/dashboard', this.getDashboard.bind(this));
       this.onRequest('/history', this.getHistory.bind(this));
       this.onRequest('/export', this.exportHistory.bind(this));
+      this.onRequest('/reset-accumulation', this.requestAccumulationReset.bind(this));
       this.ready();
     }
 
@@ -47,6 +48,15 @@ function rangeConfig(value) {
     readJson(file) {
       try { return JSON.parse(fs.readFileSync(path.join(this.directory, file), 'utf8')); }
       catch { return null; }
+    }
+
+    requestAccumulationReset() {
+      fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+      const target = path.join(this.directory, 'reset-accumulation.request');
+      const temporary = target + '.tmp';
+      fs.writeFileSync(temporary, JSON.stringify({ requestedAt: new Date().toISOString() }), { mode: 0o600 });
+      fs.renameSync(temporary, target);
+      return { success: true, message: 'Сброс будет применён при следующем опросе устройств.' };
     }
 
     getDashboard() {
