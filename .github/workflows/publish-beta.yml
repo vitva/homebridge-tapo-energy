@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.9 publication trigger after UI test repair
+# beta.10 publication trigger after chart and device-label test repair
 
 on:
   workflow_dispatch:
