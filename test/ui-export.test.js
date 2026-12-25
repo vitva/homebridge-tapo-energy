@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-test('CSV export opens a window synchronously and navigates it to the CSV blob', () => {
+test('CSV export prepares a downloadable file with a fallback link', () => {
   const html = fs.readFileSync(
     path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'),
     'utf8',
@@ -18,15 +18,12 @@ test('CSV export opens a window synchronously and navigates it to the CSV blob',
   const handler = html.slice(start, end);
 
   assert.match(handler, /window\.open\('about:blank', '_blank'\)/);
-  assert.ok(
-    handler.indexOf('window.open') < handler.indexOf("homebridge.request('/export'"),
-    'result window must open before the asynchronous CSV request',
-  );
-  assert.match(handler, /URL\.createObjectURL\(blob\)/);
-  assert.match(handler, /preview\.location\.replace\(url\)/);
-  assert.match(handler, /preview\.close\(\)/);
-  assert.doesNotMatch(handler, /navigator\.share|navigator\.canShare/);
-  assert.doesNotMatch(handler, /createElement\(['"]a['"]\)|link\.download|Скачать CSV-файл/);
+  assert.ok(handler.indexOf('window.open') < handler.indexOf("homebridge.request('/export'"));
+  assert.match(handler, /new Blob\(\['\\\\uFEFF', result\.csv\]/);
+  assert.match(handler, /link\.download = filename/);
+  assert.match(handler, /link\.click\(\)/);
+  assert.match(handler, /Скачать CSV-файл/);
+  assert.doesNotMatch(handler, /preview\.location\.replace/);
 });
 
 
