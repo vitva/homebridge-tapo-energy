@@ -74,7 +74,7 @@
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
 #chart{position:relative}
 #chart svg{display:block;height:300px;max-width:none}
-#chart .chart-y-axis-overlay{position:sticky;left:0;z-index:2;width:100%;height:300px;margin-top:-300px;pointer-events:none}
+#chart .chart-y-axis-overlay{position:sticky;left:0;top:0;z-index:3;display:block;height:300px;margin-top:-300px;pointer-events:none;background:linear-gradient(to right,var(--bs-body-bg,#fff) 0,var(--bs-body-bg,#fff) 64px,transparent 64px)}
 #chart .chart-y-axis-overlay svg{display:block;width:100%;height:300px}
 #chart{color:var(--bs-body-color,#212529)}
 #chart .axis{stroke:var(--bs-body-color,#212529);stroke-opacity:.22;stroke-width:1}
@@ -192,6 +192,20 @@
     svg.setAttribute('role', 'group');
     svg.setAttribute('aria-label', 'Потребление энергии: ' + bucketCount + ' столбцов');
 
+    // Draw grid lines in the scrolling chart SVG so every line spans the full
+    // chart width, regardless of the current horizontal scroll position.
+    for (const value of yScale.ticks) {
+      const yy = height - bottom - value / max * plotHeight;
+      const line = document.createElementNS(svg.namespaceURI, 'line');
+      line.setAttribute('x1', left);
+      line.setAttribute('x2', width - right);
+      line.setAttribute('y1', yy);
+      line.setAttribute('y2', yy);
+      line.setAttribute('class', 'axis');
+      line.setAttribute('pointer-events', 'none');
+      svg.appendChild(line);
+    }
+
 
 
     let selectedIndex = -1;
@@ -287,24 +301,20 @@
 
     host.appendChild(svg);
 
-    // Keep the Y-axis labels and grid anchored to the viewport while bars scroll.
+    // Keep only the Y-axis labels in the sticky overlay. Grid lines live
+    // in the full-width scrolling SVG above, so they cannot stop midway.
     const axisOverlay = document.createElement('div');
     axisOverlay.className = 'chart-y-axis-overlay';
-    axisOverlay.style.width = (viewport.clientWidth || 900) + 'px';
+    const axisWidth = Math.max(1, viewport.clientWidth || 900);
+    axisOverlay.style.width = axisWidth + 'px';
+    axisOverlay.style.minWidth = axisWidth + 'px';
     const axisSvg = document.createElementNS(svg.namespaceURI, 'svg');
-    axisSvg.setAttribute('viewBox', '0 0 ' + (viewport.clientWidth || 900) + ' ' + height);
-    axisSvg.setAttribute('width', viewport.clientWidth || 900);
+    axisSvg.setAttribute('viewBox', '0 0 ' + axisWidth + ' ' + height);
+    axisSvg.setAttribute('width', axisWidth);
     axisSvg.setAttribute('height', height);
     axisSvg.setAttribute('aria-hidden', 'true');
     for (const value of yScale.ticks) {
       const yy = height - bottom - value / max * plotHeight;
-      const line = document.createElementNS(svg.namespaceURI, 'line');
-      line.setAttribute('x1', left);
-      line.setAttribute('x2', Math.max(left, (viewport.clientWidth || 900) - right));
-      line.setAttribute('y1', yy);
-      line.setAttribute('y2', yy);
-      line.setAttribute('class', 'axis');
-      axisSvg.appendChild(line);
       const label = document.createElementNS(svg.namespaceURI, 'text');
       label.setAttribute('x', left - 9);
       label.setAttribute('y', yy + 4);
