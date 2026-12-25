@@ -181,11 +181,19 @@
     $('period-energy').textContent = 'За период: ' + kwh(result.energyWh);
     $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей в архиве';
 
-    const layout = window.TapoChartLayout.getChartLayout(result.range, viewport.clientWidth || 900);
-    const { width, height, left, right, top, bottom, tickEvery, pointSpacing, barWidth, labelFontSize, bucketCount } = layout;
     const values = points.map(point => Number.isFinite(point.energyWh) ? Math.max(0, point.energyWh) : null);
     const maxValue = Math.max(1, ...values.filter(Number.isFinite));
     const yScale = window.TapoChartLayout.getYAxisScale(maxValue);
+    const measureCanvas = document.createElement('canvas');
+    const measureContext = measureCanvas.getContext('2d');
+    const labelFontFamily = getComputedStyle(host).fontFamily || 'sans-serif';
+    measureContext.font = '13px ' + labelFontFamily;
+    const maxYAxisLabelWidth = Math.max(0, ...yScale.ticks.map(value =>
+      measureContext.measureText(window.TapoChartLayout.formatYAxisTick(value)).width));
+    const layout = window.TapoChartLayout.getChartLayout(
+      result.range, viewport.clientWidth || 900, maxYAxisLabelWidth);
+    const { width, height, left, right, top, bottom, tickEvery, pointSpacing, barWidth, labelFontSize, bucketCount } = layout;
+    const chartOffset = Math.max(0, (viewport.clientWidth - width) / 2);
     const max = yScale.max;
     const plotHeight = height - top - bottom;
     const plotWidth = width - left - right;
@@ -193,6 +201,7 @@
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('width', width); svg.setAttribute('height', height);
+    svg.style.marginLeft = chartOffset + 'px';
     svg.setAttribute('role', 'group');
     svg.setAttribute('aria-label', 'Потребление энергии: ' + bucketCount + ' столбцов');
 
@@ -309,7 +318,8 @@
     // in the full-width scrolling SVG above, so they cannot stop midway.
     const axisOverlay = document.createElement('div');
     axisOverlay.className = 'chart-y-axis-overlay';
-    const axisWidth = Math.max(1, left);
+    const axisWidth = Math.max(1, left + (pointSpacing - barWidth) / 2);
+    axisOverlay.style.left = chartOffset + 'px';
     axisOverlay.style.width = axisWidth + 'px';
     axisOverlay.style.minWidth = axisWidth + 'px';
     const axisSvg = document.createElementNS(svg.namespaceURI, 'svg');
@@ -331,7 +341,7 @@
     chartFrame.appendChild(axisOverlay);
 
     viewport.dataset.pointCount = String(points.length);
-    viewport.dataset.plotStart = String(left);
+    viewport.dataset.plotStart = String(chartOffset + left);
     viewport.dataset.plotWidth = String(plotWidth);
     viewport.dataset.firstAt = String(result.startAt);
     viewport.dataset.lastAt = String(result.endAt);
