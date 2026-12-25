@@ -175,7 +175,7 @@
     const max = Math.max(1, ...values) * 1.12;
     const startAt = Number.isFinite(result.startAt) ? result.startAt : points[0].at;
     const endAt = Number.isFinite(result.endAt) ? result.endAt : points[points.length - 1].at;
-    const x = point => left + (point.at - startAt) / result.bucketMs * pointSpacing;
+    const x = point => window.TapoChartLayout.getPointX(point.at, startAt, result.bucketMs, layout);
     const tickX = bucket => left + bucket * pointSpacing;
     const y = value => height - bottom - value / max * (height - top - bottom);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
