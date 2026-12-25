@@ -9,12 +9,7 @@ function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
   try {
     const decoded = Buffer.from(value, 'base64').toString('utf8');
-    const canonical = Buffer.from(value, 'base64').toString('base64').replace(/=+$/, '') === value.replace(/=+$/, '');
-    const readable = decoded.length > 0 && !/[\u0000-\u0008\u000e-\u001f\ufffd]/.test(decoded);
-    // Plain names such as "Kitchen" can also look like Base64. Decode only
-    // canonical encoded nicknames that produce readable text with whitespace
-    // or non-ASCII characters (typical Tapo nickname payloads).
-    return canonical && readable && (/[\s]/.test(decoded) || /[^\x20-\x7e]/.test(decoded)) ? decoded : value;
+    return /^[A-Za-z0-9+/=]+$/.test(value) && !decoded.includes('\ufffd') ? decoded : value;
   } catch { return value; }
 }
 class TapoEnergyPlatform {
