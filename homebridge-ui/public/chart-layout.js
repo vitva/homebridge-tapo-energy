@@ -8,10 +8,13 @@
       month: { bucketCount: 30, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
     };
     const selected = settings[range] || settings.day;
-    const left = 104, right = 24;
-    const width = Math.max(viewportWidth, left + right + selected.bucketCount * selected.pointSpacing);
+    // Keep a dedicated Y-axis label lane; the visible label itself sits 8px from the frame.
+    const left = 104, right = 8, top = 8, bottom = 8;
+    const lastBarRight = left + (selected.bucketCount - 1) * selected.pointSpacing +
+      selected.pointSpacing / 2 + selected.barWidth / 2;
+    const width = Math.max(viewportWidth, Math.ceil(lastBarRight + right));
     return {
-      width, height: 300, left, right, top: 24, bottom: 66,
+      width, height: 300, left, right, top, bottom,
       tickEvery: selected.tickEvery,
       pointSpacing: selected.pointSpacing,
       barWidth: selected.barWidth,
