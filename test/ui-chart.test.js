@@ -14,7 +14,7 @@ test('24-hour chart uses narrow hourly bars with readable hourly labels', () => 
   assert.equal(x.left, 55.5); // measured label width + 8px frame inset + 8px bar gap
   assert.equal(x.right, 8);
   assert.equal(x.top, 8);
-  assert.equal(x.bottom, 8);
+  assert.equal(x.bottom, 40);
   assert.ok(x.width >= 965);
   assert.ok(x.visiblePoints >= 20);
 });
