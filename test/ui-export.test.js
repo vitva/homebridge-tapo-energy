@@ -29,7 +29,8 @@ test('history chart reads energy.json while retaining horizontal period scrollin
   assert.match(server, /readHistory\(this\.directory/);
   assert.match(history, /path\.join\(directory, 'energy\.json'\)/);
   assert.match(history, /saved\?\.rows/);
-  assert.doesNotMatch(server, /createReadStream\(file/);
+  const historyHandler = server.slice(server.indexOf('    async getHistory('), server.indexOf('    async exportHistory('));
+  assert.doesNotMatch(historyHandler, /createReadStream/);
   assert.match(html, /const width = range === 'month' \? 2100 : range === 'week' \? 1800 : 1500/);
   assert.match(html, /svg\.setAttribute\('width', width\)/);
   assert.match(html, /host\.scrollLeft = Math\.max\(0, host\.scrollWidth - host\.clientWidth\)/);
