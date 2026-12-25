@@ -11,11 +11,11 @@
     // The label lane is content-sized: 8px frame inset + measured label + 8px bar gap.
     // `left` is the grid origin; the first bar begins half the unused bucket width later.
     const barInset = (selected.pointSpacing - selected.barWidth) / 2;
-    const left = Math.max(0, Math.ceil(8 + Math.max(0, yAxisLabelWidth) + 8 - barInset));
+    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
     const right = 8, top = 8, bottom = 8;
     const lastBarRight = left + (selected.bucketCount - 1) * selected.pointSpacing +
       selected.pointSpacing / 2 + selected.barWidth / 2;
-    const contentWidth = Math.ceil(lastBarRight + right);
+    const contentWidth = lastBarRight + right;
     // Keep the frame tight to the last bar; the renderer centers it when it fits the viewport.
     const width = contentWidth;
     return {
