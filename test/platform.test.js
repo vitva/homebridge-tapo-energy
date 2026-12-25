@@ -112,3 +112,18 @@ test('writes a read-only dashboard snapshot with aggregate and per-device teleme
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('keeps plain ASCII device nicknames instead of decoding them as Base64', async () => {
+  const { platform } = makePlatform();
+  const dev = {
+    id: 'dev-plain-name', ip: '192.0.2.11', protocol: 'klap', model: 'P110',
+    transport: { send: async request => {
+      if (request.method === 'get_device_info') return { error_code: 0, result: { nickname: 'Kitchen' } };
+      if (request.method === 'get_energy_usage') return { error_code: 0, result: { current_power: 15000, today_energy: 10 } };
+      return { error_code: 0, result: {} };
+    } },
+  };
+  await platform.readDevice(dev);
+  assert.equal(dev.name, 'Kitchen');
+});
