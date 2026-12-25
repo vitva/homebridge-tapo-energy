@@ -55,11 +55,29 @@ test('maintenance request files are consumed once during next device counter acc
     counter.update({ todayWh: 10, monthWh: 100 }, new Date(2026, 11, 25));
     store.record('plug-1', { watts: 100, todayWh: 10, monthWh: 100 }, 100);
     store.save(true);
-    fs.writeFileSync(path.join(directory, 'clear-history.request'), '{}');
+    fs.writeFileSync(path.join(directory, 'clear-history.request'), JSON.stringify({ requestedAt: new Date().toISOString() }));
     store.counter('plug-1');
     assert.equal(store.rows.length, 0);
     assert.equal(fs.existsSync(path.join(directory, 'clear-history.request')), false);
     assert.equal(store.counters.get('plug-1').totalWh, 100);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('stale maintenance request is discarded without resetting accumulated energy', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-stale-request-'));
+  try {
+    const store = new EnergyStore(directory);
+    const counter = store.counter('plug-1');
+    counter.update({ todayWh: 10, monthWh: 100 }, new Date(2026, 11, 25));
+    store.save(true);
+    fs.writeFileSync(path.join(directory, 'reset-accumulation.request'), JSON.stringify({
+      requestedAt: new Date(Date.now() - 31 * 60 * 1000).toISOString(),
+    }));
+    store.counter('plug-1');
+    assert.equal(store.counters.get('plug-1').totalWh, 100);
+    assert.equal(fs.existsSync(path.join(directory, 'reset-accumulation.request')), false);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
