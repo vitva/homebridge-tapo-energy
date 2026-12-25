@@ -30,7 +30,7 @@
     </div>
     <div class="card mb-4"><div class="card-body">
       <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><span class="small text-muted">Мощность, W</span><strong id="period-energy">—</strong></div>
-      <div id="chart" role="img" aria-label="График мощности за выбранный период"></div>
+      <div id="chart" class="chart-viewport" role="img" aria-label="График мощности за выбранный период"></div>
       <div class="small text-muted mt-2" id="chart-caption">История строится по фактическим записям локального архива.</div>
     </div></div>
 
@@ -62,7 +62,7 @@
 </div>
 
 <style>
-#chart svg{display:block;width:100%;height:auto;min-height:180px}
+#chart{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}\n#chart svg{display:block;height:260px;max-width:none}\n#chart .chart-point{fill:var(--bs-primary);stroke:var(--bs-body-bg);stroke-width:1.5}
 #chart .axis{stroke:var(--bs-border-color);stroke-width:1}
 #chart .line{fill:none;stroke:var(--bs-primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 #chart .point{fill:var(--bs-primary)}
@@ -95,8 +95,8 @@
 
   function deviceDisplayName(device) {
     const name = typeof device.name === 'string' ? device.name.trim() : '';
-    const looksLikeId = /^[a-f0-9]{32}$/i.test(name);
-    return name && !looksLikeId ? name : (device.model || 'Устройство Tapo');
+    const looksLikeId = !name || name === device.id || /^[a-f0-9-]{32,36}$/i.test(name);
+    return !looksLikeId ? name : (device.model || (device.ip ? 'Устройство · ' + device.ip : 'Устройство Tapo'));
   }
 
   function renderDevices(data) {
@@ -148,43 +148,60 @@
     host.replaceChildren();
     const points = (result.points || []).filter(p => Number.isFinite(p.watts));
     $('period-energy').textContent = 'За период: ' + kwh(result.energyWh);
-    $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей в архиве';
+    $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей · шаг ' + Math.round((result.bucketMs || 300000) / 60000) + ' мин';
     if (points.length < 2) {
       host.textContent = 'Пока недостаточно исторических данных для графика.';
       return;
     }
-    const width = 900, height = 240, left = 54, right = 18, top = 14, bottom = 34;
+    const width = Math.max(900, points.length * 9);
+    const height = 260, left = 66, right = 22, top = 18, bottom = 48;
     const values = points.map(p => Math.max(0, p.watts));
-    const max = Math.max(1, ...values) * 1.12;
-    const x = i => left + i * (width - left - right) / (points.length - 1);
-    const y = value => height - bottom - value / max * (height - top - bottom);
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const max = Math.max(1, ...values) * 1.15;
+    const plotWidth = width - left - right, plotHeight = height - top - bottom;
+    const x = i => left + i * plotWidth / (points.length - 1);
+    const y = v => height - bottom - v / max * plotHeight;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+    svg.setAttribute('width', width); svg.setAttribute('height', height);
     for (let i = 0; i <= 4; i++) {
-      const yy = top + i * (height - top - bottom) / 4;
-      const line = document.createElementNS(svg.namespaceURI, 'line');
-      line.setAttribute('x1', left); line.setAttribute('x2', width - right);
-      line.setAttribute('y1', yy); line.setAttribute('y2', yy); line.setAttribute('class', 'axis');
-      svg.appendChild(line);
-      const label = document.createElementNS(svg.namespaceURI, 'text');
-      label.setAttribute('x', left - 8); label.setAttribute('y', yy + 4);
+      const value = max * (4 - i) / 4, yy = y(value);
+      const grid = document.createElementNS(ns, 'line');
+      grid.setAttribute('x1', left); grid.setAttribute('x2', width - right);
+      grid.setAttribute('y1', yy); grid.setAttribute('y2', yy); grid.setAttribute('class', 'axis');
+      svg.appendChild(grid);
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', left - 9); label.setAttribute('y', yy + 4);
       label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-label');
-      label.textContent = fmt(max * (4 - i) / 4, 0);
-      svg.appendChild(label);
+      label.textContent = fmt(value, 0) + ' W'; svg.appendChild(label);
     }
-    const poly = document.createElementNS(svg.namespaceURI, 'polyline');
+    const poly = document.createElementNS(ns, 'polyline');
     poly.setAttribute('class', 'line');
     poly.setAttribute('points', values.map((v, i) => x(i) + ',' + y(v)).join(' '));
     svg.appendChild(poly);
-    const first = document.createElementNS(svg.namespaceURI, 'text');
-    first.setAttribute('x', left); first.setAttribute('y', height - 8); first.setAttribute('class', 'chart-label');
-    first.textContent = new Date(points[0].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    svg.appendChild(first);
-    const last = document.createElementNS(svg.namespaceURI, 'text');
-    last.setAttribute('x', width - right); last.setAttribute('y', height - 8); last.setAttribute('text-anchor', 'end'); last.setAttribute('class', 'chart-label');
-    last.textContent = new Date(points[points.length - 1].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    svg.appendChild(last);
+    const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotWidth / 105))));
+    points.forEach((point, i) => {
+      if (i % labelEvery === 0 || i === points.length - 1) {
+        const tick = document.createElementNS(ns, 'line');
+        tick.setAttribute('x1', x(i)); tick.setAttribute('x2', x(i));
+        tick.setAttribute('y1', height - bottom); tick.setAttribute('y2', height - bottom + 5);
+        tick.setAttribute('class', 'axis'); svg.appendChild(tick);
+        const label = document.createElementNS(ns, 'text');
+        label.setAttribute('x', x(i)); label.setAttribute('y', height - 12);
+        label.setAttribute('text-anchor', 'middle'); label.setAttribute('class', 'chart-label');
+        label.textContent = new Date(point.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        svg.appendChild(label);
+      }
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(point.watts));
+      dot.setAttribute('r', points.length > 100 ? '2.5' : '4');
+      dot.setAttribute('class', 'chart-point');
+      const tip = document.createElementNS(ns, 'title');
+      tip.textContent = new Date(point.at).toLocaleString('ru-RU') + ' · ' + fmt(point.watts, 1) + ' W';
+      dot.appendChild(tip); svg.appendChild(dot);
+    });
     host.appendChild(svg);
+    if ($('period').value === 'day') host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth);
   }
 
   async function refreshDashboard(loadHistory = false) {
