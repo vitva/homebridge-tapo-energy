@@ -57,22 +57,14 @@ test('device labels reject UUID variants and daily graph is horizontally scrolla
 });
 
 
-test('history chart uses exact range timestamps and includes live current power', () => {
+test('history chart uses the original archive reader and scrolls across the selected period', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
   const server = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'server.js'), 'utf8');
-  assert.match(server, /rangeStart: startAt/);
-  assert.match(server, /rangeEnd: endAt/);
-  assert.match(server, /currentPowerW,/);
-  assert.match(server, /bucketReadings/);
-  assert.match(server, /sample\.at < bucket - selected\.bucketMs \* 3/);
-  assert.match(html, /const x = at => left \+/);
-  assert.match(html, /Текущая мощность:/);
-  assert.match(html, /chart-live-point/);
-  assert.match(html, /const history = \(result\.points \|\| \[\]\)/);
-  assert.match(html, /line\.setAttribute\('points', history\.map/);
-  assert.match(html, /const live = Number\.isFinite\(result\.currentPowerW\)/);
-  assert.match(html, /hourCycle: 'h23'/);
-  assert.match(html, /chart-peak-label/);
-  assert.match(html, /label\.textContent = fmt\(point\.watts, 0\) \+ ' W'/);
-  assert.doesNotMatch(html, /\\\\n#chart/);
+  assert.match(server, /const start = Date\.now\(\) - selected\.ms/);
+  assert.match(server, /points\.slice\(-600\)/);
+  assert.doesNotMatch(server, /timestamp > endAt/);
+  assert.match(html, /const width = range === 'month' \? 2100 : range === 'week' \? 1800 : 1500/);
+  assert.match(html, /svg\.setAttribute\('width', width\)/);
+  assert.match(html, /host\.scrollLeft = Math\.max\(0, host\.scrollWidth - host\.clientWidth\)/);
+  assert.match(html, /#chart\{overflow-x:auto/);
 });
