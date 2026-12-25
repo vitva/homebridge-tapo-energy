@@ -280,7 +280,7 @@
       }
 
       const filename = result.filename || 'tapo-energy-history.csv';
-      const blob = new Blob(['\\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
+      const blob = new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
 
       // Navigate the already-opened window directly to the CSV. No share
