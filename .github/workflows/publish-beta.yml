@@ -1,6 +1,7 @@
 name: Publish beta to npm
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - beta/reset-accumulation-0.1.10-beta.1
