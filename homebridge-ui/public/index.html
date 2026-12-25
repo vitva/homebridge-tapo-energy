@@ -254,9 +254,7 @@
     const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
     // Open a fallback tab synchronously from the click handler; mobile browsers
     // may block a window opened only after the asynchronous server request.
-    const preview = mobile && !(navigator.share && navigator.canShare)
-      ? window.open('about:blank', '_blank')
-      : null;
+    const preview = mobile ? window.open('about:blank', '_blank') : null;
     button.disabled = true;
     try {
       const result = await homebridge.request('/export', { range: $('period').value, deviceId: $('device-filter').value });
@@ -271,15 +269,21 @@
 
       // iOS and Android can hand the CSV to Files, Mail, etc. through the
       // native share sheet, avoiding unsupported iframe download behavior.
-      const file = new File([blob], filename, { type: 'text/csv;charset=utf-8' });
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: filename });
-          homebridge.toast.success('CSV подготовлен для передачи');
-          return;
-        } catch (error) {
-          if (error && error.name === 'AbortError') return;
-          // Fall through to a browser-based save/open method.
+      if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        const file = new File([blob], filename, { type: 'text/csv;charset=utf-8' });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: filename });
+            if (preview && !preview.closed) preview.close();
+            homebridge.toast.success('CSV подготовлен для передачи');
+            return;
+          } catch (error) {
+            if (error && error.name === 'AbortError') {
+              if (preview && !preview.closed) preview.close();
+              return;
+            }
+            // Fall through to the already-open mobile preview or browser download.
+          }
         }
       }
 
