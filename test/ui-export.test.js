@@ -55,12 +55,14 @@ test('device labels reject UUID variants and daily graph is horizontally scrolla
 });
 
 
-test('history chart uses the original archive reader and scrolls across the selected period', () => {
+test('history chart reads energy.json while retaining horizontal period scrolling', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
   const server = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'server.js'), 'utf8');
-  assert.match(server, /const start = Date\.now\(\) - selected\.ms/);
-  assert.match(server, /points\.slice\(-600\)/);
-  assert.doesNotMatch(server, /timestamp > endAt/);
+  const history = fs.readFileSync(path.join(__dirname, '..', 'lib', 'history.js'), 'utf8');
+  assert.match(server, /readHistory\(this\.directory/);
+  assert.match(history, /path\.join\(directory, 'energy\.json'\)/);
+  assert.match(history, /saved\?\.rows/);
+  assert.doesNotMatch(server, /createReadStream\(file/);
   assert.match(html, /const width = range === 'month' \? 2100 : range === 'week' \? 1800 : 1500/);
   assert.match(html, /svg\.setAttribute\('width', width\)/);
   assert.match(html, /host\.scrollLeft = Math\.max\(0, host\.scrollWidth - host\.clientWidth\)/);
