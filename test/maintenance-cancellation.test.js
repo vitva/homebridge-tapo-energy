@@ -137,7 +137,7 @@ test('duplicate enqueue is rejected without replacing the original request', () 
   const directory = temporaryDirectory('tapo-maintenance-duplicate-');
   try {
     enqueueMaintenanceRequest(directory, 'resetAccumulation', new Date('2026-12-25T10:00:00.000Z'));
-    assert.throws(() => enqueueMaintenanceRequest(directory, 'resetAccumulation', new Date('2026-12-25T10:01:00.000Z')), /already/);
+    assert.throws(() => enqueueMaintenanceRequest(directory, 'resetAccumulation', new Date('2026-12-25T10:01:00.000Z')), /ожидает|выполняется/);
     const status = getMaintenanceStatus(directory).actions.find(a => a.id === 'resetAccumulation');
     assert.equal(status.status, 'pending');
     assert.equal(status.requestedAt, '2026-12-25T10:00:00.000Z');
