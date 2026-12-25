@@ -67,7 +67,7 @@ test('CSV export keeps devices distinguishable when dashboard metadata is missin
       'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
       '"2026-12-25T10:00:00.000Z","abcdef123456","100","230","1","20","300","0.5"',
       '',
-    ].join('\\n'));
+    ].join('\n'));
     const result = await exportHistory({
       directory, range: 'day', now: Date.parse('2026-12-25T12:00:00.000Z'),
     });
