@@ -53,7 +53,9 @@ test('release chart functions are byte-for-byte unchanged while maintenance cont
   assert.match(html, /function keepData\(\)/);
   assert.equal(fnv1a(extractFunction(html, 'renderChart')), '6b139b25');
   assert.equal(fnv1a(extractFunction(html, 'refreshHistory')), '9f8d5341');
-  assert.doesNotMatch(html, /chart-viewport|scrollLeft|overflow-x:auto/);
+  assert.match(html, /id="chart-viewport"/);
+  assert.match(html, /scrollLeft/);
+  assert.match(html, /chart-latest/);
 });
 
 test('server history endpoint reads the release CSV archive and export uses formatted CSV helper', () => {
