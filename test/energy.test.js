@@ -90,7 +90,7 @@ test('migrates the six-column archive header, preserves rows, and restores the m
     'timestamp,device_id,power_w,today_wh,month_wh,lifetime_wh',
     '"2026-12-24T10:00:00.000Z","plug-a","12.5","225.069","36.599","1530.584","1567.599"',
     '"2026-12-24T10:01:00.000Z","plug-b","0","762","29201","29201"',
-  ].join('\\n') + '\\n';
+  ].join('\n') + '\n';
   const jsonRows = [
     { at: '2026-12-24T10:01:00.000Z', id: 'plug-b', watts: 0, voltage: null, current: null, todayWh: 762, monthWh: 29201, totalWh: 29201 },
     { at: '2026-12-25T13:08:44.893Z', id: 'plug-c', watts: 0, voltage: 224.612, current: 0, todayWh: 0, monthWh: 2134.779, totalWh: 2135 },
@@ -99,7 +99,7 @@ test('migrates the six-column archive header, preserves rows, and restores the m
     fs.writeFileSync(csvPath, oldCsv);
     fs.writeFileSync(jsonPath, JSON.stringify({ devices: {}, rows: jsonRows }));
     const store = new EnergyStore(directory);
-    const migrated = fs.readFileSync(csvPath, 'utf8').trimEnd().split('\\n');
+    const migrated = fs.readFileSync(csvPath, 'utf8').trimEnd().split('\n');
     assert.equal(fs.readFileSync(`${csvPath}.bak`, 'utf8'), oldCsv);
     assert.equal(migrated[0], 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a');
     assert.equal(migrated.length, 4);
@@ -116,7 +116,7 @@ test('migrates the six-column archive header, preserves rows, and restores the m
     ]);
 
     const restarted = new EnergyStore(directory);
-    const afterRestart = fs.readFileSync(csvPath, 'utf8').trimEnd().split('\\n');
+    const afterRestart = fs.readFileSync(csvPath, 'utf8').trimEnd().split('\n');
     assert.equal(afterRestart.length, 4, 'recovery must not append duplicate rows after restart');
     assert.equal(restarted.csvReady, true);
   } finally {
