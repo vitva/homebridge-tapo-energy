@@ -177,6 +177,9 @@
     const host = $('chart');
     const viewport = $('chart-viewport');
     const chartFrame = $('chart-frame');
+    const previousScrollLeft = viewport.scrollLeft;
+    const wasAtLatest = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 3;
+    chartFrame.querySelector('.chart-y-axis-overlay')?.remove();
     host.replaceChildren();
     const points = Array.isArray(result.points) ? result.points : [];
     $('period-energy').textContent = 'За период: ' + kwh(result.energyWh);
@@ -354,7 +357,11 @@
       $('chart-detail-samples').textContent = 'Выберите другой период или устройство.';
       selectedValueLabel.setAttribute('visibility', 'hidden');
     }
-    if (jumpToLatest) viewport.scrollLeft = viewport.scrollWidth;
+    if (jumpToLatest || wasAtLatest) {
+      viewport.scrollLeft = viewport.scrollWidth;
+    } else {
+      viewport.scrollLeft = Math.min(previousScrollLeft, Math.max(0, viewport.scrollWidth - viewport.clientWidth));
+    }
     updateChartPosition();
   }
 
