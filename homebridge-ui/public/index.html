@@ -62,7 +62,10 @@
 </div>
 
 <style>
-#chart{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}\n#chart svg{display:block;height:260px;max-width:none}\n#chart .chart-point{fill:var(--bs-primary);stroke:var(--bs-body-bg);stroke-width:1.5}
+#chart{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+#chart svg{display:block;height:260px;max-width:none}
+#chart .chart-point{fill:var(--bs-primary);stroke:var(--bs-body-bg);stroke-width:1.5}
+#chart .chart-live-point{fill:var(--bs-success);stroke:var(--bs-body-bg);stroke-width:2}
 #chart .axis{stroke:var(--bs-border-color);stroke-width:1}
 #chart .line{fill:none;stroke:var(--bs-primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 #chart .point{fill:var(--bs-primary)}
@@ -94,9 +97,10 @@
   }
 
   function deviceDisplayName(device) {
-    const name = typeof device.name === 'string' ? device.name.trim() : '';
-    const looksLikeId = !name || name === device.id || /^[a-f0-9-]{32,36}$/i.test(name);
-    return !looksLikeId ? name : (device.model || (device.ip ? 'Устройство · ' + device.ip : 'Устройство Tapo'));
+    const candidates = [device.name, device.nickname, device.alias, device.model];
+    const name = candidates.find(value => typeof value === 'string' && value.trim() &&
+      value.trim() !== device.id && !/^[a-f0-9-]{32,36}$/i.test(value.trim()));
+    return name ? name.trim() : (device.ip ? 'Устройство · ' + device.ip : 'Устройство Tapo');
   }
 
   function renderDevices(data) {
@@ -146,24 +150,37 @@
   function renderChart(result) {
     const host = $('chart');
     host.replaceChildren();
-    const points = (result.points || []).filter(p => Number.isFinite(p.watts));
-    $('period-energy').textContent = 'За период: ' + kwh(result.energyWh);
-    $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей · шаг ' + Math.round((result.bucketMs || 300000) / 60000) + ' мин';
+    const range = result.range || $('period').value;
+    const startAt = Number.isFinite(result.rangeStart) ? result.rangeStart : Date.now() - (range === 'week' ? 7 : range === 'month' ? 30 : 1) * 86400000;
+    const endAt = Number.isFinite(result.rangeEnd) ? result.rangeEnd : Date.now();
+    const points = (result.points || []).filter(p => Number.isFinite(p.at) && Number.isFinite(p.watts));
+    if (Number.isFinite(result.currentPowerW)) {
+      points.push({ at: Number.isFinite(result.currentAt) ? result.currentAt : endAt, watts: result.currentPowerW, live: true });
+    }
+    points.sort((a, b) => a.at - b.at);
+    $('period-energy').textContent = 'Энергия за период: ' + kwh(result.energyWh);
+    const bucketMinutes = Math.round((result.bucketMs || 300000) / 60000);
+    $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей · интервал ' + bucketMinutes + ' мин · ' +
+      new Date(startAt).toLocaleString('ru-RU') + ' — ' + new Date(endAt).toLocaleString('ru-RU');
     if (points.length < 2) {
-      host.textContent = 'Пока недостаточно исторических данных для графика.';
+      host.textContent = Number.isFinite(result.currentPowerW)
+        ? 'Текущее потребление: ' + fmt(result.currentPowerW, 1) + ' W. Для линии истории пока недостаточно записей.'
+        : 'Нет достаточных исторических данных или актуальных показаний мощности.';
       return;
     }
-    const width = Math.max(900, points.length * 9);
-    const height = 260, left = 66, right = 22, top = 18, bottom = 48;
-    const values = points.map(p => Math.max(0, p.watts));
-    const max = Math.max(1, ...values) * 1.15;
+
+    const width = range === 'month' ? 2100 : range === 'week' ? 1800 : 1500;
+    const height = 300, left = 76, right = 28, top = 20, bottom = 54;
     const plotWidth = width - left - right, plotHeight = height - top - bottom;
-    const x = i => left + i * plotWidth / (points.length - 1);
-    const y = v => height - bottom - v / max * plotHeight;
+    const values = points.map(p => Math.max(0, p.watts));
+    const max = Math.max(10, ...values) * 1.12;
+    const x = at => left + Math.max(0, Math.min(1, (at - startAt) / Math.max(1, endAt - startAt))) * plotWidth;
+    const y = value => height - bottom - value / max * plotHeight;
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('width', width); svg.setAttribute('height', height);
+
     for (let i = 0; i <= 4; i++) {
       const value = max * (4 - i) / 4, yy = y(value);
       const grid = document.createElementNS(ns, 'line');
@@ -171,37 +188,48 @@
       grid.setAttribute('y1', yy); grid.setAttribute('y2', yy); grid.setAttribute('class', 'axis');
       svg.appendChild(grid);
       const label = document.createElementNS(ns, 'text');
-      label.setAttribute('x', left - 9); label.setAttribute('y', yy + 4);
+      label.setAttribute('x', left - 10); label.setAttribute('y', yy + 4);
       label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-label');
       label.textContent = fmt(value, 0) + ' W'; svg.appendChild(label);
     }
-    const poly = document.createElementNS(ns, 'polyline');
-    poly.setAttribute('class', 'line');
-    poly.setAttribute('points', values.map((v, i) => x(i) + ',' + y(v)).join(' '));
-    svg.appendChild(poly);
-    const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotWidth / 105))));
-    points.forEach((point, i) => {
-      if (i % labelEvery === 0 || i === points.length - 1) {
-        const tick = document.createElementNS(ns, 'line');
-        tick.setAttribute('x1', x(i)); tick.setAttribute('x2', x(i));
-        tick.setAttribute('y1', height - bottom); tick.setAttribute('y2', height - bottom + 5);
-        tick.setAttribute('class', 'axis'); svg.appendChild(tick);
-        const label = document.createElementNS(ns, 'text');
-        label.setAttribute('x', x(i)); label.setAttribute('y', height - 12);
-        label.setAttribute('text-anchor', 'middle'); label.setAttribute('class', 'chart-label');
-        label.textContent = new Date(point.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        svg.appendChild(label);
-      }
+
+    const span = endAt - startAt;
+    const tickCount = range === 'day' ? 8 : range === 'week' ? 7 : 10;
+    for (let i = 0; i <= tickCount; i++) {
+      const at = startAt + span * i / tickCount, xx = x(at);
+      const tick = document.createElementNS(ns, 'line');
+      tick.setAttribute('x1', xx); tick.setAttribute('x2', xx);
+      tick.setAttribute('y1', height - bottom); tick.setAttribute('y2', height - bottom + 6);
+      tick.setAttribute('class', 'axis'); svg.appendChild(tick);
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', xx); label.setAttribute('y', height - 14);
+      label.setAttribute('text-anchor', 'middle'); label.setAttribute('class', 'chart-label');
+      const date = new Date(at);
+      label.textContent = range === 'day'
+        ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+        : range === 'week'
+          ? date.toLocaleDateString('ru-RU', { weekday: 'short', day: '2-digit' })
+          : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+      svg.appendChild(label);
+    }
+
+    const line = document.createElementNS(ns, 'polyline');
+    line.setAttribute('class', 'line');
+    line.setAttribute('points', points.map(p => x(p.at) + ',' + y(p.watts)).join(' '));
+    svg.appendChild(line);
+
+    points.forEach(point => {
       const dot = document.createElementNS(ns, 'circle');
-      dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(point.watts));
-      dot.setAttribute('r', points.length > 100 ? '2.5' : '4');
-      dot.setAttribute('class', 'chart-point');
+      dot.setAttribute('cx', x(point.at)); dot.setAttribute('cy', y(point.watts));
+      dot.setAttribute('r', point.live ? '6' : (points.length > 200 ? '2.5' : '4'));
+      dot.setAttribute('class', point.live ? 'chart-live-point' : 'chart-point');
       const tip = document.createElementNS(ns, 'title');
-      tip.textContent = new Date(point.at).toLocaleString('ru-RU') + ' · ' + fmt(point.watts, 1) + ' W';
+      tip.textContent = (point.live ? 'Сейчас · ' : '') + new Date(point.at).toLocaleString('ru-RU') + ' · ' + fmt(point.watts, 1) + ' W';
       dot.appendChild(tip); svg.appendChild(dot);
     });
+
     host.appendChild(svg);
-    if ($('period').value === 'day') host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth);
+    host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth);
   }
 
   async function refreshDashboard(loadHistory = false) {
