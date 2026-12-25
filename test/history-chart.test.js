@@ -26,6 +26,17 @@ test('24-hour range creates 24 hourly energy buckets from cumulative deltas', ()
   assert.equal(result.energyWh, 200);
 });
 
+test('daily and hourly bars align to calendar boundaries', () => {
+  const result = buildHistory([
+    row(now - 86400000, 'a', 100),
+    row(now - 1000, 'a', 110),
+  ], { range: 'day', now });
+  assert.equal(new Date(result.startAt).getMinutes(), 0);
+  assert.equal(new Date(result.startAt).getSeconds(), 0);
+  assert.equal(result.points.length, 24);
+  assert.equal(new Date(result.points[23].at).getMinutes(), 0);
+});
+
 test('7-day and 30-day ranges create one daily bar for every selected day', () => {
   const week = buildHistory([
     row(now - 8 * 86400000, 'a', 100),
