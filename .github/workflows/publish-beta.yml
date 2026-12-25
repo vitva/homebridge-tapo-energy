@@ -1,4 +1,5 @@
 name: Publish beta to npm
+# beta.9 publication trigger after UI test repair
 
 on:
   workflow_dispatch:
