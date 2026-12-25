@@ -51,7 +51,7 @@ test('device labels reject UUID variants and daily graph is horizontally scrolla
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
   assert.match(html, /candidates\.find\(value => typeof value === 'string'/);
   assert.match(html, /chart-viewport/);
-  assert.match(html, /const width = range === 'month' \\? 2100 : range === 'week' \\? 1800 : 1500/);
+  assert.ok(html.includes("const width = range === 'month' ? 2100 : range === 'week' ? 1800 : 1500"));
   assert.ok(html.includes('host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth)'));
   assert.match(html, /points\.push\(\{ at: Number\.isFinite\(result\.currentAt\)/);
 });
