@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { getChartLayout } = require('../homebridge-ui/public/chart-layout');
 
 test('24-hour chart uses narrow hourly bars with readable hourly labels', () => {
@@ -89,4 +91,12 @@ test('Y-axis label lane grows only to the measured label width and preserves 8px
   assert.equal(wide.right, 8);
   const barInset = (wide.pointSpacing - wide.barWidth) / 2;
   assert.equal(wide.left + barInset - (8 + 60), 8);
+});
+
+
+test('Y-axis tick labels use 11px for both rendering and width measurement', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
+  assert.match(html, /#chart-frame \.chart-y-axis-overlay \.chart-label\\{font-size:11px\\}/);
+  assert.match(html, /measureContext\.font = '11px ' \+ labelFontFamily;/);
+  assert.match(html, /#chart \.chart-label\\{[^}]*font-size:13px\\}/);
 });
