@@ -9,7 +9,7 @@
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
-    <div class="d-flex flex-wrap justify-content-end gap-2 mb-3">
+    <div class="d-flex gap-2 mb-3 energy-actions">
       <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить накопления</button>
       <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
     </div>
@@ -69,6 +69,7 @@
 #chart .chart-label{fill:var(--bs-secondary-color);font-size:11px}
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
+#dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
 </style>
 
 <script>
@@ -92,6 +93,12 @@
     tr.appendChild(td);
   }
 
+  function deviceDisplayName(device) {
+    const name = typeof device.name === 'string' ? device.name.trim() : '';
+    const looksLikeId = /^[a-f0-9]{32}$/i.test(name);
+    return name && !looksLikeId ? name : (device.model || 'Устройство Tapo');
+  }
+
   function renderDevices(data) {
     const body = $('devices');
     body.replaceChildren();
@@ -102,13 +109,13 @@
     const filter = $('device-filter');
     const old = filter.value;
     filter.replaceChildren(new Option('Вся установка', ''));
-    for (const device of devices) filter.add(new Option(device.name + (device.ip ? ' · ' + device.ip : ''), device.id));
+    for (const device of devices) filter.add(new Option(deviceDisplayName(device) + (device.ip ? ' · ' + device.ip : ''), device.id));
     filter.value = known.has(old) ? old : '';
 
     for (const device of devices) {
       const tr = document.createElement('tr');
-      cell(tr, device.name || device.id);
-      cell(tr, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
+      cell(tr, deviceDisplayName(device));
+      cell(tr, [device.model, device.ip, device.id ? 'ID: ' + device.id : null].filter(Boolean).join(' · ') || '—');
       const status = device.online ? 'В сети' : (device.lastError ? 'Ошибка связи' : 'Нет данных');
       cell(tr, status, device.online ? 'text-success' : 'text-warning');
       cell(tr, Number.isFinite(device.watts) ? fmt(device.watts, 1) + ' W' : '—', 'text-end');
