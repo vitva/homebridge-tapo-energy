@@ -251,6 +251,21 @@
 
   async function exportCsv() {
     const button = $('export');
+    // Open the result window synchronously in the click handler. Mobile
+    // browsers block popups opened only after the asynchronous API request.
+    const preview = window.open('about:blank', '_blank');
+    if (!preview) {
+      homebridge.toast.error('Браузер заблокировал окно экспорта. Разрешите всплывающие окна для Homebridge и повторите попытку.');
+      return;
+    }
+
+    try {
+      preview.document.title = 'Экспорт истории Tapo Energy';
+      preview.document.open();
+      preview.document.write('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Экспорт истории</title><body style="font:16px -apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#333"><p>Формируем CSV-файл…</p></body></html>');
+      preview.document.close();
+    } catch {}
+
     button.disabled = true;
     try {
       const result = await homebridge.request('/export', {
@@ -265,46 +280,17 @@
       }
 
       const filename = result.filename || 'tapo-energy-history.csv';
-      const blob = new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
-
-      // Prefer the native iOS/Android share sheet: it lets the user save the
-      // generated CSV to Files without opening an empty popup window.
-      if (typeof File !== 'undefined' && typeof navigator.share === 'function') {
-        try {
-          const file = new File([blob], filename, { type: 'text/csv;charset=utf-8' });
-          const canShareFile = typeof navigator.canShare !== 'function'
-            || navigator.canShare({ files: [file] });
-          if (canShareFile) {
-            await navigator.share({ files: [file], title: filename });
-            homebridge.toast.success('CSV подготовлен для передачи');
-            return;
-          }
-        } catch (error) {
-          if (error && error.name === 'AbortError') return;
-          // If the native share sheet is unavailable, use the browser download.
-        }
-      }
-
+      const blob = new Blob(['\\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      link.textContent = 'Скачать CSV-файл';
-      link.className = 'btn btn-primary btn-sm';
-      link.style.display = 'inline-block';
-      link.style.margin = '0.5rem';
-      link.setAttribute('aria-label', 'Скачать файл ' + filename);
-      document.body.appendChild(link);
-      link.click();
 
-      // Keep a visible fallback link: some iOS embedded browsers ignore
-      // programmatic downloads, but allow a direct user tap on the link.
-      homebridge.toast.success('Экспорт подготовлен. Если загрузка не началась, нажмите ссылку «Скачать CSV-файл».');
-      setTimeout(() => {
-        link.remove();
-        URL.revokeObjectURL(url);
-      }, 120000);
+      // Navigate the already-opened window directly to the CSV. No share
+      // sheet, injected download link, or second popup is involved.
+      preview.location.replace(url);
+      homebridge.toast.success('История открыта в отдельном окне. Используйте меню браузера, чтобы сохранить файл.');
+      // Keep the object URL available while the preview is open.
+      setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
     } catch (error) {
+      try { if (!preview.closed) preview.close(); } catch {}
       homebridge.toast.error('Не удалось экспортировать историю: ' + error.message);
     } finally {
       button.disabled = false;
