@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getChartLayout } = require('../homebridge-ui/public/chart-layout');
+const { getChartLayout, getPointX } = require('../homebridge-ui/public/chart-layout');
 
 test('24-hour chart uses a roughly six-hour viewport and hourly labels', () => {
   const x = getChartLayout('day', 288, 900);
@@ -28,4 +28,15 @@ test('short history preserves the complete selected-period timeline', () => {
   const populatedWeek = getChartLayout('week', 336, 900);
   assert.equal(fullWeek.width, populatedWeek.width);
   assert.equal(fullWeek.width, 56 + 20 + 336 * 18);
+});
+
+test('timestamp spacing preserves missing intervals instead of compressing them', () => {
+  const layout = getChartLayout('week', 3, 900);
+  const startAt = 1000000;
+  const bucketMs = 30 * 60000;
+  const first = getPointX(startAt, startAt, bucketMs, layout);
+  const next = getPointX(startAt + bucketMs, startAt, bucketMs, layout);
+  const afterGap = getPointX(startAt + 4 * bucketMs, startAt, bucketMs, layout);
+  assert.equal(next - first, layout.pointSpacing);
+  assert.equal(afterGap - next, 3 * layout.pointSpacing);
 });
