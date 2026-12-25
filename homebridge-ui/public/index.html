@@ -265,7 +265,7 @@
       }
 
       const filename = result.filename || 'tapo-energy-history.csv';
-      const blob = new Blob(['\\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
+      const blob = new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
 
       // Prefer the native iOS/Android share sheet: it lets the user save the
       // generated CSV to Files without opening an empty popup window.
