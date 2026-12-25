@@ -270,20 +270,20 @@
       // iOS and Android can hand the CSV to Files, Mail, etc. through the
       // native share sheet, avoiding unsupported iframe download behavior.
       if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
-        const file = new File([blob], filename, { type: 'text/csv;charset=utf-8' });
-        if (navigator.canShare({ files: [file] })) {
-          try {
+        try {
+          const file = new File([blob], filename, { type: 'text/csv;charset=utf-8' });
+          if (navigator.canShare({ files: [file] })) {
             await navigator.share({ files: [file], title: filename });
             if (preview && !preview.closed) preview.close();
             homebridge.toast.success('CSV подготовлен для передачи');
             return;
-          } catch (error) {
-            if (error && error.name === 'AbortError') {
-              if (preview && !preview.closed) preview.close();
-              return;
-            }
-            // Fall through to the already-open mobile preview or browser download.
           }
+        } catch (error) {
+          if (error && error.name === 'AbortError') {
+            if (preview && !preview.closed) preview.close();
+            return;
+          }
+          // Fall through to the already-open mobile preview or browser download.
         }
       }
 
