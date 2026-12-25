@@ -15,7 +15,7 @@ test('24-hour chart uses narrow hourly bars with readable hourly labels', () => 
   assert.equal(x.right, 8);
   assert.equal(x.top, 8);
   assert.equal(x.bottom, 8);
-  assert.ok(x.width >= 966);
+  assert.ok(x.width >= 965);
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -25,7 +25,7 @@ test('7-day chart groups daily bars closer while keeping each date label', () =>
   assert.equal(x.pointSpacing, 38);
   assert.equal(x.barWidth, 17);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.width, 320); // natural chart width; centered in a wider viewport
+  assert.equal(x.width, 319.5); // natural chart width; centered in a wider viewport
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -36,7 +36,7 @@ test('30-day chart uses narrow bars and compact readable date labels', () => {
   assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 10);
   assert.equal(x.tickEvery, 1);
-  assert.ok(x.width >= 1194);
+  assert.ok(x.width >= 1193);
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -48,10 +48,10 @@ test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable
 
 test('short chart content keeps an 8px right margin even in a wide viewport', () => {
   const x = getChartLayout('week', 1200, 50);
-  assert.equal(x.width, 320);
+  assert.equal(x.width, 319.5);
   const lastBarRight = x.left + (x.bucketCount - 1) * x.pointSpacing +
     x.pointSpacing / 2 + x.barWidth / 2;
-  assert.equal(x.width - lastBarRight, 8.5);
+  assert.equal(x.width - lastBarRight, 8);
 });
 
 
@@ -83,8 +83,8 @@ test('Y-axis scale remains valid for empty and fractional readings', () => {
 test('Y-axis label lane grows only to the measured label width and preserves 8px gaps', () => {
   const narrow = getChartLayout('day', 900, 30);
   const wide = getChartLayout('day', 900, 60);
-  assert.equal(narrow.left, 36);
-  assert.equal(wide.left, 66);
+  assert.equal(narrow.left, 35.5);
+  assert.equal(wide.left, 65.5);
   assert.equal(narrow.right, 8);
   assert.equal(wide.right, 8);
   const barInset = (wide.pointSpacing - wide.barWidth) / 2;
