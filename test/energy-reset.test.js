@@ -39,6 +39,26 @@ test('reset clears accumulated total and history while preserving Tapo baselines
   }
 });
 
+test('reset rebases an active daily fallback without restoring pre-reset energy', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-reset-fallback-'));
+  try {
+    const store = new EnergyStore(directory);
+    const counter = store.counter('plug-1');
+    assert.equal(counter.update({ todayWh: 10, monthWh: 100 }, new Date(2026, 10, 30)), 100);
+    assert.equal(counter.update({ todayWh: 15, monthWh: null }, new Date(2026, 10, 30, 1)), 105);
+
+    store.resetAccumulation();
+    assert.equal(counter.totalWh, 0);
+    assert.equal(counter.dailyFallbackBaseWh, 105);
+    assert.equal(counter.dailyFallbackMonthWh, 0);
+
+    assert.equal(counter.update({ todayWh: 20, monthWh: null }, new Date(2026, 10, 30, 2)), 5);
+    assert.equal(counter.update({ todayWh: 25, monthWh: 120 }, new Date(2026, 10, 30, 3)), 15);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('reset request is consumed once by the normal store counter path', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-reset-request-'));
   try {
