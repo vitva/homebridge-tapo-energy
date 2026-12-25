@@ -30,7 +30,7 @@
     </div>
     <div class="card mb-4"><div class="card-body">
       <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><span class="small text-muted">Мощность, W</span><strong id="period-energy">—</strong></div>
-      <div id="chart" class="chart-viewport" role="img" aria-label="График мощности за выбранный период"></div>
+      <div id="chart" role="img" aria-label="График мощности за выбранный период"></div>
       <div class="small text-muted mt-2" id="chart-caption">История строится по фактическим записям локального архива.</div>
     </div></div>
 
@@ -62,15 +62,11 @@
 </div>
 
 <style>
-#chart{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
-#chart svg{display:block;height:260px;max-width:none}
-#chart .chart-point{fill:var(--bs-primary);stroke:var(--bs-body-bg);stroke-width:1.5}
-#chart .chart-live-point{fill:var(--bs-success);stroke:var(--bs-body-bg);stroke-width:2}
+#chart svg{display:block;width:100%;height:auto;min-height:180px}
 #chart .axis{stroke:var(--bs-border-color);stroke-width:1}
 #chart .line{fill:none;stroke:var(--bs-primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 #chart .point{fill:var(--bs-primary)}
 #chart .chart-label{fill:var(--bs-secondary-color);font-size:11px}
-#chart .chart-peak-label{font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:3px;stroke-linejoin:round}
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
@@ -97,13 +93,6 @@
     tr.appendChild(td);
   }
 
-  function deviceDisplayName(device) {
-    const candidates = [device.name, device.nickname, device.alias, device.model];
-    const name = candidates.find(value => typeof value === 'string' && value.trim() &&
-      value.trim() !== device.id && !/^[a-f0-9-]{32,36}$/i.test(value.trim()));
-    return name ? name.trim() : (device.ip ? 'Устройство · ' + device.ip : 'Устройство Tapo');
-  }
-
   function renderDevices(data) {
     const body = $('devices');
     body.replaceChildren();
@@ -114,12 +103,12 @@
     const filter = $('device-filter');
     const old = filter.value;
     filter.replaceChildren(new Option('Вся установка', ''));
-    for (const device of devices) filter.add(new Option(deviceDisplayName(device) + (device.ip ? ' · ' + device.ip : ''), device.id));
+    for (const device of devices) filter.add(new Option(device.name + (device.ip ? ' · ' + device.ip : ''), device.id));
     filter.value = known.has(old) ? old : '';
 
     for (const device of devices) {
       const tr = document.createElement('tr');
-      cell(tr, deviceDisplayName(device));
+      cell(tr, device.name || device.id);
       cell(tr, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
       const status = device.online ? 'В сети' : (device.lastError ? 'Ошибка связи' : 'Нет данных');
       cell(tr, status, device.online ? 'text-success' : 'text-warning');
@@ -158,17 +147,13 @@
       host.textContent = 'Пока недостаточно исторических данных для графика.';
       return;
     }
-    const range = $('period').value;
-    const width = range === 'month' ? 2100 : range === 'week' ? 1800 : 1500;
-    const height = 240, left = 54, right = 18, top = 14, bottom = 34;
+    const width = 900, height = 240, left = 54, right = 18, top = 14, bottom = 34;
     const values = points.map(p => Math.max(0, p.watts));
     const max = Math.max(1, ...values) * 1.12;
     const x = i => left + i * (width - left - right) / (points.length - 1);
     const y = value => height - bottom - value / max * (height - top - bottom);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-    svg.setAttribute('width', width);
-    svg.setAttribute('height', height);
     for (let i = 0; i <= 4; i++) {
       const yy = top + i * (height - top - bottom) / 4;
       const line = document.createElementNS(svg.namespaceURI, 'line');
@@ -194,7 +179,6 @@
     last.textContent = new Date(points[points.length - 1].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     svg.appendChild(last);
     host.appendChild(svg);
-    host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth);
   }
 
   async function refreshDashboard(loadHistory = false) {
