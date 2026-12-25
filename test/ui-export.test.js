@@ -53,7 +53,7 @@ test('device labels reject UUID variants and daily graph is horizontally scrolla
   assert.match(html, /chart-viewport/);
   assert.ok(html.includes("const width = range === 'month' ? 2100 : range === 'week' ? 1800 : 1500"));
   assert.ok(html.includes('host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth)'));
-  assert.match(html, /points\.push\(\{ at: Number\.isFinite\(result\.currentAt\)/);
+
 });
 
 
@@ -68,5 +68,11 @@ test('history chart uses exact range timestamps and includes live current power'
   assert.match(html, /const x = at => left \+/);
   assert.match(html, /Текущее потребление:/);
   assert.match(html, /chart-live-point/);
+  assert.match(html, /const history = \(result\.points \|\| \[\]\)/);
+  assert.match(html, /line\.setAttribute\('points', history\.map/);
+  assert.match(html, /const live = Number\.isFinite\(result\.currentPowerW\)/);
+  assert.match(html, /hourCycle: 'h23'/);
+  assert.match(html, /chart-peak-label/);
+  assert.match(html, /label\.textContent = fmt\(point\.watts, 0\) \+ ' W'/);
   assert.doesNotMatch(html, /\\\\n#chart/);
 });
