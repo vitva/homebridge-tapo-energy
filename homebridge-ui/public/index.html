@@ -211,7 +211,6 @@
       const result = await homebridge.request(endpoint);
       homebridge.toast.success(result.message || successText);
       message(successText, 'info');
-      await refreshDashboard(true);
     } catch (error) {
       homebridge.toast.error('Не удалось выполнить действие: ' + error.message);
     } finally {
