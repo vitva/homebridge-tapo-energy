@@ -251,71 +251,65 @@
 
   async function exportCsv() {
     const button = $('export');
-    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    // Open a fallback tab synchronously from the click handler; mobile browsers
-    // may block a window opened only after the asynchronous server request.
-    const preview = mobile ? window.open('about:blank', '_blank') : null;
     button.disabled = true;
     try {
-      const result = await homebridge.request('/export', { range: $('period').value, deviceId: $('device-filter').value });
+      const result = await homebridge.request('/export', {
+        range: $('period').value,
+        deviceId: $('device-filter').value,
+      });
       if (!result || typeof result.csv !== 'string') {
         throw new Error('Сервер не вернул CSV-файл');
       }
       if (!result.csv.trim()) {
         throw new Error('Архив не содержит записей для выбранного периода');
       }
-      const filename = result.filename || 'tapo-energy-history.csv';
-      const blob = new Blob(['\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
 
-      // iOS and Android can hand the CSV to Files, Mail, etc. through the
-      // native share sheet, avoiding unsupported iframe download behavior.
-      if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+      const filename = result.filename || 'tapo-energy-history.csv';
+      const blob = new Blob(['\\uFEFF', result.csv], { type: 'text/csv;charset=utf-8' });
+
+      // Prefer the native iOS/Android share sheet: it lets the user save the
+      // generated CSV to Files without opening an empty popup window.
+      if (typeof File !== 'undefined' && typeof navigator.share === 'function') {
         try {
           const file = new File([blob], filename, { type: 'text/csv;charset=utf-8' });
-          if (navigator.canShare({ files: [file] })) {
+          const canShareFile = typeof navigator.canShare !== 'function'
+            || navigator.canShare({ files: [file] });
+          if (canShareFile) {
             await navigator.share({ files: [file], title: filename });
-            if (preview && !preview.closed) preview.close();
             homebridge.toast.success('CSV подготовлен для передачи');
             return;
           }
         } catch (error) {
-          if (error && error.name === 'AbortError') {
-            if (preview && !preview.closed) preview.close();
-            return;
-          }
-          // Fall through to the already-open mobile preview or browser download.
+          if (error && error.name === 'AbortError') return;
+          // If the native share sheet is unavailable, use the browser download.
         }
       }
 
       const url = URL.createObjectURL(blob);
-      if (preview && !preview.closed) {
-        preview.document.title = filename;
-        preview.location.href = url;
-        homebridge.toast.success('CSV открыт в отдельной вкладке — его можно сохранить или отправить');
-        // Keep the object URL alive while the preview tab is using it.
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-        return;
-      }
-
       const link = document.createElement('a');
       link.href = url;
       link.download = filename;
-      link.textContent = 'Скачать ' + filename;
+      link.textContent = 'Скачать CSV-файл';
       link.className = 'btn btn-primary btn-sm';
-      link.style.display = 'none';
+      link.style.display = 'inline-block';
+      link.style.margin = '0.5rem';
+      link.setAttribute('aria-label', 'Скачать файл ' + filename);
       document.body.appendChild(link);
       link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      homebridge.toast.success('Экспорт CSV запущен');
+
+      // Keep a visible fallback link: some iOS embedded browsers ignore
+      // programmatic downloads, but allow a direct user tap on the link.
+      homebridge.toast.success('Экспорт подготовлен. Если загрузка не началась, нажмите ссылку «Скачать CSV-файл».');
+      setTimeout(() => {
+        link.remove();
+        URL.revokeObjectURL(url);
+      }, 120000);
     } catch (error) {
-      if (preview && !preview.closed) preview.close();
       homebridge.toast.error('Не удалось экспортировать историю: ' + error.message);
     } finally {
       button.disabled = false;
     }
   }
-
 
   async function renderSettingsForm() {
     const host = $('settings-form');
