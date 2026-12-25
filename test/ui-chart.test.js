@@ -11,6 +11,7 @@ test('24-hour chart uses narrow hourly bars with readable hourly labels', () => 
   assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 10);
   assert.equal(x.tickEvery, 1);
+  assert.equal(x.left, 104);
   assert.ok(x.width >= 1000);
   assert.ok(x.visiblePoints >= 20);
 });
