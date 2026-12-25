@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { exportHistory: buildCsvExport } = require('../../lib/csv-export');
+const { exportHistory: buildCsvExport } = require('../lib/csv-export');
 
 function parseCsvLine(line) {
   const values = [];
