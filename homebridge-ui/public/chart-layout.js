@@ -18,7 +18,10 @@
       visiblePoints: Math.max(2, Math.floor((viewportWidth - left - right) / selected.pointSpacing) + 1),
     };
   }
-  const api = { getChartLayout };
+  function getPointX(at, startAt, bucketMs, layout) {
+    return layout.left + (at - startAt) / bucketMs * layout.pointSpacing;
+  }
+  const api = { getChartLayout, getPointX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TapoChartLayout = api;
 })(typeof window !== 'undefined' ? window : globalThis);
