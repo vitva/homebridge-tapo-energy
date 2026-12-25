@@ -54,3 +54,18 @@ test('device labels reject UUID variants and daily graph is horizontally scrolla
   assert.ok(html.includes('Math.max(900, points.length * 9)'));
   assert.ok(html.includes('host.scrollLeft = Math.max'));
 });
+
+
+test('history chart uses exact range timestamps and includes live current power', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'server.js'), 'utf8');
+  assert.match(server, /rangeStart: startAt/);
+  assert.match(server, /rangeEnd: endAt/);
+  assert.match(server, /currentPowerW,/);
+  assert.match(server, /bucketReadings/);
+  assert.match(server, /sample\.at < bucket - selected\.bucketMs \* 3/);
+  assert.match(html, /const x = at => left \+/);
+  assert.match(html, /Текущее потребление:/);
+  assert.match(html, /chart-live-point/);
+  assert.doesNotMatch(html, /\\\\n#chart/);
+});
