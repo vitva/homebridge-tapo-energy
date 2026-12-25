@@ -52,7 +52,7 @@ test('week and month requests use their full configured history windows', () => 
   ];
   const week = buildHistory(rows, { range: 'week', now });
   const month = buildHistory(rows, { range: 'month', now });
-  assert.equal(week.sampleCount, 2);
+  assert.equal(week.sampleCount, 3);
   assert.equal(month.sampleCount, 4);
   assert.equal(week.range, 'week');
   assert.equal(month.range, 'month');
