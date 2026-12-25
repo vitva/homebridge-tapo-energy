@@ -59,3 +59,21 @@ test('CSV export filters by selected device and period', async () => {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('CSV export keeps devices distinguishable when dashboard metadata is missing', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-no-dashboard-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-25T10:00:00.000Z","abcdef123456","100","230","1","20","300","0.5"',
+      '',
+    ].join('\\n'));
+    const result = await exportHistory({
+      directory, range: 'day', now: Date.parse('2026-12-25T12:00:00.000Z'),
+    });
+    assert.match(result.csv, /Устройство Tapo · 123456/);
+    assert.match(result.csv, /"300"/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
