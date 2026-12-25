@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const readline = require('node:readline');
+const { exportHistory: buildCsvExport } = require('../../lib/csv-export');
 
 function parseCsvLine(line) {
   const values = [];
@@ -165,29 +165,11 @@ function rangeConfig(value) {
     }
 
     async exportHistory(payload = {}) {
-      const selected = rangeConfig(payload.range);
-      const start = Date.now() - selected.ms;
-      const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
-      const file = path.join(this.directory, 'energy-history.csv');
-      const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a';
-      if (!fs.existsSync(file)) return { filename: 'tapo-energy-history.csv', csv: header + '\n' };
-      const output = [header];
-      const stream = fs.createReadStream(file, { encoding: 'utf8' });
-      const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
-      let first = true;
-      for await (const line of lines) {
-        if (first) { first = false; continue; }
-        if (!line) continue;
-        const fields = parseCsvLine(line);
-        const timestamp = Date.parse(fields[0]);
-        if (!Number.isFinite(timestamp) || timestamp < start) continue;
-        if (deviceId && fields[1] !== deviceId) continue;
-        output.push(line);
-      }
-      return {
-        filename: 'tapo-energy-' + (payload.range || 'day') + '.csv',
-        csv: output.join('\n') + '\n',
-      };
+      return buildCsvExport({
+        directory: this.directory,
+        range: payload.range,
+        deviceId: typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null,
+      });
     }
   }
 
