@@ -16,8 +16,8 @@
     const lastBarRight = left + (selected.bucketCount - 1) * selected.pointSpacing +
       selected.pointSpacing / 2 + selected.barWidth / 2;
     const contentWidth = Math.ceil(lastBarRight + right);
-    // Seven daily bars use their natural width and are centered in the available viewport.
-    const width = selected.bucketCount === 7 ? contentWidth : Math.max(viewportWidth, contentWidth);
+    // Keep the frame tight to the last bar; the renderer centers it when it fits the viewport.
+    const width = contentWidth;
     return {
       width, height: 300, left, right, top, bottom,
       tickEvery: selected.tickEvery,
