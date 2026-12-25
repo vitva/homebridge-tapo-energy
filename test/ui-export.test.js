@@ -5,34 +5,38 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-test('device labels hide raw UUIDs', () => {
+test('release chart rendering is retained while maintenance controls are restored', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
-  assert.match(html, /function deviceDisplayName\(device\)/);
-  assert.match(html, /const candidates = \[device\.name, device\.nickname, device\.alias, device\.model\]/);
-  assert.match(html, /deviceDisplayName\(device\) \+ \(device\.ip/);
-  assert.match(html, /cell\(tr, \[device\.model, device\.ip\]\.filter\(Boolean\)/);
-  assert.doesNotMatch(html, /'ID: ' \+ device\.id/);
+  const release = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  assert.match(html, /id="reset-accumulation"/);
+  assert.match(html, /id="clear-history"/);
+  assert.match(html, /id="keep-data"/);
+  assert.match(html, /id="delete-all-data"/);
+  assert.match(html, /id="export"/);
+  assert.match(html, /Экспорт накоплений CSV/);
+  assert.match(html, /function resetAccumulation\(\)/);
+  assert.match(html, /function clearHistory\(\)/);
+  assert.match(html, /function deleteAllData\(\)/);
+  assert.match(html, /function keepData\(\)/);
+  assert.match(html, /function renderChart\(result\)/);
+  assert.doesNotMatch(html, /chart-viewport|scrollLeft|overflow-x:auto/);
+  assert.ok(release.includes('const width = 900, height = 240'));
 });
 
-test('daily, weekly and monthly graph keeps horizontal period scrolling', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
-  assert.match(html, /chart-viewport/);
-  assert.ok(html.includes("const width = range === 'month' ? 2100 : range === 'week' ? 1800 : 1500"));
-  assert.ok(html.includes("host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth)"));
-  assert.match(html, /#chart\{overflow-x:auto/);
-});
-
-test('history chart reads energy.json while retaining horizontal period scrolling', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+test('server history endpoint reads the release CSV archive and export uses formatted CSV helper', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'server.js'), 'utf8');
-  const history = fs.readFileSync(path.join(__dirname, '..', 'lib', 'history.js'), 'utf8');
-  assert.match(server, /readHistory\(this\.directory/);
-  assert.match(history, /path\.join\(directory, 'energy\.json'\)/);
-  assert.match(history, /saved\?\.rows/);
-  const historyHandler = server.slice(server.indexOf('    async getHistory('), server.indexOf('    async exportHistory('));
-  assert.doesNotMatch(historyHandler, /createReadStream/);
-  assert.match(html, /const width = range === 'month' \? 2100 : range === 'week' \? 1800 : 1500/);
-  assert.match(html, /svg\.setAttribute\('width', width\)/);
-  assert.match(html, /host\.scrollLeft = Math\.max\(0, host\.scrollWidth - host\.clientWidth\)/);
-  assert.match(html, /#chart\{overflow-x:auto/);
+  assert.match(server, /path\.join\(this\.directory, 'energy-history\.csv'\)/);
+  assert.match(server, /async getHistory\(payload = \{\}\)/);
+  assert.match(server, /async exportHistory\(payload = \{\}\)/);
+  assert.match(server, /buildCsvExport\(/);
+  assert.match(server, /onRequest\('\/reset-accumulation'/);
+  assert.match(server, /onRequest\('\/clear-history'/);
+  assert.match(server, /onRequest\('\/delete-all-data'/);
+});
+
+test('export UI adds UTF-8 BOM and downloads a named CSV file', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  assert.match(html, /new Blob\(\['\\uFEFF', result\.csv\]/);
+  assert.match(html, /link\.download = result\.filename/);
+  assert.match(html, /setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 60000\)/);
 });
