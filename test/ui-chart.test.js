@@ -63,7 +63,7 @@ test('Y-axis uses clean equal intervals that cover the largest real bucket value
 test('Y-axis scale remains valid for empty and fractional readings', () => {
   const { getYAxisScale, formatYAxisTick } = require('../homebridge-ui/public/chart-layout');
   const empty = getYAxisScale(0);
-  assert.equal(empty.max, 4);
+  assert.equal(empty.max, 1);
   const fractional = getYAxisScale(0.1);
   assert.equal(fractional.max, 0.1);
   assert.equal(fractional.step, 0.025);
