@@ -630,7 +630,7 @@
   $('keep-data').addEventListener('click', keepData);
 
 
-  homebridge.addEventListener('ready', () => {
+  homebridge.addEventListener('ready', async () => {
     renderSettingsForm();
     refreshDashboard(true);
     refreshMaintenanceStatus();
