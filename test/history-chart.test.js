@@ -93,6 +93,16 @@ test('empty buckets are null rather than fabricated zero readings', () => {
   assert.equal(result.points[6].energyWh, 10);
 });
 
+test('bucket with samples but no cumulative baseline is unknown, not zero', () => {
+  const result = buildHistory([
+    row(now - 1000, 'a', 100),
+  ], { range: 'week', now });
+  const latest = result.points[6];
+  assert.equal(latest.sampleCount, 1);
+  assert.equal(latest.deltaCount, 0);
+  assert.equal(latest.energyWh, null);
+});
+
 test('counter reset does not create negative energy or a false positive spike', () => {
   const result = buildHistory([
     row(now - 2 * 86400000, 'a', 500),
