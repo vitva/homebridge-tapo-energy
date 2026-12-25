@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.29 publication with chart scroll-position preservation
+# beta.29 publication with chart scroll-position preservation (UI-only change)
 
 on:
   workflow_dispatch:
