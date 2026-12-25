@@ -45,3 +45,28 @@ test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable
 test('short chart content still fills a wider viewport', () => {
   assert.equal(getChartLayout('week', 1200).width, 1200);
 });
+
+
+test('Y-axis uses clean equal intervals that cover the largest real bucket value', () => {
+  const scale = getChartLayout('week', 900);
+  const { getYAxisScale } = require('../homebridge-ui/public/chart-layout');
+  const axis = getYAxisScale(1800);
+  assert.equal(axis.min, 0);
+  assert.equal(axis.step, 500);
+  assert.equal(axis.max, 2000);
+  assert.deepEqual(axis.ticks, [0, 500, 1000, 1500, 2000]);
+  assert.ok(axis.max >= 1800);
+  assert.equal(scale.pointSpacing, 38);
+  assert.equal(scale.barWidth, 17);
+});
+
+test('Y-axis scale remains valid for empty and fractional readings', () => {
+  const { getYAxisScale, formatYAxisTick } = require('../homebridge-ui/public/chart-layout');
+  const empty = getYAxisScale(0);
+  assert.equal(empty.max, 1);
+  const fractional = getYAxisScale(0.1);
+  assert.equal(fractional.max, 0.1);
+  assert.equal(fractional.step, 0.025);
+  assert.equal(formatYAxisTick(1000), '1 kWh');
+  assert.equal(formatYAxisTick(250), '250 Wh');
+});

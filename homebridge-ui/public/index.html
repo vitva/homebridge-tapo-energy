@@ -72,7 +72,10 @@
 #chart-viewport{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;cursor:grab;scrollbar-width:thin}
 #chart-viewport:active{cursor:grabbing}
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
+#chart{position:relative}
 #chart svg{display:block;height:300px;max-width:none}
+#chart .chart-y-axis-overlay{position:sticky;left:0;z-index:2;width:100%;height:300px;margin-top:-300px;pointer-events:none}
+#chart .chart-y-axis-overlay svg{display:block;width:100%;height:300px}
 #chart{color:var(--bs-body-color,#212529)}
 #chart .axis{stroke:var(--bs-body-color,#212529);stroke-opacity:.22;stroke-width:1}
 #chart .chart-label{fill:var(--bs-body-color,#212529);fill-opacity:.94;font-size:13px}
@@ -178,29 +181,18 @@
     const { width, height, left, right, top, bottom, tickEvery, pointSpacing, barWidth, labelFontSize, bucketCount } = layout;
     const values = points.map(point => Number.isFinite(point.energyWh) ? Math.max(0, point.energyWh) : null);
     const maxValue = Math.max(1, ...values.filter(Number.isFinite));
-    const max = maxValue * 1.15;
+    const yScale = window.TapoChartLayout.getYAxisScale(maxValue);
+    const max = yScale.max;
     const plotHeight = height - top - bottom;
     const plotWidth = width - left - right;
-        const y = value => height - bottom - value / max * plotHeight;
+    const y = value => height - bottom - value / max * plotHeight;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     svg.setAttribute('width', width); svg.setAttribute('height', height);
     svg.setAttribute('role', 'group');
     svg.setAttribute('aria-label', 'Потребление энергии: ' + bucketCount + ' столбцов');
 
-    for (let i = 0; i <= 4; i++) {
-      const value = max * (4 - i) / 4;
-      const yy = top + i * plotHeight / 4;
-      const line = document.createElementNS(svg.namespaceURI, 'line');
-      line.setAttribute('x1', left); line.setAttribute('x2', width - right);
-      line.setAttribute('y1', yy); line.setAttribute('y2', yy); line.setAttribute('class', 'axis');
-      svg.appendChild(line);
-      const label = document.createElementNS(svg.namespaceURI, 'text');
-      label.setAttribute('x', left - 9); label.setAttribute('y', yy + 4);
-      label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-label');
-      label.textContent = value >= 1000 ? fmt(value / 1000, 1) + 'k' : fmt(value, 0);
-      svg.appendChild(label);
-    }
+
 
     let selectedIndex = -1;
     for (let index = points.length - 1; index >= 0; index--) {
@@ -294,6 +286,36 @@
     svg.appendChild(axisTitle);
 
     host.appendChild(svg);
+
+    // Keep the Y-axis labels and grid anchored to the viewport while bars scroll.
+    const axisOverlay = document.createElement('div');
+    axisOverlay.className = 'chart-y-axis-overlay';
+    axisOverlay.style.width = (viewport.clientWidth || 900) + 'px';
+    const axisSvg = document.createElementNS(svg.namespaceURI, 'svg');
+    axisSvg.setAttribute('viewBox', '0 0 ' + (viewport.clientWidth || 900) + ' ' + height);
+    axisSvg.setAttribute('width', viewport.clientWidth || 900);
+    axisSvg.setAttribute('height', height);
+    axisSvg.setAttribute('aria-hidden', 'true');
+    for (const value of yScale.ticks) {
+      const yy = height - bottom - value / max * plotHeight;
+      const line = document.createElementNS(svg.namespaceURI, 'line');
+      line.setAttribute('x1', left);
+      line.setAttribute('x2', Math.max(left, (viewport.clientWidth || 900) - right));
+      line.setAttribute('y1', yy);
+      line.setAttribute('y2', yy);
+      line.setAttribute('class', 'axis');
+      axisSvg.appendChild(line);
+      const label = document.createElementNS(svg.namespaceURI, 'text');
+      label.setAttribute('x', left - 9);
+      label.setAttribute('y', yy + 4);
+      label.setAttribute('text-anchor', 'end');
+      label.setAttribute('class', 'chart-label');
+      label.textContent = window.TapoChartLayout.formatYAxisTick(value);
+      axisSvg.appendChild(label);
+    }
+    axisOverlay.appendChild(axisSvg);
+    host.appendChild(axisOverlay);
+
     viewport.dataset.pointCount = String(points.length);
     viewport.dataset.plotStart = String(left);
     viewport.dataset.plotWidth = String(plotWidth);
