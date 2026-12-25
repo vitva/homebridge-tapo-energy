@@ -96,7 +96,7 @@ test('Y-axis label lane grows only to the measured label width and preserves 8px
 
 test('Y-axis tick labels use 11px for both rendering and width measurement', () => {
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
-  assert.match(html, /#chart-frame \.chart-y-axis-overlay \.chart-label\\{font-size:11px\\}/);
+  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{font-size:11px}'));
   assert.match(html, /measureContext\.font = '11px ' \+ labelFontFamily;/);
-  assert.match(html, /#chart \.chart-label\\{[^}]*font-size:13px\\}/);
+  assert.ok(html.includes('#chart .chart-label{fill:var(--bs-body-color,#212529);fill-opacity:.94;font-size:13px}'));
 });
