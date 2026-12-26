@@ -114,7 +114,7 @@ test('writes a read-only dashboard snapshot with aggregate and per-device teleme
 });
 
 
-test('publishes each changed cumulative Matter energy reading immediately, without a 60-second app-side delay', async () => {
+test('refreshes cumulative Matter energy on each poll without an app-side delay', async () => {
   const { platform, calls } = makePlatform();
   const counter = platform.store.counter('dev-energy-update');
   counter.update({ todayWh: 5, monthWh: 50 });
