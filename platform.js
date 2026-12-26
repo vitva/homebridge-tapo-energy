@@ -16,7 +16,6 @@ class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
     this.devices = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
-    this.lastMatterEnergyValue = undefined;
     this.stopped = false; this.busy = false;
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
@@ -287,16 +286,12 @@ class TapoEnergyPlatform {
         } else {
           this.log.info(`Registered virtual Matter electricity account: ${accessory.displayName}`);
         }
-        this.lastMatterEnergyValue = energyValue;
       } else {
-        // Match Evergy's state-publication model: publish every changed
-        // cumulative reading immediately. The Matter stack handles subscription
-        // reporting; the Tapo polling interval is already bounded to >= 10 s,
-        // so an extra 60-second application-side delay only makes readings stale.
-        if (energyValue !== this.lastMatterEnergyValue) {
-          await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
-          this.lastMatterEnergyValue = energyValue;
-        }
+        // Match Evergy's state-publication model: refresh both measurements
+        // on every successful poll. endTimestamp is the observation time, so it
+        // must advance even when cumulative energy itself has not changed.
+        // Polling is bounded to >= 10 s; Matter handles subscription reporting.
+        await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
         // Live power follows every successful Tapo poll, including transitions
         // to null when a previously power-capable device goes offline.
         await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
