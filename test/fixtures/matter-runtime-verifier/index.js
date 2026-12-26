@@ -6,6 +6,7 @@ const path = require('node:path');
 const PLUGIN = 'homebridge-matter-runtime-verifier';
 const PLATFORM = 'MatterRuntimeVerifier';
 const METER_UUID_SEED = 'homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+const SENSOR_UUID_SEED = 'homebridge-tapo-energy:electric-account:matter:ElectricalSensor:test';
 
 module.exports = (api) => {
   api.registerPlatform(PLUGIN, PLATFORM, class MatterRuntimeVerifier {
@@ -34,38 +35,53 @@ module.exports = (api) => {
         if (!initialEnergy?.cumulativeEnergyImported) return;
 
         const initialPower = await api.matter.getAccessoryState(uuid, 'electricalPowerMeasurement');
+        const sensorUuid = api.hap.uuid.generate(SENSOR_UUID_SEED);
+        const initialSensorEnergy = await api.matter.getAccessoryState(sensorUuid, 'electricalEnergyMeasurement');
+        const initialSensorPower = await api.matter.getAccessoryState(sensorUuid, 'electricalPowerMeasurement');
         if (initialEnergy.cumulativeEnergyImported.energy !== 1234500) {
           throw new Error(`Unexpected initial cumulative energy: ${JSON.stringify(initialEnergy)}`);
         }
         if (initialPower?.activePower !== null) {
           throw new Error(`Expected unavailable initial power to be null: ${JSON.stringify(initialPower)}`);
         }
+        if (initialSensorEnergy?.cumulativeEnergyImported?.energy !== 1234500) {
+          throw new Error(`Unexpected ElectricalSensor initial energy: ${JSON.stringify(initialSensorEnergy)}`);
+        }
+        if (initialSensorPower?.activePower !== null) {
+          throw new Error(`Expected ElectricalSensor initial power to be null: ${JSON.stringify(initialSensorPower)}`);
+        }
 
-        // Exercise the real Homebridge Matter state-update path, then read the
-        // values back from the running Matter accessory cache.
-        await api.matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', {
-          cumulativeEnergyImported: { energy: 1235500, endTimestamp: Math.floor(Date.now() / 1000) },
-        });
-        await api.matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', {
-          activePower: 42000,
-          voltage: null,
-          activeCurrent: null,
-        });
+        // Exercise the real Homebridge Matter state-update path on both device
+        // types, then read the values back from the running Matter cache.
+        const updateEnergy = { cumulativeEnergyImported: { energy: 1235500, endTimestamp: Math.floor(Date.now() / 1000) } };
+        const updatePower = { activePower: 42000, voltage: null, activeCurrent: null };
+        for (const accessoryUuid of [uuid, sensorUuid]) {
+          await api.matter.updateAccessoryState(accessoryUuid, 'electricalEnergyMeasurement', updateEnergy);
+          await api.matter.updateAccessoryState(accessoryUuid, 'electricalPowerMeasurement', updatePower);
+        }
 
         const updatedEnergy = await api.matter.getAccessoryState(uuid, 'electricalEnergyMeasurement');
         const updatedPower = await api.matter.getAccessoryState(uuid, 'electricalPowerMeasurement');
-        if (updatedEnergy?.cumulativeEnergyImported?.energy !== 1235500) {
-          throw new Error(`Matter energy update did not persist: ${JSON.stringify(updatedEnergy)}`);
+        const updatedSensorEnergy = await api.matter.getAccessoryState(sensorUuid, 'electricalEnergyMeasurement');
+        const updatedSensorPower = await api.matter.getAccessoryState(sensorUuid, 'electricalPowerMeasurement');
+        if (updatedEnergy?.cumulativeEnergyImported?.energy !== 1235500 ||
+            updatedSensorEnergy?.cumulativeEnergyImported?.energy !== 1235500) {
+          throw new Error(`Matter energy update did not persist on both types: meter=${JSON.stringify(updatedEnergy)}, sensor=${JSON.stringify(updatedSensorEnergy)}`);
         }
-        if (updatedPower?.activePower !== 42000 || updatedPower?.voltage !== null || updatedPower?.activeCurrent !== null) {
-          throw new Error(`Matter power update did not persist: ${JSON.stringify(updatedPower)}`);
+        if (updatedPower?.activePower !== 42000 || updatedPower?.voltage !== null || updatedPower?.activeCurrent !== null ||
+            updatedSensorPower?.activePower !== 42000 || updatedSensorPower?.voltage !== null || updatedSensorPower?.activeCurrent !== null) {
+          throw new Error(`Matter power update did not persist on both types: meter=${JSON.stringify(updatedPower)}, sensor=${JSON.stringify(updatedSensorPower)}`);
         }
 
         const result = {
           accessoryUuid: uuid,
+          sensorAccessoryUuid: sensorUuid,
           initialEnergyMWh: initialEnergy.cumulativeEnergyImported.energy,
           updatedEnergyMWh: updatedEnergy.cumulativeEnergyImported.energy,
           updatedPowerMilliwatts: updatedPower.activePower,
+          sensorInitialEnergyMWh: initialSensorEnergy.cumulativeEnergyImported.energy,
+          sensorUpdatedEnergyMWh: updatedSensorEnergy.cumulativeEnergyImported.energy,
+          sensorUpdatedPowerMilliwatts: updatedSensorPower.activePower,
           unavailableVoltage: updatedPower.voltage,
           unavailableCurrent: updatedPower.activeCurrent,
         };
