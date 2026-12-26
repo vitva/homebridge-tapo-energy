@@ -109,6 +109,38 @@ test('does not register a meter until a device has a valid energy counter', asyn
   }
 });
 
+test('does not register an energy meter with a null initial cumulative reading', async () => {
+  const ctx = makePlatform({ publishEnergy: true, publishPower: true });
+  try {
+    ctx.platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 125 } });
+    await ctx.platform.syncMatter();
+    assert.equal(ctx.registered.length, 0);
+    assert.equal(ctx.updates.length, 0);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
+test('preserves the last valid cumulative energy if the local counter is temporarily unavailable', async () => {
+  const ctx = makePlatform({ publishEnergy: true, publishPower: true });
+  try {
+    const { platform, registered, updates } = ctx;
+    const counter = platform.store.counter('plug-a');
+    counter.update({ todayWh: 5, monthWh: 50 });
+    platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 125 } });
+    await platform.syncMatter();
+    counter.started = false;
+    platform.devices.get('plug-a').reading = { watts: 100 };
+    await platform.syncMatter();
+    assert.equal(registered.length, 1);
+    assert.equal(updates.filter(update => update[1] === 'electricalEnergyMeasurement').length, 0);
+    const powerUpdate = updates.find(update => update[1] === 'electricalPowerMeasurement');
+    assert.equal(powerUpdate[2].activePower, 100000);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
 test('does not publish a partial live power total while a known meter is offline', async () => {
   const ctx = makePlatform();
   try {
