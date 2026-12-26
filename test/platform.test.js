@@ -112,3 +112,68 @@ test('writes a read-only dashboard snapshot with aggregate and per-device teleme
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('publishes each changed cumulative Matter energy reading immediately, without a 60-second app-side delay', async () => {
+  const { platform, calls } = makePlatform();
+  const counter = platform.store.counter('dev-energy-update');
+  counter.update({ todayWh: 5, monthWh: 50 });
+  platform.devices.set('dev-energy-update', {
+    id: 'dev-energy-update',
+    powerCapable: true,
+    reading: { watts: 10 },
+  });
+
+  await platform.syncMatter();
+  assert.equal(calls.registered.length, 1);
+  assert.equal(calls.updated.length, 0);
+
+  counter.update({ todayWh: 6, monthWh: 51 });
+  platform.devices.get('dev-energy-update').reading = { watts: 12 };
+  await platform.syncMatter();
+
+  const energyUpdate = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
+  const powerUpdate = calls.updated.find(call => call[1] === 'electricalPowerMeasurement');
+  assert.ok(energyUpdate, 'changed energy must be published on this poll');
+  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 51000);
+  assert.ok(Number.isInteger(energyUpdate[2].cumulativeEnergyImported.endTimestamp));
+  assert.equal(powerUpdate[2].activePower, 12000);
+});
+
+test('does not emit duplicate Matter energy updates when cumulative energy is unchanged', async () => {
+  const { platform, calls } = makePlatform();
+  const counter = platform.store.counter('dev-unchanged');
+  counter.update({ todayWh: 5, monthWh: 50 });
+  platform.devices.set('dev-unchanged', {
+    id: 'dev-unchanged',
+    powerCapable: true,
+    reading: { watts: 10 },
+  });
+
+  await platform.syncMatter();
+  await platform.syncMatter();
+
+  assert.equal(calls.updated.filter(call => call[1] === 'electricalEnergyMeasurement').length, 0);
+  assert.equal(calls.updated.filter(call => call[1] === 'electricalPowerMeasurement').length, 1);
+});
+
+test('restored Matter meter receives current energy and power state at startup', async () => {
+  const { platform, calls } = makePlatform();
+  const uuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+  platform.configureMatterAccessory({ UUID: uuid });
+  platform.store.counter('dev-restored').update({ todayWh: 5, monthWh: 50 });
+  platform.devices.set('dev-restored', {
+    id: 'dev-restored',
+    powerCapable: true,
+    reading: { watts: 10 },
+  });
+
+  await platform.syncMatter();
+
+  assert.equal(calls.registered.length, 1);
+  assert.deepEqual(calls.updated.map(call => call[1]).sort(), [
+    'electricalEnergyMeasurement',
+    'electricalPowerMeasurement',
+  ]);
+  assert.equal(platform.matterRestored.has(uuid), false);
+});
