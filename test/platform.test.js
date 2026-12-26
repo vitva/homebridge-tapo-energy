@@ -134,13 +134,14 @@ test('publishes each changed cumulative Matter energy reading immediately, witho
 
   const energyUpdate = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
   const powerUpdate = calls.updated.find(call => call[1] === 'electricalPowerMeasurement');
-  assert.ok(energyUpdate, 'changed energy must be published on this poll');
+  assert.ok(energyUpdate, 'energy must be published on this poll');
+  assert.equal(calls.updated.length, 2, 'both energy and power clusters are refreshed');
   assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 51000);
   assert.ok(Number.isInteger(energyUpdate[2].cumulativeEnergyImported.endTimestamp));
   assert.equal(powerUpdate[2].activePower, 12000);
 });
 
-test('does not emit duplicate Matter energy updates when cumulative energy is unchanged', async () => {
+test('refreshes Matter cumulative measurement timestamp even when energy is unchanged', async () => {
   const { platform, calls } = makePlatform();
   const counter = platform.store.counter('dev-unchanged');
   counter.update({ todayWh: 5, monthWh: 50 });
@@ -153,8 +154,9 @@ test('does not emit duplicate Matter energy updates when cumulative energy is un
   await platform.syncMatter();
   await platform.syncMatter();
 
-  assert.equal(calls.updated.filter(call => call[1] === 'electricalEnergyMeasurement').length, 0);
+  assert.equal(calls.updated.filter(call => call[1] === 'electricalEnergyMeasurement').length, 1);
   assert.equal(calls.updated.filter(call => call[1] === 'electricalPowerMeasurement').length, 1);
+  assert.ok(Number.isInteger(calls.updated.find(call => call[1] === 'electricalEnergyMeasurement')[2].cumulativeEnergyImported.endTimestamp));
 });
 
 test('restored Matter meter receives current energy and power state at startup', async () => {
