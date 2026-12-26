@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.30 Matter publication alignment; manual dispatch publishes after CI approval
+# beta.30 Matter publication refresh; manual dispatch publishes after CI approval
 
 on:
   workflow_dispatch:
