@@ -12,7 +12,7 @@ function makePlatform(config = {}) {
   const updates = [];
   const unregistered = [];
   const matter = {
-    deviceTypes: { ElectricalMeter: 'ElectricalMeterType' },
+    deviceTypes: { ElectricalMeter: 'ElectricalMeterType', ElectricalSensor: 'ElectricalSensorType' },
     registerPlatformAccessories: async (...args) => registered.push(args),
     updateAccessoryState: async (...args) => updates.push(args),
     unregisterPlatformAccessories: async (...args) => unregistered.push(args),
@@ -50,6 +50,53 @@ test('publishes one virtual electricity-company meter with aggregate power and e
     assert.equal(accessory.clusters.electricalPowerMeasurement.voltage, null);
     assert.equal(accessory.clusters.electricalPowerMeasurement.activeCurrent, null);
     assert.equal(updates.length, 0);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
+test('publishes an opt-in ElectricalSensor beside the unchanged ElectricalMeter', async () => {
+  const ctx = makePlatform({ publishElectricalSensorTest: true, companyName: 'Test utility', meterName: 'Home electricity' });
+  try {
+    const { platform, registered, updates } = ctx;
+    platform.store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
+    platform.store.counter('plug-b').update({ todayWh: 20, monthWh: 2000 });
+    platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 125.5 } });
+    platform.devices.set('plug-b', { powerCapable: true, reading: { watts: 74.5 } });
+
+    await platform.syncMatter();
+
+    assert.equal(registered.length, 2);
+    const accessories = registered.map(call => call[2][0]);
+    const meter = accessories.find(accessory => accessory.deviceType === 'ElectricalMeterType');
+    const sensor = accessories.find(accessory => accessory.deviceType === 'ElectricalSensorType');
+    assert.ok(meter);
+    assert.ok(sensor);
+    assert.notEqual(meter.UUID, sensor.UUID);
+    assert.equal(meter.displayName, 'Home electricity');
+    assert.equal(sensor.displayName, 'Home electricity (ElectricalSensor test)');
+    assert.equal(meter.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 3000000);
+    assert.equal(sensor.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 3000000);
+    assert.equal(meter.clusters.electricalPowerMeasurement.activePower, 200000);
+    assert.equal(sensor.clusters.electricalPowerMeasurement.activePower, 200000);
+
+    platform.store.counter('plug-a').update({ todayWh: 11, monthWh: 1001 });
+    await platform.syncMatter();
+    assert.equal(updates.filter(call => call[0] === sensor.UUID && call[1] === 'electricalEnergyMeasurement').length, 1);
+    assert.equal(updates.filter(call => call[0] === sensor.UUID && call[1] === 'electricalPowerMeasurement').length, 1);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
+test('does not publish the ElectricalSensor comparison unless explicitly enabled', async () => {
+  const ctx = makePlatform();
+  try {
+    ctx.platform.store.counter('plug-a').update({ todayWh: 1, monthWh: 10 });
+    ctx.platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 10 } });
+    await ctx.platform.syncMatter();
+    assert.equal(ctx.registered.length, 1);
+    assert.equal(ctx.registered[0][2][0].deviceType, 'ElectricalMeterType');
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }

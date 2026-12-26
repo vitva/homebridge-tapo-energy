@@ -305,6 +305,69 @@ class TapoEnergyPlatform {
       }
     }
 
+    // Optional side-by-side experiment: publish the same aggregate readings
+    // as an ElectricalSensor with its own stable UUID. This is deliberately
+    // separate from the production ElectricalMeter so Apple Home can compare
+    // the two Matter device types without changing the existing meter.
+    const sensorUuid = this.api.hap.uuid.generate(`${PLUGIN}:electric-account:matter:ElectricalSensor:test`);
+    const sensorType = matter.deviceTypes?.ElectricalSensor;
+    const hasExistingSensor = this.matterRestored.has(sensorUuid) || this.matterRegistered.has(sensorUuid);
+    const shouldPublishSensor = this.config.publishElectricalSensorTest === true &&
+      (canPublishEnergy || (!publishEnergy && keepPowerMeter) ||
+        (hasExistingSensor && (publishEnergy || publishPower)));
+
+    if (shouldPublishSensor && !sensorType) {
+      this.log.warn('ElectricalSensor test is enabled, but this Homebridge Matter API does not expose ElectricalSensor.');
+    } else if (shouldPublishSensor) {
+      wanted.add(sensorUuid);
+      const now = Date.now();
+      const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
+      const sensorEnergy = {
+        cumulativeEnergyImported: energyValue === null ? null : {
+          energy: energyValue,
+          endTimestamp: Math.floor(now / 1000),
+        },
+      };
+      const sensorPower = {
+        voltage: null,
+        activeCurrent: null,
+        activePower: canPublishPower ? Math.round(activePowerW * 1000) : null,
+      };
+      const sensorClusters = {
+        ...(canPublishEnergy || !publishEnergy ? { electricalEnergyMeasurement: sensorEnergy } : {}),
+        electricalPowerMeasurement: sensorPower,
+      };
+
+      if (!this.matterRegistered.has(sensorUuid)) {
+        const accessory = {
+          UUID: sensorUuid,
+          displayName: `${this.config.meterName || 'Electricity'} (ElectricalSensor test)`,
+          deviceType: sensorType,
+          manufacturer: this.config.companyName || 'Tapo Energy',
+          model: 'ElectricalSensor comparison test',
+          serialNumber: 'TAPO-ENERGY-SENSOR-TEST',
+          context: { virtualMeter: true, experimental: true, source: 'local-tapo-klap' },
+          clusters: sensorClusters,
+        };
+        await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+        this.matterRegistered.add(sensorUuid);
+        if (this.matterRestored.has(sensorUuid)) {
+          this.matterRestored.delete(sensorUuid);
+          if (canPublishEnergy || !publishEnergy) {
+            await matter.updateAccessoryState(sensorUuid, 'electricalEnergyMeasurement', sensorEnergy);
+          }
+          await matter.updateAccessoryState(sensorUuid, 'electricalPowerMeasurement', sensorPower);
+        } else {
+          this.log.info(`Registered experimental Matter ElectricalSensor comparison accessory: ${accessory.displayName}`);
+        }
+      } else {
+        if (canPublishEnergy || !publishEnergy) {
+          await matter.updateAccessoryState(sensorUuid, 'electricalEnergyMeasurement', sensorEnergy);
+        }
+        await matter.updateAccessoryState(sensorUuid, 'electricalPowerMeasurement', sensorPower);
+      }
+    }
+
     // Remove legacy per-device Matter meters from earlier versions. Their
     // individual readings and historical counters remain stored locally.
     for (const [restoredUuid, accessory] of this.matterRestored) {
