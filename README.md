@@ -77,3 +77,7 @@ Repository: https://github.com/vitva/homebridge-tapo-energy
 ## Credits and licenses
 
 The local KLAP and UDP discovery implementation is adapted from `pirates-killer/homebridge-tapo-hub` (Apache-2.0). The Matter meter registration structure is adapted from `tech4life2015/homebridge-evergy` (Apache-2.0). See `NOTICE` and `LICENSE`.
+
+## Latest beta
+
+Version `0.1.10-beta.30` aligns Matter energy-meter updates with the EVRG publication model: energy and power measurements are refreshed on every successful poll, and a meter is not initially registered until a valid cumulative-energy reading is available. If a previously registered meter temporarily loses its local energy baseline, its last valid cumulative reading is preserved while power updates continue.
