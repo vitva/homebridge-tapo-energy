@@ -241,11 +241,16 @@ class TapoEnergyPlatform {
     const canPublishPower = publishPower && powerComplete;
     const canPublishEnergy = publishEnergy && hasEnergy;
 
-    const keepPowerMeter = publishPower && (
-      powerDevices.length > 0 || this.matterRestored.has(uuid) || this.matterRegistered.has(uuid)
-    );
+    const hasExistingMeter = this.matterRestored.has(uuid) || this.matterRegistered.has(uuid);
+    const keepPowerMeter = publishPower && (powerDevices.length > 0 || hasExistingMeter);
+    // Like Evergy, never create an energy meter with a null initial cumulative
+    // reading. Some Matter controllers do not discover the energy measurement
+    // when it is null at commissioning. If a previously registered meter loses
+    // its local baseline temporarily, preserve its last energy value instead.
+    const shouldPublishMeter = canPublishEnergy || (!publishEnergy && keepPowerMeter) ||
+      (hasExistingMeter && (publishEnergy || publishPower));
     const wanted = new Set();
-    if (canPublishEnergy || keepPowerMeter) {
+    if (shouldPublishMeter) {
       wanted.add(uuid);
       const now = Date.now();
       const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
@@ -257,10 +262,14 @@ class TapoEnergyPlatform {
       };
       const power = {
         // Voltage and current are intentionally not aggregated: they are
-        // per-circuit measurements and cannot be meaningfully summed.
+        // per-circuit measurements and cannot meaningfully be summed.
         voltage: null,
         activeCurrent: null,
         activePower: canPublishPower ? Math.round(activePowerW * 1000) : null,
+      };
+      const clusters = {
+        ...(canPublishEnergy || !publishEnergy ? { electricalEnergyMeasurement: energy } : {}),
+        electricalPowerMeasurement: power,
       };
 
       if (!this.matterRegistered.has(uuid)) {
@@ -272,28 +281,26 @@ class TapoEnergyPlatform {
           model: 'Electric account',
           serialNumber: 'TAPO-ENERGY-ACCOUNT',
           context: { virtualMeter: true, source: 'local-tapo-klap' },
-          clusters: {
-            electricalEnergyMeasurement: energy,
-            electricalPowerMeasurement: power,
-          },
+          clusters,
         };
         await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
         this.matterRegistered.add(uuid);
         if (this.matterRestored.has(uuid)) {
           this.matterRestored.delete(uuid);
-          await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
+          if (canPublishEnergy || !publishEnergy) {
+            await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
+          }
           await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
         } else {
           this.log.info(`Registered virtual Matter electricity account: ${accessory.displayName}`);
         }
       } else {
-        // Match Evergy's state-publication model: refresh both measurements
-        // on every successful poll. endTimestamp is the observation time, so it
-        // must advance even when cumulative energy itself has not changed.
-        // Polling is bounded to >= 10 s; Matter handles subscription reporting.
-        await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
-        // Live power follows every successful Tapo poll, including transitions
-        // to null when a previously power-capable device goes offline.
+        // Refresh measurements on every successful poll. Do not send a null
+        // cumulative reading merely because the local counter is unavailable:
+        // retain the last valid value, as Evergy does when no read is present.
+        if (canPublishEnergy || !publishEnergy) {
+          await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
+        }
         await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
       }
     }
