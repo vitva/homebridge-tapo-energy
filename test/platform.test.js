@@ -151,12 +151,25 @@ test('refreshes Matter cumulative measurement timestamp even when energy is unch
     reading: { watts: 10 },
   });
 
-  await platform.syncMatter();
-  await platform.syncMatter();
+  const realNow = Date.now;
+  let clock = 1_800_000_000_000;
+  Date.now = () => clock;
+  try {
+    await platform.syncMatter();
+    const initialTimestamp = calls.registered[0][2][0]
+      .clusters.electricalEnergyMeasurement.cumulativeEnergyImported.endTimestamp;
 
-  assert.equal(calls.updated.filter(call => call[1] === 'electricalEnergyMeasurement').length, 1);
-  assert.equal(calls.updated.filter(call => call[1] === 'electricalPowerMeasurement').length, 1);
-  assert.ok(Number.isInteger(calls.updated.find(call => call[1] === 'electricalEnergyMeasurement')[2].cumulativeEnergyImported.endTimestamp));
+    clock += 10_000;
+    await platform.syncMatter();
+
+    const energyUpdate = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
+    assert.ok(energyUpdate, 'the latest observation must be published even when energy is unchanged');
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 50000);
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.endTimestamp, initialTimestamp + 10);
+    assert.equal(calls.updated.filter(call => call[1] === 'electricalPowerMeasurement').length, 1);
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('restored Matter meter receives current energy and power state at startup', async () => {
