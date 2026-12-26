@@ -1,11 +1,12 @@
 name: Publish beta to npm
-# beta.30 Matter publication refresh; manual dispatch publishes after CI approval
+# beta.30 Matter publication; publish only after the full test matrix passes
 
 on:
   workflow_dispatch:
   push:
     branches:
       - beta/fix-chart-axis-beta22
+      - beta/matter-evergy-alignment-beta30
     paths:
       - '.github/workflows/publish-beta.yml'
       - 'package.json'
@@ -54,7 +55,7 @@ jobs:
 
   publish:
     needs: test
-    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22'
+    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
