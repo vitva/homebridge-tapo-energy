@@ -288,7 +288,6 @@ class TapoEnergyPlatform {
           this.log.info(`Registered virtual Matter electricity account: ${accessory.displayName}`);
         }
         this.lastMatterEnergyValue = energyValue;
-        this.lastMatterEnergyAt = now;
       } else {
         // Match Evergy's state-publication model: publish every changed
         // cumulative reading immediately. The Matter stack handles subscription
