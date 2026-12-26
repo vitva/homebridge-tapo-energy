@@ -67,18 +67,17 @@ test('updates the same virtual meter on subsequent polls', async () => {
     platform.devices.get('plug-a').reading.watts = 75;
     await platform.syncMatter();
 
-    // A 30-second poll updates live power but does not emit another energy event.
+    // Every successful poll refreshes both clusters, matching Evergy.
     assert.equal(registered.length, 1);
-    assert.equal(updates.length, 1);
-    assert.deepEqual(updates[0][1], 'electricalPowerMeasurement');
-    assert.equal(updates[0][2].activePower, 75000);
-
-    platform.lastMatterEnergyAt = Date.now() - 61_000;
-    await platform.syncMatter();
-    assert.equal(updates.length, 3);
-    assert.deepEqual(updates[1][1], 'electricalEnergyMeasurement');
-    assert.equal(updates[1][2].cumulativeEnergyImported.energy, 1010000);
-    assert.deepEqual(updates[2][1], 'electricalPowerMeasurement');
+    assert.equal(updates.length, 2);
+    assert.deepEqual(updates.map(update => update[1]).sort(), [
+      'electricalEnergyMeasurement',
+      'electricalPowerMeasurement',
+    ]);
+    const energyUpdate = updates.find(update => update[1] === 'electricalEnergyMeasurement');
+    const powerUpdate = updates.find(update => update[1] === 'electricalPowerMeasurement');
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 1010000);
+    assert.equal(powerUpdate[2].activePower, 75000);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
@@ -148,9 +147,11 @@ test('keeps a power-only Matter meter registered while its known device is offli
     platform.devices.get('plug-a').reading = null;
     await platform.syncMatter();
     assert.equal(registered.length, 1);
-    assert.equal(updates.length, 1);
-    assert.equal(updates[0][1], 'electricalPowerMeasurement');
-    assert.equal(updates[0][2].activePower, null);
+    assert.equal(updates.length, 2);
+    const energyUpdate = updates.find(update => update[1] === 'electricalEnergyMeasurement');
+    const powerUpdate = updates.find(update => update[1] === 'electricalPowerMeasurement');
+    assert.equal(energyUpdate[2].cumulativeEnergyImported, null);
+    assert.equal(powerUpdate[2].activePower, null);
     assert.equal(unregistered.length, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
@@ -164,10 +165,13 @@ test('does not emit repeated Matter energy events when the cumulative value is u
     platform.store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
     platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
     await platform.syncMatter();
-    platform.lastMatterEnergyAt = Date.now() - 61_000;
     await platform.syncMatter();
-    assert.equal(updates.filter(update => update[1] === 'electricalEnergyMeasurement').length, 0);
-    assert.equal(updates.filter(update => update[1] === 'electricalPowerMeasurement').length, 1);
+    const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
+    const powerUpdates = updates.filter(update => update[1] === 'electricalPowerMeasurement');
+    assert.equal(energyUpdates.length, 1);
+    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 1000000);
+    assert.ok(Number.isInteger(energyUpdates[0][2].cumulativeEnergyImported.endTimestamp));
+    assert.equal(powerUpdates.length, 1);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
