@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.29 publication with chart scroll-position preservation (UI-only change)
+# beta.30 Matter publication alignment; manual dispatch publishes after CI approval
 
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   test:
-    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22'
+    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -64,7 +64,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Verify this is the intended beta version
         run: |
-          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.29') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
+          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.30') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
       - name: Verify npm credentials
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
