@@ -1,7 +1,7 @@
 name: Matter runtime integration
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'beta/**']
   workflow_dispatch:
 
 jobs:
@@ -107,7 +107,7 @@ jobs:
           echo "=== Homebridge Matter runtime log ==="
           cat "$LOG"
           test -f "$RESULT"
-          grep -q "Registered virtual Matter electricity account" "$LOG"
+          grep -q "Registered Matter accessory: Electricity" "$LOG"
           grep -q "MATTER_RUNTIME_VERIFICATION_PASS" "$LOG"
           node -e '
             const fs = require("node:fs");
@@ -132,7 +132,7 @@ jobs:
           test -n "$DEVICE_IP"
           {
             printf 'commission pair 5000 %s 5540 --pairing-code %s\n' "$DEVICE_IP" "$PAIR_CODE"
-            sleep 15
+            sleep 45
             printf 'nodes list\n'
             sleep 2
             printf 'nodes connect 5000\n'

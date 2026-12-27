@@ -56,6 +56,12 @@
         "default": true,
         "description": "Publish the sum of persistent cumulative energy counters from all Tapo devices."
       },
+      "publishElectricalSensorTest": {
+        "title": "Experimental: publish ElectricalSensor comparison",
+        "type": "boolean",
+        "default": true,
+        "description": "Enabled by default in the beta comparison build. Publishes a second test-only Matter ElectricalSensor with the same aggregate power and energy as the existing ElectricalMeter. Set false to disable."
+      },
       "companyName": {
         "title": "Virtual electricity company",
         "type": "string",

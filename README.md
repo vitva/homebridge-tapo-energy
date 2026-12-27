@@ -10,9 +10,10 @@ A standalone Homebridge platform plugin that reads Tapo energy data locally over
 - Authenticates locally using the configured Tapo account credentials; there is no cloud login or cloud API.
 - Calls `get_device_info` and `get_energy_usage`, validating the KLAP response envelope and reading its `result`. It separately attempts `get_emeter_data` for live voltage/current; devices that do not support this method continue using the existing energy path.
 - Publishes one virtual Matter `ElectricalMeter` for the whole Tapo installation, following the account-level model used by homebridge-evergy. The company and meter names are configurable.
+- This test branch adds an opt-in `publishElectricalSensorTest` setting. When enabled, it publishes a second Matter `ElectricalSensor` with the same aggregate power and cumulative energy, using a separate UUID. The existing `ElectricalMeter` is unchanged. Homebridge automatically composes the mandatory `PowerTopology` cluster with `TreeTopology` for this sensor type.
 - Aggregates instantaneous active power and persistent cumulative energy across Tapo devices. Individual per-device readings and counters remain stored locally; separate Matter accessories are not published by default.
 - Live account power is published only when every previously power-capable device is currently responding. If a known meter is offline, active power is reported as unavailable rather than presenting an incomplete sum. The stored cumulative energy remains available.
-- Live power follows the Tapo polling interval; changed cumulative energy is sent to Matter no more than once per minute to avoid excessive measurement events.
+- Live power and cumulative energy measurements are refreshed in Matter on every successful Tapo poll. The cumulative energy value remains monotonic; its `endTimestamp` advances with each observation, even when consumption has not changed. The Matter stack handles subscription reporting.
 - Does not sum voltage or current into the account meter because those are per-circuit values, not additive quantities.
 - Converts aggregate active power to Matter mW and cumulative energy from Wh to Matter mWh. Voltage/current are retained per device in local readings and history, but are not published as misleading account-level values.
 - Stores per-sample power, voltage, current, Tapo daily/monthly counters and cumulative Wh in an append-only CSV archive; the JSON state file preserves per-device monotonic counters and the latest 5,000 samples. Existing seven-column CSV files are upgraded in place with an empty `current_a` field for older rows.
@@ -77,3 +78,12 @@ Repository: https://github.com/vitva/homebridge-tapo-energy
 ## Credits and licenses
 
 The local KLAP and UDP discovery implementation is adapted from `pirates-killer/homebridge-tapo-hub` (Apache-2.0). The Matter meter registration structure is adapted from `tech4life2015/homebridge-evergy` (Apache-2.0). See `NOTICE` and `LICENSE`.
+
+## Latest beta
+
+Version `0.1.10-beta.31` aligns Matter energy-meter updates with the EVRG publication model: energy and power measurements are refreshed on every successful poll, and a meter is not initially registered until a valid cumulative-energy reading is available. If a previously registered meter temporarily loses its local energy baseline, its last valid cumulative reading is preserved while power updates continue.
+
+
+## Experimental ElectricalSensor comparison build
+
+This branch is a private test build and is **not published to npm**. Set `publishElectricalSensorTest: true` in the Tapo Energy platform configuration to register a second Matter accessory named `(ElectricalSensor test)`. It reports the same aggregate values as the normal `ElectricalMeter` so both types can be compared in Apple Home. Disable the option to unregister the test accessory; the production meter, local counters, CSV archive and dashboard are not changed.

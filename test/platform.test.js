@@ -14,7 +14,7 @@ function makePlatform(config = {}, storagePath = '/tmp/tapo-energy-test') {
     user: { storagePath: () => storagePath },
     on: events.on.bind(events),
     matter: {
-      deviceTypes: { ElectricalMeter: 'ElectricalMeter' },
+      deviceTypes: { ElectricalMeter: 'ElectricalMeter', ElectricalSensor: 'ElectricalSensor' },
       registerPlatformAccessories: async (...args) => calls.registered.push(args),
       updateAccessoryState: async (...args) => calls.updated.push(args),
       unregisterPlatformAccessories: async (...args) => calls.removed.push(args),
@@ -22,7 +22,7 @@ function makePlatform(config = {}, storagePath = '/tmp/tapo-energy-test') {
     hap: { uuid: { generate: s => `uuid:${s}` } },
   };
   const log = { error(){}, warn(){}, info(){}, debug(){} };
-  const platform = new TapoEnergyPlatform(log, config, api);
+  const platform = new TapoEnergyPlatform(log, { publishElectricalSensorTest: false, ...config }, api);
   return { platform, calls };
 }
 
@@ -111,4 +111,123 @@ test('writes a read-only dashboard snapshot with aggregate and per-device teleme
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+
+test('refreshes cumulative Matter energy on each poll without an app-side delay', async () => {
+  const { platform, calls } = makePlatform();
+  const counter = platform.store.counter('dev-energy-update');
+  counter.update({ todayWh: 5, monthWh: 50 });
+  platform.devices.set('dev-energy-update', {
+    id: 'dev-energy-update',
+    powerCapable: true,
+    reading: { watts: 10 },
+  });
+
+  await platform.syncMatter();
+  assert.equal(calls.registered.length, 1);
+  assert.equal(calls.updated.length, 0);
+
+  counter.update({ todayWh: 6, monthWh: 51 });
+  platform.devices.get('dev-energy-update').reading = { watts: 12 };
+  await platform.syncMatter();
+
+  const energyUpdate = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
+  const powerUpdate = calls.updated.find(call => call[1] === 'electricalPowerMeasurement');
+  assert.ok(energyUpdate, 'energy must be published on this poll');
+  assert.equal(calls.updated.length, 2, 'both energy and power clusters are refreshed');
+  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 51000);
+  assert.ok(Number.isInteger(energyUpdate[2].cumulativeEnergyImported.endTimestamp));
+  assert.equal(powerUpdate[2].activePower, 12000);
+});
+
+test('refreshes Matter cumulative measurement timestamp even when energy is unchanged', async () => {
+  const { platform, calls } = makePlatform();
+  const counter = platform.store.counter('dev-unchanged');
+  counter.update({ todayWh: 5, monthWh: 50 });
+  platform.devices.set('dev-unchanged', {
+    id: 'dev-unchanged',
+    powerCapable: true,
+    reading: { watts: 10 },
+  });
+
+  const realNow = Date.now;
+  let clock = 1_800_000_000_000;
+  Date.now = () => clock;
+  try {
+    await platform.syncMatter();
+    const initialTimestamp = calls.registered[0][2][0]
+      .clusters.electricalEnergyMeasurement.cumulativeEnergyImported.endTimestamp;
+
+    clock += 10_000;
+    await platform.syncMatter();
+
+    const energyUpdate = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
+    assert.ok(energyUpdate, 'the latest observation must be published even when energy is unchanged');
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 50000);
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.endTimestamp, initialTimestamp + 10);
+    assert.equal(calls.updated.filter(call => call[1] === 'electricalPowerMeasurement').length, 1);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('restored Matter meter receives current energy and power state at startup', async () => {
+  const { platform, calls } = makePlatform();
+  const uuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+  platform.configureMatterAccessory({ UUID: uuid });
+  platform.store.counter('dev-restored').update({ todayWh: 5, monthWh: 50 });
+  platform.devices.set('dev-restored', {
+    id: 'dev-restored',
+    powerCapable: true,
+    reading: { watts: 10 },
+  });
+
+  await platform.syncMatter();
+
+  assert.equal(calls.registered.length, 1);
+  assert.deepEqual(calls.updated.map(call => call[1]).sort(), [
+    'electricalEnergyMeasurement',
+    'electricalPowerMeasurement',
+  ]);
+  assert.equal(platform.matterRestored.has(uuid), false);
+});
+
+test('registers the experimental ElectricalSensor when enabled, even before energy baseline', async () => {
+  const { platform, calls } = makePlatform({ publishElectricalSensorTest: true });
+  platform.devices.set('dev-sensor-test', {
+    id: 'dev-sensor-test',
+    powerCapable: true,
+    reading: { watts: 42 },
+  });
+
+  await platform.syncMatter();
+
+  const sensor = calls.registered.flatMap(call => call[2])
+    .find(accessory => accessory.deviceType === 'ElectricalSensor');
+  assert.ok(sensor, 'ElectricalSensor must be registered for the beta comparison');
+  assert.equal(sensor.displayName, 'Electricity (ElectricalSensor test)');
+  assert.equal(sensor.clusters.electricalPowerMeasurement.activePower, 42000);
+  assert.equal(sensor.clusters.electricalEnergyMeasurement, undefined);
+});
+
+test('updates ElectricalSensor with cumulative energy after its baseline becomes available', async () => {
+  const { platform, calls } = makePlatform({ publishElectricalSensorTest: true });
+  platform.devices.set('dev-sensor-energy', {
+    id: 'dev-sensor-energy',
+    powerCapable: true,
+    reading: { watts: 12 },
+  });
+
+  await platform.syncMatter();
+  const sensorUuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalSensor:test';
+  assert.ok(platform.matterRegistered.has(sensorUuid));
+
+  platform.store.counter('dev-sensor-energy').update({ todayWh: 5, monthWh: 50 });
+  await platform.syncMatter();
+
+  const energyUpdate = calls.updated.find(call =>
+    call[0] === sensorUuid && call[1] === 'electricalEnergyMeasurement');
+  assert.ok(energyUpdate, 'sensor should receive cumulative energy once the baseline exists');
+  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 50000);
 });
