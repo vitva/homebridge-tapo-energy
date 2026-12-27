@@ -312,12 +312,19 @@ class TapoEnergyPlatform {
     const sensorUuid = this.api.hap.uuid.generate(`${PLUGIN}:electric-account:matter:ElectricalSensor:test`);
     const sensorType = matter.deviceTypes?.ElectricalSensor;
     const hasExistingSensor = this.matterRestored.has(sensorUuid) || this.matterRegistered.has(sensorUuid);
-    const shouldPublishSensor = this.config.publishElectricalSensorTest === true &&
-      (canPublishEnergy || (!publishEnergy && keepPowerMeter) ||
+    // This comparison accessory is enabled by default for the beta experiment.
+    // Explicit false disables it. Keep it registered while either energy or
+    // power publication is enabled, even if its first energy baseline is not
+    // ready yet; the power cluster can be commissioned independently.
+    const sensorTestEnabled = this.config.publishElectricalSensorTest !== false;
+    const shouldPublishSensor = sensorTestEnabled &&
+      ((publishEnergy && hasEnergy) || keepPowerMeter ||
         (hasExistingSensor && (publishEnergy || publishPower)));
 
-    if (shouldPublishSensor && !sensorType) {
+    if (sensorTestEnabled && !sensorType) {
       this.log.warn('ElectricalSensor test is enabled, but this Homebridge Matter API does not expose ElectricalSensor.');
+    } else if (sensorTestEnabled && !shouldPublishSensor) {
+      this.log.info('ElectricalSensor test is enabled, but no energy or power publication is enabled; accessory registration is skipped.');
     } else if (shouldPublishSensor) {
       wanted.add(sensorUuid);
       const now = Date.now();
@@ -358,7 +365,7 @@ class TapoEnergyPlatform {
           }
           await matter.updateAccessoryState(sensorUuid, 'electricalPowerMeasurement', sensorPower);
         } else {
-          this.log.info(`Registered experimental Matter ElectricalSensor comparison accessory: ${accessory.displayName}`);
+          this.log.info(`Registered experimental Matter ElectricalSensor comparison accessory: ${accessory.displayName}; energy baseline: ${canPublishEnergy ? 'available' : 'waiting'}, power: ${canPublishPower ? 'available' : 'waiting'}`);
         }
       } else {
         if (canPublishEnergy || !publishEnergy) {

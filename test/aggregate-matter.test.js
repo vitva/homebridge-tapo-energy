@@ -24,7 +24,7 @@ function makePlatform(config = {}) {
     user: { storagePath: () => directory },
     on() {},
   };
-  const platform = new TapoEnergyPlatform({ info() {}, warn() {}, error() {}, debug() {} }, config, api);
+  const platform = new TapoEnergyPlatform({ info() {}, warn() {}, error() {}, debug() {} }, { publishElectricalSensorTest: false, ...config }, api);
   return { platform, directory, registered, updates, unregistered };
 }
 
@@ -89,8 +89,8 @@ test('publishes an opt-in ElectricalSensor beside the unchanged ElectricalMeter'
   }
 });
 
-test('does not publish the ElectricalSensor comparison unless explicitly enabled', async () => {
-  const ctx = makePlatform();
+test('does not publish the ElectricalSensor comparison when explicitly disabled', async () => {
+  const ctx = makePlatform({ publishElectricalSensorTest: false });
   try {
     ctx.platform.store.counter('plug-a').update({ todayWh: 1, monthWh: 10 });
     ctx.platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 10 } });

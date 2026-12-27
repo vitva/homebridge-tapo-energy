@@ -14,7 +14,7 @@ function makePlatform(config = {}, storagePath = '/tmp/tapo-energy-test') {
     user: { storagePath: () => storagePath },
     on: events.on.bind(events),
     matter: {
-      deviceTypes: { ElectricalMeter: 'ElectricalMeter' },
+      deviceTypes: { ElectricalMeter: 'ElectricalMeter', ElectricalSensor: 'ElectricalSensor' },
       registerPlatformAccessories: async (...args) => calls.registered.push(args),
       updateAccessoryState: async (...args) => calls.updated.push(args),
       unregisterPlatformAccessories: async (...args) => calls.removed.push(args),
@@ -22,7 +22,7 @@ function makePlatform(config = {}, storagePath = '/tmp/tapo-energy-test') {
     hap: { uuid: { generate: s => `uuid:${s}` } },
   };
   const log = { error(){}, warn(){}, info(){}, debug(){} };
-  const platform = new TapoEnergyPlatform(log, config, api);
+  const platform = new TapoEnergyPlatform(log, { publishElectricalSensorTest: false, ...config }, api);
   return { platform, calls };
 }
 
@@ -191,4 +191,43 @@ test('restored Matter meter receives current energy and power state at startup',
     'electricalPowerMeasurement',
   ]);
   assert.equal(platform.matterRestored.has(uuid), false);
+});
+
+test('registers the experimental ElectricalSensor when enabled, even before energy baseline', async () => {
+  const { platform, calls } = makePlatform({ publishElectricalSensorTest: true });
+  platform.devices.set('dev-sensor-test', {
+    id: 'dev-sensor-test',
+    powerCapable: true,
+    reading: { watts: 42 },
+  });
+
+  await platform.syncMatter();
+
+  const sensor = calls.registered.flatMap(call => call[2])
+    .find(accessory => accessory.deviceType === 'ElectricalSensor');
+  assert.ok(sensor, 'ElectricalSensor must be registered for the beta comparison');
+  assert.equal(sensor.displayName, 'Electricity (ElectricalSensor test)');
+  assert.equal(sensor.clusters.electricalPowerMeasurement.activePower, 42000);
+  assert.equal(sensor.clusters.electricalEnergyMeasurement, undefined);
+});
+
+test('updates ElectricalSensor with cumulative energy after its baseline becomes available', async () => {
+  const { platform, calls } = makePlatform({ publishElectricalSensorTest: true });
+  platform.devices.set('dev-sensor-energy', {
+    id: 'dev-sensor-energy',
+    powerCapable: true,
+    reading: { watts: 12 },
+  });
+
+  await platform.syncMatter();
+  const sensorUuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalSensor:test';
+  assert.ok(platform.matterRegistered.has(sensorUuid));
+
+  platform.store.counter('dev-sensor-energy').update({ todayWh: 5, monthWh: 50 });
+  await platform.syncMatter();
+
+  const energyUpdate = calls.updated.find(call =>
+    call[0] === sensorUuid && call[1] === 'electricalEnergyMeasurement');
+  assert.ok(energyUpdate, 'sensor should receive cumulative energy once the baseline exists');
+  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 50000);
 });
