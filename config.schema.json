@@ -59,8 +59,8 @@
       "publishElectricalSensorTest": {
         "title": "Experimental: publish ElectricalSensor comparison",
         "type": "boolean",
-        "default": false,
-        "description": "Publishes a second test-only Matter ElectricalSensor with the same aggregate power and energy as the existing ElectricalMeter. Enable only for side-by-side Apple Home testing."
+        "default": true,
+        "description": "Enabled by default in the beta comparison build. Publishes a second test-only Matter ElectricalSensor with the same aggregate power and energy as the existing ElectricalMeter. Set false to disable."
       },
       "companyName": {
         "title": "Virtual electricity company",
