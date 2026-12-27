@@ -22,7 +22,7 @@ function makePlatform(config = {}, storagePath = '/tmp/tapo-energy-test') {
     hap: { uuid: { generate: s => `uuid:${s}` } },
   };
   const log = { error(){}, warn(){}, info(){}, debug(){} };
-  const platform = new TapoEnergyPlatform(log, config, api);
+  const platform = new TapoEnergyPlatform(log, { publishElectricalSensorTest: false, ...config }, api);
   return { platform, calls };
 }
 
@@ -193,8 +193,8 @@ test('restored Matter meter receives current energy and power state at startup',
   assert.equal(platform.matterRestored.has(uuid), false);
 });
 
-test('registers the experimental ElectricalSensor by default when power is available, even before energy baseline', async () => {
-  const { platform, calls } = makePlatform();
+test('registers the experimental ElectricalSensor when enabled, even before energy baseline', async () => {
+  const { platform, calls } = makePlatform({ publishElectricalSensorTest: true });
   platform.devices.set('dev-sensor-test', {
     id: 'dev-sensor-test',
     powerCapable: true,
@@ -212,7 +212,7 @@ test('registers the experimental ElectricalSensor by default when power is avail
 });
 
 test('updates ElectricalSensor with cumulative energy after its baseline becomes available', async () => {
-  const { platform, calls } = makePlatform();
+  const { platform, calls } = makePlatform({ publishElectricalSensorTest: true });
   platform.devices.set('dev-sensor-energy', {
     id: 'dev-sensor-energy',
     powerCapable: true,
