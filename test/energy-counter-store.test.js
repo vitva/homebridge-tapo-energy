@@ -14,20 +14,20 @@ function withDirectory(run) {
 
 test('monthly Tapo readings accumulate monotonically and roll into the next month', () => {
   const counter = new EnergyCounter();
-  assert.equal(counter.update({ todayWh: 20, monthWh: 500 }, new Date(2026, 10, 30)), 500);
-  assert.equal(counter.update({ todayWh: 25, monthWh: 550 }, new Date(2026, 10, 30, 1)), 550);
+  assert.equal(counter.update({ todayWh: 20, monthWh: 500 }, new Date(2026, 10, 30)), 0);
+  assert.equal(counter.update({ todayWh: 25, monthWh: 550 }, new Date(2026, 10, 30, 1)), 50);
   // A downward correction must not reduce or double-count the lifetime value.
-  assert.equal(counter.update({ todayWh: 1, monthWh: 400 }, new Date(2026, 10, 30, 2)), 550);
-  assert.equal(counter.update({ todayWh: 5, monthWh: 5 }, new Date(2026, 11, 1)), 555);
-  assert.equal(counter.update({ todayWh: 15, monthWh: 15 }, new Date(2026, 11, 1, 1)), 565);
+  assert.equal(counter.update({ todayWh: 1, monthWh: 400 }, new Date(2026, 10, 30, 2)), 50);
+  assert.equal(counter.update({ todayWh: 5, monthWh: 5 }, new Date(2026, 11, 1)), 55);
+  assert.equal(counter.update({ todayWh: 15, monthWh: 15 }, new Date(2026, 11, 1, 1)), 65);
 });
 
 test('daily-only devices accumulate across day boundaries without double counting', () => {
   const counter = new EnergyCounter();
-  assert.equal(counter.update({ todayWh: 10 }, new Date(2026, 10, 30)), 10);
-  assert.equal(counter.update({ todayWh: 15 }, new Date(2026, 10, 30, 1)), 15);
-  assert.equal(counter.update({ todayWh: 3 }, new Date(2026, 11, 1)), 18);
-  assert.equal(counter.update({ todayWh: 8 }, new Date(2026, 11, 1, 1)), 23);
+  assert.equal(counter.update({ todayWh: 10 }, new Date(2026, 10, 30)), 0);
+  assert.equal(counter.update({ todayWh: 15 }, new Date(2026, 10, 30, 1)), 5);
+  assert.equal(counter.update({ todayWh: 3 }, new Date(2026, 11, 1)), 8);
+  assert.equal(counter.update({ todayWh: 8 }, new Date(2026, 11, 1, 1)), 13);
 });
 
 test('persists counters and complete per-device readings including current in JSON and CSV', () => {
@@ -40,14 +40,14 @@ test('persists counters and complete per-device readings including current in JS
 
     const csv = fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8');
     assert.match(csv.split('\n')[0], /current_a$/);
-    assert.match(csv, /"850","228.5","12","120","120","3.72"/);
+    assert.match(csv, /"850","228.5","12","120","0","3.72"/);
 
     const json = JSON.parse(fs.readFileSync(path.join(directory, 'energy.json'), 'utf8'));
-    assert.equal(json.devices['plug-1'].totalWh, 120);
+    assert.equal(json.devices['plug-1'].totalWh, 0);
     assert.equal(json.rows[0].current, 3.72);
 
     const restored = new EnergyStore(directory);
-    assert.equal(restored.counter('plug-1').totalWh, 120);
+    assert.equal(restored.counter('plug-1').totalWh, 0);
     assert.equal(restored.rows[0].current, 3.72);
   });
 });
@@ -72,12 +72,12 @@ test('upgrades existing seven-column CSV history without discarding old rows', (
 
 test('bridges temporary monthly-counter gaps with daily deltas and reconciles the returning monthly total', () => {
   const counter = new EnergyCounter();
-  assert.equal(counter.update({ todayWh: 10, monthWh: 100 }, new Date(2026, 10, 30)), 100);
-  assert.equal(counter.update({ todayWh: 15, monthWh: null }, new Date(2026, 10, 30, 1)), 105);
-  assert.equal(counter.update({ todayWh: 4, monthWh: null }, new Date(2026, 11, 1)), 109);
-  assert.equal(counter.update({ todayWh: 9, monthWh: null }, new Date(2026, 11, 1, 1)), 114);
-  assert.equal(counter.update({ todayWh: 12, monthWh: 12 }, new Date(2026, 11, 1, 2)), 117);
-  assert.equal(counter.update({ todayWh: 14, monthWh: 14 }, new Date(2026, 11, 1, 3)), 119);
+  assert.equal(counter.update({ todayWh: 10, monthWh: 100 }, new Date(2026, 10, 30)), 0);
+  assert.equal(counter.update({ todayWh: 15, monthWh: null }, new Date(2026, 10, 30, 1)), 5);
+  assert.equal(counter.update({ todayWh: 4, monthWh: null }, new Date(2026, 11, 1)), 9);
+  assert.equal(counter.update({ todayWh: 9, monthWh: null }, new Date(2026, 11, 1, 1)), 14);
+  assert.equal(counter.update({ todayWh: 12, monthWh: 12 }, new Date(2026, 11, 1, 2)), 17);
+  assert.equal(counter.update({ todayWh: 14, monthWh: 14 }, new Date(2026, 11, 1, 3)), 19);
 });
 
 test('persists monthly-gap reconciliation state across a restart', () => {
@@ -85,9 +85,9 @@ test('persists monthly-gap reconciliation state across a restart', () => {
   first.update({ todayWh: 10, monthWh: 100 }, new Date(2026, 10, 30));
   first.update({ todayWh: 15, monthWh: null }, new Date(2026, 10, 30, 1));
   const restored = new EnergyCounter(JSON.parse(JSON.stringify(first)));
-  assert.equal(restored.update({ todayWh: 4, monthWh: null }, new Date(2026, 11, 1)), 109);
-  assert.equal(restored.update({ todayWh: 8, monthWh: 8 }, new Date(2026, 11, 1, 1)), 113);
-  assert.equal(restored.update({ todayWh: 10, monthWh: 10 }, new Date(2026, 11, 1, 2)), 115);
+  assert.equal(restored.update({ todayWh: 4, monthWh: null }, new Date(2026, 11, 1)), 9);
+  assert.equal(restored.update({ todayWh: 8, monthWh: 8 }, new Date(2026, 11, 1, 1)), 13);
+  assert.equal(restored.update({ todayWh: 10, monthWh: 10 }, new Date(2026, 11, 1, 2)), 15);
 });
 
 test('does not read the growing CSV archive during each telemetry record', () => {
