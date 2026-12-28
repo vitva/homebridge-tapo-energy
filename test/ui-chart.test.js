@@ -180,7 +180,9 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
   const { getChartLayout, formatYearMonthLabel } = require('../homebridge-ui/public/chart-layout');
   const year = getChartLayout('year', 900, 50);
   assert.equal(year.bucketCount, 12);
-  assert.equal(year.bottom, 116);
+  assert.equal(year.bottom, 84);
+  assert.equal(year.width, 900);
+  assert.ok(year.pointSpacing > 20);
   const months = Array.from({ length: 12 }, (_, month) =>
     formatYearMonthLabel(new Date(Date.UTC(2026, month, 15)), { timeZone: 'UTC' }));
   assert.deepEqual(months, [
