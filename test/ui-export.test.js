@@ -80,7 +80,9 @@ test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', 
   const { download } = require('../homebridge-ui/public/csv-download');
   const clicks = [];
   const appended = [];
+  const scheduled = [];
   const fakeWindow = {
+    setTimeout(callback) { scheduled.push(callback); },
     navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_4 like Mac OS X) AppleWebKit/605.1.15' },
     Blob: class { constructor(parts, options) { this.parts = parts; this.type = options.type; } },
     FileReader: class {
@@ -91,7 +93,7 @@ test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', 
     },
     document: {
       body: { appendChild(node) { appended.push(node); } },
-      createElement() { return { click() { clicks.push({ href: this.href, download: this.download }); }, remove() {} }; },
+      createElement() { return { click() { clicks.push({ href: this.href, download: this.download }); }, remove() { this.removed = true; } }; },
     },
     URL: { createObjectURL() { throw new Error('Blob URL must not be used on iOS'); } },
   };
@@ -99,7 +101,11 @@ test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', 
   assert.equal(clicks.length, 1);
   assert.equal(clicks[0].download, 'tapo-energy-day.csv');
   assert.ok(clicks[0].href.startsWith('data:text/csv;charset=utf-8;base64,'));
+  const decoded = Buffer.from(clicks[0].href.split(',')[1], 'base64').toString('utf8');
+  assert.ok(decoded.startsWith('\\uFEFF'), 'CSV must start with a real UTF-8 BOM');
   assert.equal(appended.length, 1);
+  assert.equal(scheduled.length, 1, 'iOS link removal must be deferred after click');
+  scheduled[0]();
 });
 
 test('CSV downloader retains Blob URL download on desktop browsers', async () => {
