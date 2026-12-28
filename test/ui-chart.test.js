@@ -145,8 +145,8 @@ test('Y-axis label lane grows only to the measured label width without added edg
 
 test('chart axis labels use enlarged consistent fonts and a shared bottom baseline', () => {
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
-  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}'));
-  assert.match(html, /measureContext\.font = '12px ' \+ labelFontFamily;/);
+  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:10px}'));
+  assert.match(html, /measureContext\.font = '10px ' \+ labelFontFamily;/);
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
   assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-energy-value:#000}'));
   assert.ok(!html.includes('--tapo-selection-outline'));
@@ -185,7 +185,8 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("const labelY = height - bottom + 20;"));
   assert.ok(html.includes("label.setAttribute('x', '0');"));
   assert.ok(html.includes("label.setAttribute('y', '0');"));
-  assert.ok(html.includes("label.setAttribute('text-anchor', 'middle');"));
+  assert.ok(html.includes("const labelAnchor = result.range === 'year' ? 'end' : 'middle';"));
+  assert.ok(html.includes("label.setAttribute('text-anchor', labelAnchor);"));
   assert.ok(html.includes("label.setAttribute('dominant-baseline', 'middle');"));
   assert.ok(html.includes("return Math.max(12, barTop - 12);"));
   assert.ok(html.includes("label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');"));
@@ -234,7 +235,8 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
   assert.ok(html.includes("const labelX = barCenterX(index);"));
   assert.ok(html.includes("const center = barCenterX(index);"));
   assert.ok(html.includes("const labelY = height - bottom + 20;"));
-  assert.ok(html.includes("label.setAttribute('text-anchor', 'middle');"));
+  assert.ok(html.includes("const labelAnchor = result.range === 'year' ? 'end' : 'middle';"));
+  assert.ok(html.includes("label.setAttribute('text-anchor', labelAnchor);"));
   assert.ok(html.includes("label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');"));
   assert.ok(html.includes("#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}"));
   assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));"));
