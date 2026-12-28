@@ -44,7 +44,7 @@ A new meter is not commissioned until a valid cumulative-energy baseline exists,
 The plugin includes a custom Homebridge UI in the Tapo Energy settings view. It shows:
 - whole-installation live power (only when all known power-capable devices are online), accumulated energy, today's and current month's usage;
 - per-device online state, power, voltage, current, daily/monthly counters and persistent cumulative counter;
-- selectable 24-hour, 7-day and 30-day power history, with per-device filtering;
+- selectable 24-hour, 7-day, 30-day, 60-day, 90-day, 180-day and 12-month power history, with per-device filtering;
 - CSV export for the selected period and device.
 
 The dashboard reads a small atomic snapshot written by the polling process and the append-only local CSV archive. It does not depend on Matter being enabled or paired with Apple Home. The schema-based plugin settings remain available below the dashboard. Historical graph data is streamed from CSV rather than loading the full archive into memory.
