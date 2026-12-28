@@ -98,7 +98,9 @@ function parseCsvLine(line) {
           const timestamp = Date.parse(row.timestamp);
           const id = String(row.device_id || '');
           if (!Number.isFinite(timestamp) || (deviceId && id !== deviceId)) continue;
-          if (saved?.historyBaselineSuppressed !== true) {
+          if (saved?.historyBaselineSuppressed !== true &&
+              row.lifetime_wh !== '' && row.month_wh !== '' &&
+              Number.isFinite(Number(row.lifetime_wh)) && Number.isFinite(Number(row.month_wh))) {
             const previousBaseline = baselineByDevice.get(id);
             if (!previousBaseline || timestamp < Date.parse(previousBaseline.timestamp)) {
               const counter = saved?.devices?.[id];
