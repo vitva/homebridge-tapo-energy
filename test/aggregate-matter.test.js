@@ -84,8 +84,7 @@ test('publishes one virtual electricity-company meter with aggregate power and e
     assert.equal(accessory.deviceType, 'ElectricalMeterType');
     assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 200000);
-    assert.equal(accessory.clusters.electricalPowerMeasurement.voltage, null);
-    assert.equal(accessory.clusters.electricalPowerMeasurement.activeCurrent, null);
+    assert.deepEqual(Object.keys(accessory.clusters.electricalPowerMeasurement), ['activePower']);
     assert.equal(updates.length, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
@@ -248,7 +247,7 @@ test('can publish live power without an energy counter when energy publication i
     assert.equal(ctx.registered.length, 1);
     const accessory = ctx.registered[0][2][0];
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 125000);
-    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported, null);
+    assert.equal(accessory.clusters.electricalEnergyMeasurement, undefined);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
@@ -263,11 +262,10 @@ test('keeps a power-only Matter meter registered while its known device is offli
     platform.devices.get('plug-a').reading = null;
     await platform.syncMatter();
     assert.equal(registered.length, 1);
-    assert.equal(updates.length, 2);
-    const energyUpdate = updates.find(update => update[1] === 'electricalEnergyMeasurement');
+    assert.equal(updates.length, 1);
     const powerUpdate = updates.find(update => update[1] === 'electricalPowerMeasurement');
-    assert.equal(energyUpdate[2].cumulativeEnergyImported, null);
     assert.equal(powerUpdate[2].activePower, null);
+    assert.equal(updates.some(update => update[1] === 'electricalEnergyMeasurement'), false);
     assert.equal(unregistered.length, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
