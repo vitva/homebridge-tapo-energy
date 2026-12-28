@@ -106,7 +106,7 @@ test('CSV downloader prepares an iOS data link and waits for a real user tap', a
   assert.equal(prepared.link.textContent, 'Скачать CSV-архив');
   assert.ok(prepared.link.href.startsWith('data:text/csv;charset=utf-8;base64,'));
   const decoded = Buffer.from(prepared.link.href.split(',')[1], 'base64').toString('utf8');
-  assert.ok(decoded.startsWith('\uFEFF'), 'CSV must start with a real UTF-8 BOM');
+  assert.equal(decoded.charCodeAt(0), 0xFEFF, 'CSV must start with a real UTF-8 BOM; first code point: ' + decoded.charCodeAt(0));
   prepared.link.click();
   assert.equal(clicks.length, 1, 'the actual anchor is activated by the user');
   assert.equal(clicks[0].download, 'tapo-energy-day.csv');
