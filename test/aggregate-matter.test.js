@@ -52,6 +52,19 @@ test('uses the electricity-company meter identity by default and keeps the senso
   }
 });
 
+test('upgrades the legacy generic Electricity label to the company-style meter name', async () => {
+  const ctx = makePlatform({ meterName: 'Electricity' });
+  try {
+    const { platform, registered } = ctx;
+    platform.store.counter('plug-a').update({ todayWh: 1, monthWh: 10 });
+    await platform.syncMatter();
+    assert.equal(registered.length, 1);
+    assert.equal(registered[0][2][0].displayName, 'Tapo Energy Meter');
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
 test('publishes one virtual electricity-company meter with aggregate power and energy', async () => {
   const ctx = makePlatform({ companyName: 'My Electricity', meterName: 'Home electricity' });
   try {
