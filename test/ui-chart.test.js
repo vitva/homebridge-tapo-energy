@@ -17,6 +17,7 @@ test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   assert.equal(x.right, 8);
   assert.equal(x.top, 38);
   assert.equal(x.bottom, 84);
+  assert.equal(x.bottom, 84);
   assert.ok(x.width >= 540);
   assert.ok(x.visiblePoints >= 20);
 });
@@ -153,6 +154,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
   assert.ok(html.includes("const labelY = height - bottom + 12;"));
+  assert.ok(html.includes("return Math.max(12, barTop - 12);"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
