@@ -126,9 +126,12 @@ function parseCsvLine(line) {
       return { ...history, timeZone };
     }
     async exportHistory(payload = {}) {
+      const requestedNow = Number(payload.now);
       return buildCsvExport({
         directory: this.directory, range: payload.range,
         deviceId: typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null,
+        offset: payload.offset, limit: payload.limit,
+        now: Number.isFinite(requestedNow) && requestedNow > 0 ? requestedNow : Date.now(),
       });
     }
   }

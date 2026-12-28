@@ -86,8 +86,18 @@
     if (range === 'year') return formatYearMonthLabel(date, timeZoneOptions);
     return formatShortDate(date, timeZoneOptions);
   }
-  function getAxisLabelClass(date, range, timeZoneOptions = {}, previousDate = null) {
-    if (range === 'halfyear' || range === 'year') return '';
+  function getAxisLabelClass(date, range, timeZoneOptions = {}, previousDate = null, endDate = null) {
+    if (range === 'year') return '';
+    if (range === 'halfyear') {
+      const start = getCalendarParts(date, timeZoneOptions);
+      if (start.day === '01') return 'is-month-boundary';
+      if (!endDate || !Number.isFinite(endDate.getTime())) return '';
+      // Weekly bars can straddle a month change. Mark the bar whose interval
+      // contains the first local instant of the new month, even when its own
+      // label is dated several days earlier.
+      const end = getCalendarParts(new Date(endDate.getTime() - 1), timeZoneOptions);
+      return start.month !== end.month || start.year !== end.year ? 'is-month-boundary' : '';
+    }
     const hourly = range === 'day' || range === 'week';
     const values = getCalendarParts(date, timeZoneOptions);
     const previous = hourly

@@ -76,8 +76,8 @@
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
 #chart{position:relative}
 #chart svg{display:block;height:300px;max-width:none}
-:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd}
-body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe}
+:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-value-orange:#d97706;--tapo-value-outline:#000}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe;--tapo-value-orange:#ffb74d;--tapo-value-outline:#fff}
 /* Apply readable theme-aware secondary text throughout the entire plugin card,
    including dashboard captions, table helpers, maintenance messages and settings. */
 .container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}
@@ -107,7 +107,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 .chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
 #chart-detail-period{font-weight:600}
 #chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}
-#chart .selected-value{fill:var(--tapo-chart-accent);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--tapo-chart-label-outline);stroke-width:2px;stroke-linejoin:round;pointer-events:none}
+#chart .selected-value{fill:var(--tapo-value-orange);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--tapo-value-outline);stroke-width:1px;stroke-linejoin:round;pointer-events:none}
+#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-value-orange)!important;-webkit-text-stroke:.2px var(--tapo-value-outline);text-shadow:0 0 .25px var(--tapo-value-outline)}
 #chart-position{min-height:1.25rem}
 #chart-latest{white-space:nowrap}
 #chart-position{min-height:1.25rem}
@@ -337,7 +338,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         : new Date(date.getTime() - 60 * 60 * 1000);
       label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);
       const boundaryClass = window.TapoChartLayout.getAxisLabelClass(
-        date, result.range, timeZoneOptions, previousDate);
+        date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));
       if (boundaryClass) label.classList.add(boundaryClass);
       svg.appendChild(label);
     }
@@ -538,18 +539,40 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     const downloadHost = $('export-download');
     button.disabled = true;
     button.textContent = 'Подготовка…';
+    downloadHost.textContent = 'Получаем архив частями…';
     try {
-      const result = await homebridge.request('/export', { range: $('period').value, deviceId: $('device-filter').value });
-      if (!result || typeof result.csv !== 'string' || !result.csv.trim()) {
-        throw new Error('Архив не содержит записей для выбранного периода');
+      const range = $('period').value;
+      const deviceId = $('device-filter').value;
+      const chunks = [];
+      let offset = 0, exportAt = null;
+      let filename = 'tapo-energy-history.csv', done = false, pages = 0;
+      // Keep each Homebridge UI response small; long archives can exceed
+      // mobile clients' practical limit for a single JSON response.
+      while (!done) {
+        const result = await homebridge.request('/export', {
+          range, deviceId, offset, limit: 1500, now: exportAt,
+        });
+        if (!result || typeof result.csv !== 'string') throw new Error('Сервер вернул некорректную часть CSV-архива');
+        if (result.csv) chunks.push(result.csv);
+        if (result.filename) filename = result.filename;
+        if (exportAt === null && Number.isFinite(result.exportAt)) exportAt = result.exportAt;
+        const nextOffset = Number(result.nextOffset);
+        if (!Number.isSafeInteger(nextOffset) || nextOffset < offset || (!result.done && nextOffset === offset)) {
+          throw new Error('Не удалось продолжить выгрузку CSV-архива');
+        }
+        offset = nextOffset;
+        done = result.done === true;
+        if (++pages > 1000) throw new Error('Превышено допустимое число частей архива');
       }
-      const prepared = await window.TapoCsvDownload.createLink(
-        result.csv, result.filename || 'tapo-energy-history.csv');
+      const csv = chunks.join('');
+      if (!csv.trim() || !csv.includes('Дата и время')) throw new Error('Архив не содержит записей для выбранного периода');
+      const prepared = await window.TapoCsvDownload.createLink(csv, filename);
       if (exportDownloadCleanup) exportDownloadCleanup();
       exportDownloadCleanup = prepared.cleanup;
       downloadHost.replaceChildren(prepared.link);
       homebridge.toast.success('Архив подготовлен. Нажмите «Скачать CSV-архив» под кнопкой экспорта.');
     } catch (error) {
+      downloadHost.textContent = '';
       homebridge.toast.error('Не удалось подготовить CSV-архив: ' + error.message);
     } finally {
       button.disabled = false;

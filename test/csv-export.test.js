@@ -124,3 +124,24 @@ test('CSV export uses the same calendar boundaries as the 30-day and annual char
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('CSV export paginates large archives without repeating headers or skipping source rows', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-pages-'));
+  try {
+    const rows = ['timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a'];
+    for (let i = 0; i < 5; i++) rows.push(`"2026-12-25T${String(10 + i).padStart(2, '0')}:00:00.000Z","dev-1","100","230","1","20","${300 + i}","0.5"`);
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), rows.join('\n') + '\n');
+    const now = Date.parse('2026-12-25T16:00:00.000Z');
+    const first = await exportHistory({ directory, range: 'day', now, offset: 0, limit: 2 });
+    const second = await exportHistory({ directory, range: 'day', now, offset: first.nextOffset, limit: 2 });
+    const third = await exportHistory({ directory, range: 'day', now, offset: second.nextOffset, limit: 2 });
+    assert.equal(first.done, false); assert.equal(second.done, false); assert.equal(third.done, true);
+    assert.equal(first.nextOffset, 2); assert.equal(second.nextOffset, 4); assert.equal(third.nextOffset, 5);
+    assert.match(first.csv, /^sep=;/); assert.doesNotMatch(second.csv, /sep=;/); assert.doesNotMatch(third.csv, /Дата и время/);
+    const combined = first.csv + second.csv + third.csv;
+    for (let total = 300; total <= 304; total++) assert.match(combined, new RegExp(`"${total}"`));
+    assert.equal((combined.match(/Дата и время/g) || []).length, 1);
+    assert.equal(first.exportAt, now); assert.equal(second.exportAt, now);
+  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
