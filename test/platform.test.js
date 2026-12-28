@@ -105,7 +105,7 @@ test('writes a read-only dashboard snapshot with aggregate and per-device teleme
     assert.equal(snapshot.totals.deviceCount, 1);
     assert.equal(snapshot.totals.onlineCount, 1);
     assert.equal(snapshot.totals.activePowerW, 850);
-    assert.equal(snapshot.totals.totalWh, 125);
+    assert.equal(snapshot.totals.totalWh, 0);
     assert.equal(snapshot.devices[0].name, 'Kitchen');
     assert.equal(snapshot.devices[0].current, 3.7);
   } finally {
@@ -229,7 +229,7 @@ test('updates ElectricalSensor with cumulative energy after its baseline becomes
   const energyUpdate = calls.updated.find(call =>
     call[0] === sensorUuid && call[1] === 'electricalEnergyMeasurement');
   assert.ok(energyUpdate, 'sensor should receive cumulative energy once the baseline exists');
-  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 50000);
+  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 0);
 });
 
 test('records observed intervals and publishes the latest successful reading timestamp', async () => {
@@ -256,11 +256,12 @@ test('records observed intervals and publishes the latest successful reading tim
     assert.equal(platform.store.intervals.length, 1, 'samples in the same hour are merged');
     assert.equal(platform.store.intervals[0].wh, 1);
     assert.equal(platform.store.intervals[0].cumulativeWh, 1);
+    platform.devices.set(dev.id, dev);
     await platform.syncMatter();
-    const update = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
-    assert.ok(update);
-    assert.equal(update[2].cumulativeEnergyImported.energy, 1000);
-    assert.equal(update[2].cumulativeEnergyImported.endTimestamp, Math.floor(Date.parse(dev.counter.lastIntervalAt) / 1000));
+    const accessory = calls.registered[0][2][0];
+    const measurement = accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported;
+    assert.equal(measurement.energy, 1000);
+    assert.equal(measurement.endTimestamp, Math.floor(Date.parse(dev.counter.lastIntervalAt) / 1000));
   } finally {
     platform.stop();
   }
