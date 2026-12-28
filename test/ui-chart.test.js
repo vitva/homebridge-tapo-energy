@@ -42,6 +42,15 @@ test('30-day chart uses narrow bars and compact readable date labels', () => {
   assert.ok(x.visiblePoints >= 20);
 });
 
+test('long-range charts retain the same 38px spacing and 17px bars', () => {
+  for (const [range, count] of [['sixty', 9], ['quarter', 13], ['halfyear', 26], ['year', 12]]) {
+    const x = getChartLayout(range, 900, 50);
+    assert.equal(x.bucketCount, count);
+    assert.equal(x.pointSpacing, 38);
+    assert.equal(x.barWidth, 17);
+  }
+});
+
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
   const x = getChartLayout('month', 340, 50);
   assert.ok(x.width >= 1193);
@@ -96,7 +105,7 @@ test('Y-axis label lane grows only to the measured label width and preserves 8px
 
 test('Y-axis tick labels use 11px for both rendering and width measurement', () => {
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
-  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{font-size:11px}'));
+  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:11px}'));
   assert.match(html, /measureContext\.font = '11px ' \+ labelFontFamily;/);
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
   assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff}'));
