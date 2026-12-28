@@ -233,9 +233,13 @@ class TapoEnergyPlatform {
     const hasEnergy = counters.some(counter => counter.started && Number.isFinite(counter.totalWh));
     const totalWh = counters.reduce((sum, counter) =>
       sum + (counter.started && Number.isFinite(counter.totalWh) ? counter.totalWh : 0), 0);
-    const observationTimes = counters.map(counter => Date.parse(counter.lastIntervalAt)).filter(Number.isFinite);
+    const observationTimes = counters
+      .filter(counter => counter.started && Number.isFinite(counter.totalWh))
+      .map(counter => Date.parse(counter.lastIntervalAt))
+      .filter(Number.isFinite);
+    // The aggregate value is only as current as its oldest contributing device.
     const energyEndTimestamp = observationTimes.length
-      ? Math.floor(Math.max(...observationTimes) / 1000)
+      ? Math.floor(Math.min(...observationTimes) / 1000)
       : Math.floor(Date.now() / 1000);
     const powerDevices = [...this.devices.values()].filter(dev => dev.powerCapable === true);
     const liveReadings = powerDevices
@@ -342,7 +346,7 @@ class TapoEnergyPlatform {
       const sensorEnergy = {
         cumulativeEnergyImported: energyValue === null ? null : {
           energy: energyValue,
-          endTimestamp: Math.floor(now / 1000),
+          endTimestamp: energyEndTimestamp,
         },
       };
       const sensorPower = {
