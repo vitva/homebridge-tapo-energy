@@ -57,7 +57,7 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest release:** [Tapo Energy Local Edition v0.1.9](https://github.com/vitva/homebridge-tapo-energy/releases/tag/v0.1.9).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.64-chart-font-csv](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
@@ -112,3 +112,8 @@ Restores dashboard history across upgrades by rebuilding hourly buckets from the
 ## Beta 0.1.10-beta.42-reset-label
 
 Changes only the dashboard button caption from «Сбросить интервал учёта» to «Сбросить интервал». The reset endpoint, confirmation text, maintenance behavior and interval/history logic are unchanged.
+
+
+## Beta 0.1.10-beta.64-chart-font-csv
+
+Unifies chart axis label typography at 12 px across all periods and aligns CSV export date windows with the selected chart range, including calendar-based annual history. No changes to KLAP polling, cumulative energy counters, utility/account identity, Matter accessory UUID, or pairing behavior.
