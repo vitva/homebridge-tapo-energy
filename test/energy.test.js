@@ -245,6 +245,11 @@ test('creates a persistent hourly interval ledger and restores it after restart'
     assert.equal(restored.intervals[0].wh, 2);
     assert.equal(restored.intervals[0].cumulativeWh, 2);
     assert.equal(restored.intervals[1].wh, 0.5);
+    // A restored 400-day ledger must update an existing device-hour in O(1),
+    // rather than creating a duplicate bucket or scanning the whole archive.
+    restored.recordInterval('plug-a', '2026-12-28T10:01:00.000Z', '2026-12-28T10:02:00.000Z', 1, 3);
+    assert.equal(restored.intervals.length, 2);
+    assert.equal(restored.intervals[0].wh, 3);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
