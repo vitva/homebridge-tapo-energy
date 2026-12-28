@@ -155,7 +155,7 @@ class TapoEnergyPlatform {
         return response.result || {};
       };
       // Authenticate the local Tapo account against this device explicitly before reading it.
-      // KLAP credentials remain in Homebridge config; the account registry stores only a fingerprint.
+      // KLAP credentials remain in Homebridge config; the account registry stores generated IDs only.
       if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
       const info = await request('get_device_info');
       const energy = await request('get_energy_usage');
