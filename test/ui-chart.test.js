@@ -61,6 +61,8 @@ test('all history ranges use the same compact spacing and bar width', () => {
     assert.equal(x.pointSpacing, 20);
     assert.equal(x.barWidth, 17);
   }
+  const year = getChartLayout('year', 900, 50);
+  assert.equal(year.bottom, 104);
 });
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
@@ -156,4 +158,22 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes("const isWeekDayBoundary = result.range === 'week' && hourLabel === '00';"));
   assert.ok(html.includes("date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions })"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
+});
+
+
+test('year chart labels show full Russian month names and reserve room below bars', () => {
+  const { getChartLayout, formatYearMonthLabel } = require('../homebridge-ui/public/chart-layout');
+  const year = getChartLayout('year', 900, 50);
+  assert.equal(year.bucketCount, 12);
+  assert.equal(year.bottom, 104);
+  const months = Array.from({ length: 12 }, (_, month) =>
+    formatYearMonthLabel(new Date(Date.UTC(2026, month, 15)), { timeZone: 'UTC' }));
+  assert.deepEqual(months, [
+    'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+    'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
+  ]);
+  const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
+  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 14 : 16);"));
+  assert.ok(html.includes("rotate(' + (result.range === 'year' ? 90 : -90)"));
+  assert.ok(html.includes("result.range === 'year'\n        ? window.TapoChartLayout.formatYearMonthLabel(date, timeZoneOptions)"));
 });
