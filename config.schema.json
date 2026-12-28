@@ -3,7 +3,7 @@
   "pluginType": "platform",
   "singular": true,
   "customUi": true,
-  "headerDisplay": "Collects local Tapo readings and publishes one virtual electricity-company meter to Apple Home using Matter ElectricalMeter, following the Evergy model.",
+  "headerDisplay": "Models Tapo Energy as a virtual electricity utility with a persistent electricity account, local KLAP authentication, and a Matter ElectricalMeter. No Tapo cloud required.",
   "schema": {
     "type": "object",
     "required": [
@@ -73,6 +73,12 @@
         "type": "string",
         "default": "Tapo Energy Meter",
         "description": "Name shown for the aggregate Tapo electricity meter in Apple Home. Defaults to the company name followed by Meter."
+      },
+      "accountName": {
+        "title": "Electricity account name",
+        "type": "string",
+        "default": "Home electricity account",
+        "description": "Local label for the persistent virtual electricity account represented by the aggregate Tapo meter."
       }
     }
   }
