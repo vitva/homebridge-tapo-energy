@@ -24,11 +24,15 @@
           env.document.body.appendChild(link);
           try {
             link.click();
+            // Keep the data-URL anchor attached briefly. WebKit-based
+            // Homebridge clients can cancel the save if it is removed in the
+            // same task as the synthetic click.
+            if (typeof env.setTimeout === 'function') env.setTimeout(() => link.remove(), 1000);
+            else link.remove();
             resolve();
           } catch (error) {
-            reject(error);
-          } finally {
             link.remove();
+            reject(error);
           }
         };
         reader.onerror = () => reject(reader.error || new Error('Не удалось подготовить CSV-файл.'));
