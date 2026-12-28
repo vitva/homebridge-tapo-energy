@@ -135,11 +135,11 @@ test('migrates a legacy CSV with a truncated final row and restores it from JSON
     todayWh: 41, monthWh: 401, totalWh: 1401, current: null,
   };
   try {
-    const original = [header, complete, partial].join('\\n');
+    const original = [header, complete, partial].join('\n');
     fs.writeFileSync(csvPath, original);
     fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({ devices: {}, rows: [restoredRow], intervals: [] }));
     const store = new EnergyStore(directory);
-    const lines = fs.readFileSync(csvPath, 'utf8').trim().split('\\n');
+    const lines = fs.readFileSync(csvPath, 'utf8').trim().split('\n');
     assert.equal(fs.readFileSync(`${csvPath}.bak`, 'utf8'), original);
     assert.equal(store.csvReady, true);
     assert.equal(lines.length, 3);
