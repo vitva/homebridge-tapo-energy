@@ -12,15 +12,26 @@
       year: { bucketCount: 12, tickEvery: 1, labelFontSize: 12, bottom: 116 },
     };
     const selected = settings[range] || settings.day;
-    const pointSpacing = 20, barWidth = 17;
-    const barInset = (pointSpacing - barWidth) / 2;
-    // Restore the original measured Y-axis lane; no additional value-label gutter.
-    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
+    const baseSpacing = 20, baseBarWidth = 17;
+    const baseInset = (baseSpacing - baseBarWidth) / 2;
+    // Keep the Y-axis lane identical across ranges; the annual chart expands
+    // its twelve monthly bars to fill the viewport instead of shrinking.
+    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - baseInset);
     const right = 8, top = 38, height = 300;
-    const bottom = selected.bottom || 84;
+    let pointSpacing = baseSpacing, barWidth = baseBarWidth;
+    if (range === 'year') {
+      const available = Math.max(1, viewportWidth - left - right);
+      pointSpacing = available / selected.bucketCount;
+      barWidth = Math.min(28, Math.max(baseBarWidth, pointSpacing * 0.55));
+      pointSpacing = Math.max(baseSpacing,
+        (available - barWidth / 2) / (selected.bucketCount - 0.5));
+      barWidth = Math.min(28, Math.max(baseBarWidth, pointSpacing * 0.55));
+      pointSpacing = (available - barWidth / 2) / (selected.bucketCount - 0.5);
+    }
+    const bottom = 84;
     const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing +
       pointSpacing / 2 + barWidth / 2;
-    const width = lastBarRight + right;
+    const width = Math.max(viewportWidth, lastBarRight + right);
     return {
       width, height, left, right, top, bottom,
       tickEvery: selected.tickEvery, pointSpacing, barWidth,
@@ -77,17 +88,18 @@
   function getAxisLabelClass(date, range, timeZoneOptions = {}, previousDate = null) {
     if (range === 'halfyear' || range === 'year') return '';
     const hourly = range === 'day' || range === 'week';
-    if (hourly && (!previousDate || sameCalendarDay(date, previousDate, timeZoneOptions))) return '';
     const values = getCalendarParts(date, timeZoneOptions);
-    const previous = hourly ? getCalendarParts(previousDate, timeZoneOptions) : null;
-    const daysInMonth = new Date(Date.UTC(Number(values.year), Number(values.month), 0)).getUTCDate();
-    // Daily buckets mark both the first and last calendar day. In hourly views,
-    // the transition into day 01 is the shared end/start-of-month boundary.
-    const monthBoundary = values.day === '01' ||
-      (!hourly && Number(values.day) === daysInMonth) ||
-      (hourly && previous && previous.month !== values.month);
-    if (monthBoundary) return 'is-month-boundary';
-    // The seven-day view labels every local day boundary, so mark each one.
+    const previous = hourly
+      ? getCalendarParts(previousDate || new Date(date.getTime() - 60 * 60 * 1000), timeZoneOptions)
+      : null;
+    if (hourly && sameCalendarDay(date,
+      previousDate || new Date(date.getTime() - 60 * 60 * 1000), timeZoneOptions)) return '';
+    // Mark only the first calendar day of each month. The preceding local
+    // month is checked for hourly ranges, including the first visible bucket.
+    const monthStart = values.day === '01' &&
+      (!hourly || (previous && (previous.month !== values.month || previous.year !== values.year)));
+    if (monthStart) return 'is-month-boundary';
+    // The seven-day view intentionally marks every local day boundary orange.
     if (range === 'week') return 'is-week-boundary';
     if (values.weekday === 'Mon') return 'is-week-boundary';
     return '';
