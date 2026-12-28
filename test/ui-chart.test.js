@@ -158,7 +158,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(!html.includes('fill:var(--tapo-value-orange)'));
   assert.ok(!html.includes('-webkit-text-stroke'));
   assert.ok(!html.includes('paint-order:stroke'));
-  assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe;--tapo-energy-value:#fff;--tapo-selection-outline:#fff}'));
+  assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe;--tapo-energy-value:#fff}'));
   assert.ok(html.includes('.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}'));
