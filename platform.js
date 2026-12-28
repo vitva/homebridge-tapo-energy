@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const { discover } = require('./lib/discovery');
 const { KlapTransport } = require('./lib/transport/klap');
 const { EnergyStore } = require('./lib/energy');
+const { createMeterIdentity } = require('./lib/meter-identity');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
@@ -22,6 +23,7 @@ class TapoEnergyPlatform {
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
     this.deviceCacheFile = path.join(this.directory, 'devices.json');
     this.store = new EnergyStore(this.directory);
+    this.meterIdentity = createMeterIdentity(this.directory, this.config);
     const legacyAccounts = (this.config.accounts || []).filter(a => a && a.email && a.password);
     const email = String(this.config.email || '').trim();
     const password = String(this.config.password || '');
@@ -286,13 +288,11 @@ class TapoEnergyPlatform {
       if (!this.matterRegistered.has(uuid)) {
         const accessory = {
           UUID: uuid,
-          displayName: !this.config.meterName || this.config.meterName === 'Electricity'
-            ? `${this.config.companyName || 'Tapo Energy'} Meter`
-            : this.config.meterName,
+          displayName: this.meterIdentity.displayName,
           deviceType: type,
-          manufacturer: this.config.companyName || 'Tapo Energy',
-          model: 'Electric account',
-          serialNumber: 'TAPO-ENERGY-ACCOUNT',
+          manufacturer: this.meterIdentity.manufacturer,
+          model: this.meterIdentity.model,
+          serialNumber: this.meterIdentity.serialNumber,
           context: { virtualMeter: true, source: 'local-tapo-klap' },
           clusters,
         };

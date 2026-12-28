@@ -266,3 +266,26 @@ test('records observed intervals and publishes the latest successful reading tim
     platform.stop();
   }
 });
+
+test('keeps the existing Matter UUID while refreshing utility identity metadata on restore', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-identity-'));
+  try {
+    const { platform, calls } = makePlatform({ companyName: 'Tapo Energy' }, directory);
+    const uuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+    platform.configureMatterAccessory({ UUID: uuid, manufacturer: 'Old name', serialNumber: 'TAPO-ENERGY-ACCOUNT' });
+    platform.store.counter('dev-identity').update({ todayWh: 1, monthWh: 10 });
+    platform.devices.set('dev-identity', { id: 'dev-identity', powerCapable: true, reading: { watts: 1 } });
+
+    await platform.syncMatter();
+
+    const accessory = calls.registered[0][2][0];
+    assert.equal(accessory.UUID, uuid);
+    assert.equal(accessory.manufacturer, 'Tapo Energy');
+    assert.equal(accessory.model, 'Electric account');
+    assert.match(accessory.serialNumber, /^TAPO-[0-9A-F]{12}$/);
+    assert.notEqual(accessory.serialNumber, 'TAPO-ENERGY-ACCOUNT');
+    assert.equal(calls.removed.length, 0);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

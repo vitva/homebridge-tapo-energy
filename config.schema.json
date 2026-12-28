@@ -66,7 +66,7 @@
         "title": "Virtual electricity company",
         "type": "string",
         "default": "Tapo Energy",
-        "description": "Company name shown as the manufacturer of the virtual electricity meter."
+        "description": "Display name of the virtual Tapo Energy utility. This is an identity label only; readings still come exclusively from local Tapo KLAP devices."
       },
       "meterName": {
         "title": "Virtual electricity meter name",
