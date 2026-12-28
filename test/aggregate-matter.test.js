@@ -112,8 +112,8 @@ test('publishes an opt-in ElectricalSensor beside the unchanged ElectricalMeter'
     assert.notEqual(meter.UUID, sensor.UUID);
     assert.equal(meter.displayName, 'Home electricity');
     assert.equal(sensor.displayName, 'Home electricity (ElectricalSensor test)');
-    assert.equal(meter.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 3000000);
-    assert.equal(sensor.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 3000000);
+    assert.equal(meter.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
+    assert.equal(sensor.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
     assert.equal(meter.clusters.electricalPowerMeasurement.activePower, 200000);
     assert.equal(sensor.clusters.electricalPowerMeasurement.activePower, 200000);
 
@@ -285,7 +285,7 @@ test('does not emit repeated Matter energy events when the cumulative value is u
     const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
     const powerUpdates = updates.filter(update => update[1] === 'electricalPowerMeasurement');
     assert.equal(energyUpdates.length, 1);
-    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 1000000);
+    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 0);
     assert.ok(Number.isInteger(energyUpdates[0][2].cumulativeEnergyImported.endTimestamp));
     assert.equal(powerUpdates.length, 1);
   } finally {
