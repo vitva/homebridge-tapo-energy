@@ -99,8 +99,16 @@ function parseCsvLine(line) {
     async getHistory(payload = {}) {
       const range = ['day', 'week', 'month'].includes(payload.range) ? payload.range : 'day';
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
+      const now = Date.now();
+      const bucketMs = range === 'day' ? 3600000 : 86400000;
+      const bucketCount = range === 'day' ? 24 : range === 'week' ? 7 : 30;
+      const boundary = new Date(now);
+      if (range === 'day') boundary.setMinutes(0, 0, 0);
+      else boundary.setHours(0, 0, 0, 0);
+      const startAt = boundary.getTime() - (bucketCount - 1) * bucketMs;
       const file = path.join(this.directory, 'energy-history.csv');
       const rows = [];
+      const priorByDevice = new Map();
 
       if (fs.existsSync(file)) {
         const stream = fs.createReadStream(file, { encoding: 'utf8' });
@@ -114,11 +122,21 @@ function parseCsvLine(line) {
           }
           const fields = parseCsvLine(line);
           const row = Object.fromEntries(header.map((key, index) => [key, fields[index] ?? '']));
-          rows.push(row);
+          const timestamp = Date.parse(row.timestamp);
+          const id = String(row.device_id || '');
+          if (!Number.isFinite(timestamp) || (deviceId && id !== deviceId)) continue;
+          if (timestamp < startAt) {
+            const previous = priorByDevice.get(id);
+            if (!previous || Date.parse(previous.timestamp) < timestamp) priorByDevice.set(id, row);
+          } else if (timestamp <= now) {
+            rows.push(row);
+          }
         }
       }
 
-      return buildHistory(rows, { range, deviceId, now: Date.now() });
+      // Keep only the last pre-window reading per device as the baseline.
+      // This bounds memory to the selected period rather than the full archive.
+      return buildHistory([...priorByDevice.values(), ...rows], { range, deviceId, now });
     }
 
     async exportHistory(payload = {}) {
