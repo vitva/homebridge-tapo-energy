@@ -11,13 +11,13 @@ test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   assert.equal(x.bucketCount, 24);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 8);
+  assert.equal(x.labelFontSize, 7);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.left, 112.5); // measured label width + frame insets + value-label gutter
-  assert.equal(x.right, 56);
+  assert.equal(x.left, 64.5); // measured Y-axis lane only; no added value-label gutter
+  assert.equal(x.right, 8);
   assert.equal(x.top, 20);
   assert.equal(x.bottom, 64);
-  assert.ok(x.width >= 550);
+  assert.ok(x.width >= 540);
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -37,7 +37,7 @@ test('30-day chart uses uniform compact bars and daily labels', () => {
   assert.equal(x.bucketCount, 30);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 8);
+  assert.equal(x.labelFontSize, 7);
   assert.equal(x.tickEvery, 1);
   assert.ok(x.width >= 650);
   assert.ok(x.visiblePoints >= 20);
@@ -65,7 +65,7 @@ test('all history ranges use the same compact spacing and bar width', () => {
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
   const x = getChartLayout('month', 340, 50);
-  assert.ok(x.width >= 670);
+  assert.ok(x.width >= 660);
   assert.ok(x.visiblePoints < 15);
 });
 
@@ -74,7 +74,7 @@ test('short chart content keeps an 8px right margin even in a wide viewport', ()
   assert.ok(x.width > 3400);
   const lastBarRight = x.left + (x.bucketCount - 1) * x.pointSpacing +
     x.pointSpacing / 2 + x.barWidth / 2;
-  assert.equal(x.width - lastBarRight, 56);
+  assert.equal(x.width - lastBarRight, 8);
 });
 
 
@@ -103,15 +103,15 @@ test('Y-axis scale remains valid for empty and fractional readings', () => {
 });
 
 
-test('Y-axis label lane grows only to the measured label width and preserves 8px gaps', () => {
+test('Y-axis label lane grows only to the measured label width without added edge gutters', () => {
   const narrow = getChartLayout('day', 900, 30);
   const wide = getChartLayout('day', 900, 60);
-  assert.equal(narrow.left, 92.5);
-  assert.equal(wide.left, 122.5);
-  assert.equal(narrow.right, 56);
-  assert.equal(wide.right, 56);
+  assert.equal(narrow.left, 44.5);
+  assert.equal(wide.left, 74.5);
+  assert.equal(narrow.right, 8);
+  assert.equal(wide.right, 8);
   const barInset = (wide.pointSpacing - wide.barWidth) / 2;
-  assert.equal(wide.left - 48 + barInset - (8 + 60), 8);
+  assert.equal(wide.left + barInset - (8 + 60), 8);
 });
 
 
@@ -124,12 +124,14 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}'));
-  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:12px}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:7px}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
   assert.ok(html.includes("const labelY = height - bottom + 10;"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
   assert.ok(html.includes("result.range === 'halfyear'"));
+  assert.ok(html.includes("const isWeekDayBoundary = result.range === 'week' && hourLabel === '00';"));
+  assert.ok(html.includes("date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions })"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
