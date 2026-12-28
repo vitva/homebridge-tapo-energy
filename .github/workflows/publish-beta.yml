@@ -62,7 +62,7 @@ jobs:
 
   publish:
     needs: test
-    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30' || github.ref == 'refs/heads/test/matter-electrical-sensor-side-by-side' || github.ref == 'refs/heads/beta/opower-meter-identity-beta34' || github.ref == 'refs/heads/beta/interval-energy-ledger-beta35' || github.ref == 'refs/heads/beta/utility-account-registration-beta37' || github.ref == 'refs/heads/beta/evergy-initial-meter-baseline-beta38' || github.ref == 'refs/heads/beta/energy-hardening-beta39'
+    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30' || github.ref == 'refs/heads/test/matter-electrical-sensor-side-by-side' || github.ref == 'refs/heads/beta/opower-meter-identity-beta34' || github.ref == 'refs/heads/beta/interval-energy-ledger-beta35' || github.ref == 'refs/heads/beta/utility-account-registration-beta37' || github.ref == 'refs/heads/beta/evergy-initial-meter-baseline-beta38' || github.ref == 'refs/heads/beta/energy-hardening-beta39' || github.ref == 'refs/heads/beta/matter-timestamp-beta40'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
