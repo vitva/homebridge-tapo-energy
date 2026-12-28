@@ -71,7 +71,7 @@
       day: '2-digit', month: '2-digit', ...timeZoneOptions,
     });
   }
-  function formatAxisLabel(date, range, timeZoneOptions = {}, previousDate = null) {
+  function formatAxisLabel(date, range, timeZoneOptions = {}, previousDate = null, endDate = null) {
     const timeLabel = date.toLocaleTimeString('ru-RU', {
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
     });
@@ -82,6 +82,18 @@
     if (range === 'week') {
       return previousDate && !sameCalendarDay(date, previousDate, timeZoneOptions)
         ? formatShortDate(date, timeZoneOptions) : timeLabel;
+    }
+    if (range === 'halfyear') {
+      const start = getCalendarParts(date, timeZoneOptions);
+      if (endDate && Number.isFinite(endDate.getTime())) {
+        // Weekly buckets that cross a month are labelled with the actual
+        // first day of the new month, not the preceding week's final dates.
+        const end = getCalendarParts(new Date(endDate.getTime() - 1), timeZoneOptions);
+        if (start.month !== end.month || start.year !== end.year) {
+          return '01.' + end.month.padStart(2, '0');
+        }
+      }
+      return formatShortDate(date, timeZoneOptions);
     }
     if (range === 'year') return formatYearMonthLabel(date, timeZoneOptions);
     return formatShortDate(date, timeZoneOptions);
