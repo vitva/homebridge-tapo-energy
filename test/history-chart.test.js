@@ -55,15 +55,15 @@ test('device filtering excludes other devices and retains its own baseline', () 
 });
 
 test('empty buckets are null rather than fabricated zero readings', () => {
-  const result = buildHistory([row(now - 60 * 60 * 1000, 'a', 100), row(now - 1000, 'a', 110)], { range: 'week', now });
+  const result = buildHistory([row(now - 2 * 60 * 60 * 1000 + 1000, 'a', 100), row(now - 60 * 60 * 1000 + 1000, 'a', 110)], { range: 'week', now });
   assert.equal(result.points.length, 168);
   assert.equal(result.points[0].energyWh, null);
-  assert.equal(result.points[167].energyWh, 10);
+  assert.equal(result.points[166].energyWh, 10);
 });
 
 test('bucket with samples but no cumulative baseline is unknown, not zero', () => {
   const result = buildHistory([row(now - 1000, 'a', 100)], { range: 'week', now });
-  const latest = result.points[167];
+  const latest = result.points[166];
   assert.equal(latest.sampleCount, 1);
   assert.equal(latest.deltaCount, 0);
   assert.equal(latest.energyWh, null);
