@@ -98,3 +98,28 @@ test('CSV export keeps devices distinguishable when dashboard metadata is missin
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('CSV export uses the same calendar boundaries as the 30-day and annual charts', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-chart-boundaries-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-11-28T23:59:59.000Z","dev-1","100","230","1","20","300","0.5"',
+      '"2026-11-29T00:00:00.000Z","dev-1","100","230","1","20","301","0.5"',
+      '"2025-12-31T23:59:59.000Z","dev-1","100","230","1","20","302","0.5"',
+      '"2026-01-01T00:00:00.000Z","dev-1","100","230","1","20","303","0.5"',
+      '',
+    ].join('\\n'));
+    const now = Date.parse('2026-12-28T12:00:00.000Z');
+    const month = await exportHistory({ directory, range: 'month', now });
+    assert.doesNotMatch(month.csv, /"300"/);
+    assert.match(month.csv, /"301"/);
+    assert.doesNotMatch(month.csv, /"302"/);
+    const year = await exportHistory({ directory, range: 'year', now });
+    assert.doesNotMatch(year.csv, /"302"/);
+    assert.match(year.csv, /"303"/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
