@@ -72,3 +72,35 @@ test('rediscovery updates a device IP without creating a duplicate; temporary ab
   assert.equal(platform.store.counter('device-001').totalWh, 20);
   assert.ok(discoveryCalls[1].hosts.includes('192.168.1.20'));
 });
+
+test('excludes Tapo hubs from discovery, cached devices and polling', async t => {
+  const { platform, directory } = makePlatform();
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+
+  const hub = {
+    id: 'hub-100', ip: '192.168.1.10', mac: 'AA:BB:CC:DD:EE:10',
+    model: 'H100', type: 'SMART.TAPOHUB', protocol: 'klap', port: 80,
+  };
+  fs.mkdirSync(path.dirname(platform.deviceCacheFile), { recursive: true });
+  fs.writeFileSync(platform.deviceCacheFile, JSON.stringify([hub]));
+  platform.loadDeviceCache();
+  assert.equal(platform.devices.size, 0, 'a previously cached hub must not be restored');
+
+  const plug = device('192.168.1.20');
+  platform.discover = async () => [hub, plug];
+  const polled = [];
+  platform.readDevice = async dev => {
+    polled.push(dev.id);
+    dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
+    dev.counter = platform.store.counter(dev.id);
+    dev.totalWh = dev.counter.update(dev.reading);
+    platform.store.record(dev.id, dev.reading, dev.totalWh);
+  };
+
+  await platform.poll();
+
+  assert.deepEqual(polled, ['device-001']);
+  assert.deepEqual([...platform.devices.keys()], ['device-001']);
+  const saved = JSON.parse(fs.readFileSync(platform.deviceCacheFile, 'utf8'));
+  assert.deepEqual(saved.map(item => item.id), ['device-001']);
+});
