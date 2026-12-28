@@ -13,9 +13,11 @@ test('accumulation reset preserves history and Tapo baselines', () => {
     const store = new EnergyStore(directory);
     const counter = store.counter('plug-1');
     assert.equal(counter.update({ todayWh: 25, monthWh: 350 }, new Date(2026, 11, 25)), 0);
-    store.record('plug-1', { watts: 800, voltage: 230, current: 3.4, todayWh: 25, monthWh: 350 }, 350);
+    store.record('plug-1', { watts: 800, voltage: 230, current: 3.4, todayWh: 25, monthWh: 350 }, 0);
+    store.recordInterval('plug-1', '2026-12-25T00:00:00.000Z', '2026-12-25T00:00:30.000Z', 2, 2);
     store.save(true);
     store.resetAccumulation();
+    assert.equal(store.intervals.length, 0);
     const reset = store.counters.get('plug-1');
     assert.equal(reset.totalWh, 0);
     assert.equal(reset.started, true);
@@ -35,9 +37,11 @@ test('history clearing does not change accumulated counters', () => {
     const store = new EnergyStore(directory);
     const counter = store.counter('plug-1');
     counter.update({ todayWh: 25, monthWh: 350 }, new Date(2026, 11, 25));
-    store.record('plug-1', { watts: 800, todayWh: 25, monthWh: 350 }, 350);
+    store.record('plug-1', { watts: 800, todayWh: 25, monthWh: 350 }, 0);
+    store.recordInterval('plug-1', '2026-12-25T00:00:00.000Z', '2026-12-25T00:00:30.000Z', 2, 2);
     store.save(true);
     store.clearHistory();
+    assert.equal(store.intervals.length, 0);
     assert.equal(counter.totalWh, 0);
     assert.equal(store.rows.length, 0);
     assert.equal(fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8'),
