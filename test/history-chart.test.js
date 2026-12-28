@@ -118,3 +118,45 @@ test('CSV backfill and new interval journal both contribute in separate hours', 
   const result = mergeHistorySources(rows, intervals, { range: 'day', now });
   assert.equal(result.energyWh, 17);
 });
+
+
+test('annual chart restores the initial month-to-date baseline exactly once', () => {
+  const baselineAt = '2026-12-01T10:00:00.000Z';
+  const laterAt = '2026-12-25T11:59:00.000Z';
+  const rows = [
+    { timestamp: baselineAt, device_id: 'plug', lifetime_wh: '55000' },
+    { timestamp: laterAt, device_id: 'plug', lifetime_wh: '90000' },
+  ];
+  const result = mergeHistorySources(rows, [], {
+    range: 'year', now,
+    baselines: [{
+      deviceId: 'plug', timestamp: baselineAt,
+      totalWh: 55000, monthWh: 55000, accountOffsetWh: 0,
+    }],
+  });
+  assert.equal(result.energyWh, 90000);
+  assert.equal(result.deviceEnergyWh.plug, 90000);
+  const december = result.points.find(point => new Date(point.at).getUTCMonth() === 11);
+  assert.equal(december.energyWh, 90000);
+});
+
+test('annual baseline does not include late-added device offsets or non-baseline totals', () => {
+  const at = '2026-12-01T10:00:00.000Z';
+  const result = mergeHistorySources([], [], {
+    range: 'year', now,
+    baselines: [
+      { deviceId: 'late', timestamp: at, totalWh: 50000, monthWh: 50000, accountOffsetWh: 50000 },
+      { deviceId: 'old', timestamp: at, totalWh: 90000, monthWh: 50000, accountOffsetWh: 0 },
+    ],
+  });
+  assert.equal(result.energyWh, 0);
+});
+
+test('initial month-to-date baseline is not assigned to daily or weekly chart buckets', () => {
+  const at = '2026-12-25T10:00:00.000Z';
+  const baseline = [{ deviceId: 'plug', timestamp: at, totalWh: 5000, monthWh: 5000, accountOffsetWh: 0 }];
+  const day = mergeHistorySources([], [], { range: 'day', now, baselines: baseline });
+  const week = mergeHistorySources([], [], { range: 'week', now, baselines: baseline });
+  assert.equal(day.energyWh, 0);
+  assert.equal(week.energyWh, 0);
+});
