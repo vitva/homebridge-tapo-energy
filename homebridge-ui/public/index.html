@@ -91,7 +91,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .axis{stroke:var(--tapo-chart-text);stroke-opacity:.22;stroke-width:1}
 #chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}
 #chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
-#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label.is-selected{fill:var(--tapo-chart-accent)!important;font-weight:700}#chart .axis-label:focus{font-weight:700;text-decoration:none}
+#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}#chart .axis-label:focus{font-weight:700;text-decoration:none}
 #chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}
 #chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}
 #chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
@@ -214,6 +214,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     const layout = window.TapoChartLayout.getChartLayout(
       result.range, viewport.clientWidth || 900, maxYAxisLabelWidth);
     const { width, height, left, right, top, bottom, tickEvery, pointSpacing, barWidth, labelFontSize, bucketCount } = layout;
+    // One shared centerline for bars, selected values and their date/time labels.
+    const barCenterX = index => left + index * pointSpacing + pointSpacing / 2;
     const chartOffset = Math.max(0, (viewport.clientWidth - width) / 2);
     const max = yScale.max;
     const plotHeight = height - top - bottom;
@@ -274,7 +276,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       $('chart-detail-samples').textContent = 'Записей в архиве за интервал: ' + fmt(point.sampleCount, 0);
       selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
         (values[index] >= 1000 ? kwh(values[index]) : fmt(values[index], 0) + ' Wh');
-      const center = left + index * pointSpacing + pointSpacing / 2;
+      const center = barCenterX(index);
       const labelWidth = typeof selectedValueLabel.getComputedTextLength === 'function'
         ? selectedValueLabel.getComputedTextLength()
         : selectedValueLabel.textContent.length * 6;
@@ -297,7 +299,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     }
 
     points.forEach((point, index) => {
-      const center = left + index * pointSpacing + pointSpacing / 2;
+      const center = barCenterX(index);
       const value = values[index];
       const barTop = value === null ? height - bottom - 2 : y(value);
       const rect = document.createElementNS(svg.namespaceURI, 'rect');
@@ -331,11 +333,13 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const point = points[index];
       if (!point) continue;
       const label = document.createElementNS(svg.namespaceURI, 'text');
-      const labelX = left + index * pointSpacing + pointSpacing / 2;
-      const labelY = height - bottom + 12;
+      const labelX = barCenterX(index);
+      // Center the rotated label on the same vertical line as its bar, with
+      // enough clearance below the plot baseline.
+      const labelY = height - bottom + 20;
       label.setAttribute('x', labelX);
       label.setAttribute('y', labelY);
-      label.setAttribute('text-anchor', 'end');
+      label.setAttribute('text-anchor', 'middle');
       label.setAttribute('class', 'axis-label');
       label.setAttribute('font-size', String(labelFontSize));
       label.setAttribute('role', 'button');

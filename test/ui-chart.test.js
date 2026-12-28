@@ -159,7 +159,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}'));
-  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label.is-selected{fill:var(--tapo-chart-accent)!important;font-weight:700}#chart .axis-label:focus{font-weight:700;text-decoration:none}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}#chart .axis-label:focus{font-weight:700;text-decoration:none}'));
   assert.ok(html.includes("for (const label of svg.querySelectorAll('.axis-label'))"));
   assert.ok(html.includes("label.classList.toggle('is-selected', selected)"));
   assert.ok(!html.includes('text-decoration:underline'));
@@ -174,9 +174,14 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754);stroke:var(--tapo-selection-outline);stroke-width:1.25}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-energy-value);font-size:12px;font-weight:700;pointer-events:none}'));
   assert.ok(html.includes('#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}\n#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}'));
-  assert.ok(html.includes("const labelY = height - bottom + 12;"));
+  assert.ok(html.includes("const barCenterX = index => left + index * pointSpacing + pointSpacing / 2;"));
+  assert.ok(html.includes("const labelX = barCenterX(index);"));
+  assert.ok(html.includes("const center = barCenterX(index);"));
+  assert.ok(html.includes("const labelY = height - bottom + 20;"));
+  assert.ok(html.includes("label.setAttribute('text-anchor', 'middle');"));
   assert.ok(html.includes("return Math.max(12, barTop - 12);"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
+  assert.ok(html.includes("#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}"));
   assert.ok(html.includes("label.setAttribute('role', 'button');"));
   assert.ok(html.includes("label.setAttribute('tabindex', '0');"));
   assert.ok(html.includes("label.addEventListener('click', () => describePoint(index));"));
@@ -213,7 +218,12 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
     'июль', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.',
   ]);
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
-  assert.ok(html.includes("const labelY = height - bottom + 12;"));
+  assert.ok(html.includes("const barCenterX = index => left + index * pointSpacing + pointSpacing / 2;"));
+  assert.ok(html.includes("const labelX = barCenterX(index);"));
+  assert.ok(html.includes("const center = barCenterX(index);"));
+  assert.ok(html.includes("const labelY = height - bottom + 20;"));
+  assert.ok(html.includes("label.setAttribute('text-anchor', 'middle');"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
+  assert.ok(html.includes("#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}"));
   assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));"));
 });
