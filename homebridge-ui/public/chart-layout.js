@@ -3,21 +3,21 @@
 (function (root) {
   function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
-      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 9 },
-      week: { bucketCount: 168, tickEvery: 1, labelFontSize: 9 },
-      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 9 },
-      sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 9 },
-      quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 9 },
-      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 9 },
-      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 9, bottom: 116 },
+      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 11 },
+      week: { bucketCount: 168, tickEvery: 1, labelFontSize: 11 },
+      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 11 },
+      sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 11 },
+      quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 11 },
+      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 11 },
+      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 11, bottom: 116 },
     };
     const selected = settings[range] || settings.day;
     const pointSpacing = 20, barWidth = 17;
     const barInset = (pointSpacing - barWidth) / 2;
     // Restore the original measured Y-axis lane; no additional value-label gutter.
     const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
-    const right = 8, top = 20, height = 300;
-    const bottom = selected.bottom || 76;
+    const right = 8, top = 38, height = 300;
+    const bottom = selected.bottom || 84;
     const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing +
       pointSpacing / 2 + barWidth / 2;
     const width = lastBarRight + right;
