@@ -269,3 +269,33 @@ test('CSV counter recovery preserves unavailable daily and monthly readings as n
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('persists late-device account baseline offsets and migrates beta38 account state', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-account-offset-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
+      savedAt: '2026-12-28T10:00:00.000Z',
+      devices: {
+        'plug-a': {
+          totalWh: 5000, accountOffsetWh: 5000, started: true, baselineIncluded: true,
+          lastMonth: 5000, lastMonthKey: '2026-12', monthHighWatermark: 5000,
+        },
+      },
+      rows: [], intervals: [],
+    }));
+    const store = new EnergyStore(directory);
+    assert.equal(store.accountInitialized, true, 'existing beta38 counters migrate to an initialized account');
+    const counter = store.counters.get('plug-a');
+    assert.equal(counter.accountOffsetWh, 5000);
+    assert.equal(counter.update({ todayWh: 110, monthWh: 5010 }, new Date(2026, 11, 28)), 5010);
+    const aggregateWh = Math.max(0, counter.totalWh - counter.accountOffsetWh);
+    assert.equal(aggregateWh, 10);
+    store.save(true);
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.counters.get('plug-a').accountOffsetWh, 5000);
+    assert.equal(restored.accountInitialized, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
