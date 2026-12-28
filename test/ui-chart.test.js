@@ -98,7 +98,12 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{font-size:11px}'));
   assert.match(html, /measureContext\.font = '11px ' \+ labelFontFamily;/);
-  assert.ok(html.includes('#chart .chart-label{fill:var(--bs-body-color,#212529);fill-opacity:.94;font-size:13px}'));
+  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
+  assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff}'));
+  assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424}'));
+  assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:12px}'));
+  assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
   assert.ok(html.includes("label.setAttribute('y', height - 25);"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
