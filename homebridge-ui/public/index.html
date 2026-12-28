@@ -322,7 +322,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const labelY = height - bottom + (result.range === 'year' ? 14 : 16);
       label.setAttribute('x', labelX);
       label.setAttribute('y', labelY);
-      label.setAttribute('text-anchor', 'middle');
+      label.setAttribute('text-anchor', result.range === 'year' ? 'end' : 'start');
       label.setAttribute('class', 'axis-label');
       label.setAttribute('font-size', String(labelFontSize));
       label.setAttribute('transform', 'rotate(' + (result.range === 'year' ? 90 : -90) + ' ' + labelX + ' ' + labelY + ')');
