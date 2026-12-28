@@ -99,7 +99,7 @@ jobs:
       - name: Publish beta or move beta tag to existing version
         run: |
           PACKAGE="homebridge-tapo-energy"
-          VERSION="0.1.10-beta.65-calendar-archive"
+          VERSION="0.1.10-beta.66-chart-time-labels"
           if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
             npm dist-tag add "$PACKAGE@$VERSION" beta
           else
