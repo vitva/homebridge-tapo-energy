@@ -51,6 +51,7 @@ test('60- and 90-day charts show daily bars with compact non-overlapping labels'
     assert.equal(x.pointSpacing, 20);
     assert.equal(x.barWidth, 17);
     assert.equal(x.tickEvery, 1);
+    assert.equal(x.labelFontSize, 12);
     assert.equal(x.pointSpacing * x.tickEvery, 20);
   }
 });
