@@ -14,8 +14,9 @@
     const selected = settings[range] || settings.day;
     const pointSpacing = 20, barWidth = 17;
     const barInset = (pointSpacing - barWidth) / 2;
-    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
-    const right = 8, top = 20, bottom = 64;
+    const valueLabelGutter = 48;
+    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset) + valueLabelGutter;
+    const right = 8 + valueLabelGutter, top = 20, bottom = 64;
     const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing + pointSpacing / 2 + barWidth / 2;
     const width = lastBarRight + right;
     return {

@@ -261,10 +261,12 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       $('chart-detail-energy').textContent = amount;
       $('chart-detail-samples').textContent = 'Записей в архиве за интервал: ' + fmt(point.sampleCount, 0);
       const center = left + index * pointSpacing + pointSpacing / 2;
-      selectedValueLabel.setAttribute('x', center);
-      selectedValueLabel.setAttribute('y', valueForLabel(index));
       selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
         (values[index] >= 1000 ? kwh(values[index]) : fmt(values[index], 0) + ' Wh');
+      const labelHalfWidth = Math.min(selectedValueLabel.getComputedTextLength() / 2, width / 2 - 8);
+      const safeLabelX = Math.max(8 + labelHalfWidth, Math.min(center, width - 8 - labelHalfWidth));
+      selectedValueLabel.setAttribute('x', safeLabelX);
+      selectedValueLabel.setAttribute('y', valueForLabel(index));
       selectedValueLabel.setAttribute('visibility', 'visible');
       for (const bar of svg.querySelectorAll('.bar')) {
         bar.classList.toggle('is-selected', Number(bar.dataset.index) === index);

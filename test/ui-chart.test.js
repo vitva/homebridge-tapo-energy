@@ -13,8 +13,8 @@ test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 8);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.left, 64.5); // measured label width + 8px frame inset + 8px bar gap
-  assert.equal(x.right, 8);
+  assert.equal(x.left, 112.5); // measured label width + frame insets + value-label gutter // measured label width + 8px frame inset + 8px bar gap
+  assert.equal(x.right, 56);
   assert.equal(x.top, 20);
   assert.equal(x.bottom, 64);
   assert.ok(x.width >= 550);
@@ -106,12 +106,12 @@ test('Y-axis scale remains valid for empty and fractional readings', () => {
 test('Y-axis label lane grows only to the measured label width and preserves 8px gaps', () => {
   const narrow = getChartLayout('day', 900, 30);
   const wide = getChartLayout('day', 900, 60);
-  assert.equal(narrow.left, 44.5);
-  assert.equal(wide.left, 74.5);
-  assert.equal(narrow.right, 8);
-  assert.equal(wide.right, 8);
+  assert.equal(narrow.left, 92.5);
+  assert.equal(wide.left, 122.5);
+  assert.equal(narrow.right, 56);
+  assert.equal(wide.right, 56);
   const barInset = (wide.pointSpacing - wide.barWidth) / 2;
-  assert.equal(wide.left + barInset - (8 + 60), 8);
+  assert.equal(wide.left - 48 + barInset - (8 + 60), 8);
 });
 
 
