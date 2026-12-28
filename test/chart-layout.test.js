@@ -39,3 +39,26 @@ test('six-month weekly and annual monthly labels are not orange', () => {
 test('24-hour chart does not mark hourly labels as week or month boundaries', () => {
   assert.equal(isPeriodBoundary(at('2026-12-28T00:00:00.000Z'), 'day', zone), false);
 });
+
+test('hourly day-boundary labels work in half-hour offset timezones', () => {
+  const india = { timeZone: 'Asia/Kolkata' };
+  const before = at('2026-12-27T18:00:00.000Z'); // Sunday 23:30 locally
+  const after = at('2026-12-27T19:00:00.000Z'); // Monday 00:30 locally
+  assert.equal(formatAxisLabel(after, 'week', india, before), '28.12');
+  assert.equal(isPeriodBoundary(after, 'week', india, before), true);
+});
+
+test('30, 60 and 90-day labels use DD.MM and highlight only weekly/monthly boundaries', () => {
+  for (const range of ['month', 'sixty', 'quarter']) {
+    assert.equal(formatAxisLabel(at('2026-12-01T12:00:00.000Z'), range, zone), '01.12');
+    assert.equal(isPeriodBoundary(at('2026-12-01T12:00:00.000Z'), range, zone), true);
+    assert.equal(isPeriodBoundary(at('2026-12-02T12:00:00.000Z'), range, zone), false);
+  }
+});
+
+test('six-month and annual labels keep their natural cadence without orange boundaries', () => {
+  assert.equal(formatAxisLabel(at('2026-12-02T00:00:00.000Z'), 'halfyear', zone), '02.12');
+  assert.equal(formatAxisLabel(at('2026-12-01T00:00:00.000Z'), 'year', zone), 'дек.');
+  assert.equal(isPeriodBoundary(at('2026-12-02T00:00:00.000Z'), 'halfyear', zone), false);
+  assert.equal(isPeriodBoundary(at('2026-12-01T00:00:00.000Z'), 'year', zone), false);
+});
