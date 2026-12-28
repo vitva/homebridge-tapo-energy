@@ -2,22 +2,15 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildHistory, RANGE_CONFIG } = require('../lib/history-chart');
+const { buildHistory, mergeHistorySources, RANGE_CONFIG } = require('../lib/history-chart');
 
 const now = Date.parse('2026-12-25T12:00:00.000Z');
 const iso = value => new Date(value).toISOString();
-const row = (at, id, total) => ({
-  timestamp: iso(at), device_id: id, power_w: '0', lifetime_wh: String(total),
-});
+const row = (at, id, total) => ({ timestamp: iso(at), device_id: id, power_w: '0', lifetime_wh: String(total) });
 
 test('24-hour range creates 24 hourly energy buckets from cumulative deltas', () => {
   const start = now - 23 * 60 * 60 * 1000;
-  const rows = [
-    row(start - 1000, 'a', 1000),
-    row(start + 10 * 3600000, 'a', 1100),
-    row(start + 11 * 3600000, 'a', 1125),
-    row(start + 23 * 3600000, 'a', 1200),
-  ];
+  const rows = [row(start - 1000, 'a', 1000), row(start + 10 * 3600000, 'a', 1100), row(start + 11 * 3600000, 'a', 1125), row(start + 23 * 3600000, 'a', 1200)];
   const result = buildHistory(rows, { range: 'day', now });
   assert.equal(result.points.length, 24);
   assert.equal(result.points[10].energyWh, 100);
@@ -27,10 +20,7 @@ test('24-hour range creates 24 hourly energy buckets from cumulative deltas', ()
 });
 
 test('daily and hourly bars align to calendar boundaries', () => {
-  const result = buildHistory([
-    row(now - 86400000, 'a', 100),
-    row(now - 1000, 'a', 110),
-  ], { range: 'day', now });
+  const result = buildHistory([row(now - 86400000, 'a', 100), row(now - 1000, 'a', 110)], { range: 'day', now });
   assert.equal(new Date(result.startAt).getMinutes(), 0);
   assert.equal(new Date(result.startAt).getSeconds(), 0);
   assert.equal(result.points.length, 24);
@@ -38,17 +28,8 @@ test('daily and hourly bars align to calendar boundaries', () => {
 });
 
 test('7-day and 30-day ranges create one daily bar for every selected day', () => {
-  const week = buildHistory([
-    row(now - 8 * 86400000, 'a', 100),
-    row(now - 6 * 86400000, 'a', 110),
-    row(now - 2 * 86400000, 'a', 150),
-  ], { range: 'week', now });
-  const month = buildHistory([
-    row(now - 31 * 86400000, 'a', 100),
-    row(now - 29 * 86400000, 'a', 110),
-    row(now - 15 * 86400000, 'a', 140),
-    row(now - 1 * 86400000, 'a', 170),
-  ], { range: 'month', now });
+  const week = buildHistory([row(now - 8 * 86400000, 'a', 100), row(now - 6 * 86400000, 'a', 110), row(now - 2 * 86400000, 'a', 150)], { range: 'week', now });
+  const month = buildHistory([row(now - 31 * 86400000, 'a', 100), row(now - 29 * 86400000, 'a', 110), row(now - 15 * 86400000, 'a', 140), row(now - 1 * 86400000, 'a', 170)], { range: 'month', now });
   assert.equal(week.points.length, 7);
   assert.equal(week.energyWh, 50);
   assert.equal(month.points.length, 30);
@@ -58,12 +39,7 @@ test('7-day and 30-day ranges create one daily bar for every selected day', () =
 });
 
 test('multiple devices are summed without mixing their cumulative baselines', () => {
-  const rows = [
-    row(now - 2 * 86400000, 'a', 100),
-    row(now - 2 * 86400000, 'b', 500),
-    row(now - 1000, 'a', 150),
-    row(now - 1000, 'b', 530),
-  ];
+  const rows = [row(now - 2 * 86400000, 'a', 100), row(now - 2 * 86400000, 'b', 500), row(now - 1000, 'a', 150), row(now - 1000, 'b', 530)];
   const result = buildHistory(rows, { range: 'week', now });
   assert.equal(result.energyWh, 80);
   assert.equal(result.deviceEnergyWh.a, 50);
@@ -71,12 +47,7 @@ test('multiple devices are summed without mixing their cumulative baselines', ()
 });
 
 test('device filtering excludes other devices and retains its own baseline', () => {
-  const rows = [
-    row(now - 2 * 86400000, 'a', 100),
-    row(now - 2 * 86400000, 'b', 500),
-    row(now - 1000, 'a', 150),
-    row(now - 1000, 'b', 530),
-  ];
+  const rows = [row(now - 2 * 86400000, 'a', 100), row(now - 2 * 86400000, 'b', 500), row(now - 1000, 'a', 150), row(now - 1000, 'b', 530)];
   const result = buildHistory(rows, { range: 'week', deviceId: 'a', now });
   assert.equal(result.energyWh, 50);
   assert.deepEqual(Object.keys(result.deviceEnergyWh), ['a']);
@@ -84,19 +55,14 @@ test('device filtering excludes other devices and retains its own baseline', () 
 });
 
 test('empty buckets are null rather than fabricated zero readings', () => {
-  const result = buildHistory([
-    row(now - 2 * 86400000, 'a', 100),
-    row(now - 1000, 'a', 110),
-  ], { range: 'week', now });
+  const result = buildHistory([row(now - 2 * 86400000, 'a', 100), row(now - 1000, 'a', 110)], { range: 'week', now });
   assert.equal(result.points.length, 7);
   assert.equal(result.points[0].energyWh, null);
   assert.equal(result.points[6].energyWh, 10);
 });
 
 test('bucket with samples but no cumulative baseline is unknown, not zero', () => {
-  const result = buildHistory([
-    row(now - 1000, 'a', 100),
-  ], { range: 'week', now });
+  const result = buildHistory([row(now - 1000, 'a', 100)], { range: 'week', now });
   const latest = result.points[6];
   assert.equal(latest.sampleCount, 1);
   assert.equal(latest.deltaCount, 0);
@@ -104,11 +70,7 @@ test('bucket with samples but no cumulative baseline is unknown, not zero', () =
 });
 
 test('counter reset does not create negative energy or a false positive spike', () => {
-  const result = buildHistory([
-    row(now - 2 * 86400000, 'a', 500),
-    row(now - 86400000, 'a', 20),
-    row(now - 1000, 'a', 25),
-  ], { range: 'week', now });
+  const result = buildHistory([row(now - 2 * 86400000, 'a', 500), row(now - 86400000, 'a', 20), row(now - 1000, 'a', 25)], { range: 'week', now });
   assert.equal(result.energyWh, 5);
 });
 
@@ -117,4 +79,29 @@ test('unknown range safely falls back to 24 hours', () => {
   assert.equal(result.range, 'day');
   assert.equal(result.bucketMs, RANGE_CONFIG.day.bucketMs);
   assert.equal(result.points.length, 24);
+});
+
+test('beta.30 CSV history remains visible when interval journal is empty', () => {
+  const rows = [row(now - 3 * 86400000, 'legacy', 1000), row(now - 2 * 86400000, 'legacy', 1125), row(now - 1000, 'legacy', 1300)];
+  const result = mergeHistorySources(rows, [], { range: 'week', now });
+  assert.equal(result.energyWh, 300);
+  assert.equal(result.deviceEnergyWh.legacy, 300);
+});
+
+test('new interval journal replaces overlapping CSV device-hour bucket without double counting', () => {
+  const hour = Math.floor((now - 1000) / 3600000) * 3600000;
+  const rows = [row(hour - 60000, 'plug', 1000), row(hour + 60000, 'plug', 1020)];
+  const intervals = [{ deviceId: 'plug', start: iso(hour - 60000), end: iso(hour + 60000), wh: 20 }];
+  const result = mergeHistorySources(rows, intervals, { range: 'day', now });
+  assert.equal(result.energyWh, 20);
+  assert.equal(result.deviceEnergyWh.plug, 20);
+});
+
+test('CSV backfill and new interval journal both contribute in separate hours', () => {
+  const oldAt = now - 2 * 3600000;
+  const newAt = now - 1000;
+  const rows = [row(oldAt - 1000, 'plug', 100), row(oldAt, 'plug', 110), row(newAt, 'plug', 110)];
+  const intervals = [{ deviceId: 'plug', start: iso(newAt - 60000), end: iso(newAt), wh: 7 }];
+  const result = mergeHistorySources(rows, intervals, { range: 'day', now });
+  assert.equal(result.energyWh, 17);
 });
