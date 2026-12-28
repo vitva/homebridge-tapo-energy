@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { TapoEnergyPlatform } = require('../platform');
 
-function makePlatform(config = {}, storagePath = '/tmp/tapo-energy-test') {
+function makePlatform(config = {}, storagePath = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-platform-'))) {
   const events = new EventEmitter();
   const calls = { registered: [], updated: [], removed: [] };
   const api = {
