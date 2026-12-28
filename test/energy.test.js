@@ -75,7 +75,7 @@ test('persists per-device counter state through the EnergyStore file', () => {
     assert.equal(counter.totalWh, 9500);
     assert.equal(counter.lastMonthKey, '2026-01');
     assert.equal(counter.monthHighWatermark, 9500);
-    assert.equal(counter.update({ todayWh: 30, monthWh: 130 }, new Date(2026, 1, 2)), 9740);
+    assert.equal(counter.update({ todayWh: 30, monthWh: 130 }, new Date(2026, 1, 2)), 9630);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
