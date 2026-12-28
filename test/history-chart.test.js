@@ -55,7 +55,7 @@ test('device filtering excludes other devices and retains its own baseline', () 
 });
 
 test('empty buckets are null rather than fabricated zero readings', () => {
-  const result = buildHistory([row(now - 2 * 86400000, 'a', 100), row(now - 1000, 'a', 110)], { range: 'week', now });
+  const result = buildHistory([row(now - 60 * 60 * 1000, 'a', 100), row(now - 1000, 'a', 110)], { range: 'week', now });
   assert.equal(result.points.length, 168);
   assert.equal(result.points[0].energyWh, null);
   assert.equal(result.points[167].energyWh, 10);
