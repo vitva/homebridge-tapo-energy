@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.77: monochrome selected date/time labels centered on their bar axes
+# beta.78: monochrome selected date/time labels centered on their bar axes
 
 on:
   pull_request:
@@ -87,7 +87,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Verify this is the intended beta version
         run: |
-          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.77') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
+          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.78') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
       - name: Verify npm credentials
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -102,7 +102,7 @@ jobs:
       - name: Publish beta or move beta tag to existing version
         run: |
           PACKAGE="homebridge-tapo-energy"
-          VERSION="0.1.10-beta.77"
+          VERSION="0.1.10-beta.78"
           if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
             npm dist-tag add "$PACKAGE@$VERSION" beta
           else
