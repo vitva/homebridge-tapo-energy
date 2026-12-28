@@ -57,7 +57,7 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.66-chart-time-labels](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.68-timezone-select-axis-boundaries](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
@@ -79,7 +79,7 @@ If Matter is disabled, local Tapo polling and history continue, but no meter is 
 
 ## Configuration
 
-Add a Tapo account email/password. These credentials are used by the local KLAP handshake on the LAN. `hosts` can contain known Tapo IPs if broadcast discovery is blocked. `sweep` enables a bounded /24 scan. The optional `timeZone` setting accepts an IANA timezone (for example `Europe/Moscow` or `Europe/Berlin`). If omitted, the plugin automatically resolves the Homebridge host's local timezone. The resolved zone is shared by daily/monthly counter rollover, chart bucket boundaries, every chart label and CSV timestamps, so the display does not switch to the phone or browser timezone. Set an explicit value only when you want a zone different from the Homebridge host.
+Add a Tapo account email/password. These credentials are used by the local KLAP handshake on the LAN. `hosts` can contain known Tapo IPs if broadcast discovery is blocked. `sweep` enables a bounded /24 scan. The `timeZone` setting is a dropdown containing UTC and all IANA time zones supported by the runtime. Choose automatic mode to use the Homebridge host's local timezone, or select a specific zone such as `Europe/Moscow`. The resolved zone is shared by daily/monthly counter rollover, chart bucket boundaries, chart labels, selected chart position and CSV timestamps, so the display does not switch to the phone or browser timezone.
 
 ## Important limits
 
@@ -123,6 +123,10 @@ Unifies chart axis label typography at 12 px across all periods and aligns CSV e
 
 Corrects daily and weekly chart bucket boundaries to follow calendar midnights in the configured time zone across daylight-saving transitions. The 24-hour and 7-day views remain exact rolling elapsed-hour windows. Extends the hourly interval recovery ledger to 400 days and reconstructs missing hourly cumulative checkpoints into the CSV archive after interrupted CSV writes. The Matter cumulative counter, KLAP polling, account identity and accessory pairing are unchanged.
 
+
+## Beta 0.1.10-beta.68-timezone-select-axis-boundaries
+
+Adds a complete IANA timezone dropdown (including UTC and automatic Homebridge-host timezone). Corrects hourly date labels so the 24-hour chart identifies its starting date and any local date transition, while the 7-day chart labels every local day boundary even in half-hour/quarter-hour offset zones. Orange boundary labels are limited to actual Monday/month-start transitions in hourly and daily views; six-month weekly and annual monthly labels remain neutral. Selected chart position and tooltips consistently use the resolved timezone.
 
 ## Beta 0.1.10-beta.67-timezone-dashboard-layout
 

@@ -163,9 +163,13 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
   assert.ok(html.includes("result.range === 'halfyear'"));
-  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions);"));
+  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);"));
+  assert.ok(html.includes(": new Date(date.getTime() - 60 * 60 * 1000);"));
+  assert.ok(html.includes("window.TapoChartLayout.isPeriodBoundary(date, result.range, timeZoneOptions, previousDate)"));
   assert.ok(html.includes("label.classList.add('is-period-boundary')"));
-  assert.ok(html.includes("window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions)"));
+  assert.ok(html.includes("viewport.dataset.timeZone = chartTimeZone || '';"));
+  assert.ok(html.includes("title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions)"));
+  assert.ok(html.includes("window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate)"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
 
@@ -184,5 +188,5 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
   assert.ok(html.includes("const labelY = height - bottom + 12;"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
-  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions);"));
+  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);"));
 });
