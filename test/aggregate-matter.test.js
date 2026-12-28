@@ -279,11 +279,12 @@ test('refreshes Matter energy endTimestamp when the cumulative value is unchange
     const { platform, updates } = ctx;
     const counter = platform.store.counter('plug-a');
     counter.update({ todayWh: 10, monthWh: 1000 });
+    counter.lastIntervalAt = '2026-12-28T10:00:00.000Z';
     platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
     await platform.syncMatter();
 
-    const firstTimestamp = counter.lastIntervalAt;
-    counter.lastIntervalAt = new Date(Date.parse(firstTimestamp) + 60_000).toISOString();
+    const firstTimestamp = Math.floor(Date.parse(counter.lastIntervalAt) / 1000);
+    counter.lastIntervalAt = new Date((firstTimestamp + 60) * 1000).toISOString();
     await platform.syncMatter();
 
     const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
