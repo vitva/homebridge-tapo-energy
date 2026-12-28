@@ -9,7 +9,7 @@
       sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 9 },
       quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 9 },
       halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 9 },
-      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 9, bottom: 104 },
+      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 9, bottom: 116 },
     };
     const selected = settings[range] || settings.day;
     const pointSpacing = 20, barWidth = 17;
@@ -17,7 +17,7 @@
     // Restore the original measured Y-axis lane; no additional value-label gutter.
     const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
     const right = 8, top = 20, height = 300;
-    const bottom = selected.bottom || 64;
+    const bottom = selected.bottom || 76;
     const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing +
       pointSpacing / 2 + barWidth / 2;
     const width = lastBarRight + right;
