@@ -144,6 +144,7 @@ test('updates the same virtual meter on subsequent polls', async () => {
     const { platform, registered, updates } = ctx;
     const counter = platform.store.counter('plug-a');
     counter.update({ todayWh: 10, monthWh: 1000 });
+    counter.lastIntervalAt = '2026-12-28T10:00:00.000Z';
     platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
     await platform.syncMatter();
     counter.update({ todayWh: 20, monthWh: 1010 });
