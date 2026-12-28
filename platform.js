@@ -265,27 +265,33 @@ class TapoEnergyPlatform {
     // reading. Some Matter controllers do not discover the energy measurement
     // when it is null at commissioning. If a previously registered meter loses
     // its local baseline temporarily, preserve its last energy value instead.
+    // Do not commission a new ElectricalMeter before its cumulative-energy
+    // attribute exists. Evergy likewise waits for a real account read. A
+    // restored meter with no local baseline is retained untouched until data
+    // becomes available, rather than being re-registered with a partial shape.
     const shouldPublishMeter = canPublishEnergy || (!publishEnergy && keepPowerMeter) ||
-      (hasExistingMeter && (publishEnergy || publishPower));
+      (this.matterRegistered.has(uuid) && (publishEnergy || publishPower));
+    const preserveRestoredMeter = this.matterRestored.has(uuid) && hasExistingMeter &&
+      publishEnergy && !canPublishEnergy;
     const wanted = new Set();
+    if (preserveRestoredMeter) wanted.add(uuid);
     if (shouldPublishMeter) {
       wanted.add(uuid);
       const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
       const energy = {
-        cumulativeEnergyImported: energyValue === null ? null : {
-          energy: energyValue,
+        cumulativeEnergyImported: {
+          energy: Math.round(totalWh * 1000),
           endTimestamp: energyEndTimestamp,
         },
       };
+      // Match Evergy's ElectricalMeter feature declaration: only activePower
+      // is advertised. Voltage/current are per-circuit values and are not
+      // meaningful for this aggregate account meter.
       const power = {
-        // Voltage and current are intentionally not aggregated: they are
-        // per-circuit measurements and cannot meaningfully be summed.
-        voltage: null,
-        activeCurrent: null,
         activePower: canPublishPower ? Math.round(activePowerW * 1000) : null,
       };
       const clusters = {
-        ...(canPublishEnergy || !publishEnergy ? { electricalEnergyMeasurement: energy } : {}),
+        ...(canPublishEnergy ? { electricalEnergyMeasurement: energy } : {}),
         electricalPowerMeasurement: power,
       };
 
@@ -304,9 +310,18 @@ class TapoEnergyPlatform {
             electricityAccount: {
               id: this.utilityAccount.account.id,
               number: this.utilityAccount.account.number,
+              label: this.utilityAccount.account.label,
               type: this.utilityAccount.account.type,
               status: this.utilityAccount.account.status,
+              createdAt: this.utilityAccount.account.createdAt,
               authentication: this.utilityAccount.account.authentication,
+            },
+            electricityMeter: {
+              id: this.utilityAccount.meter.id,
+              accountId: this.utilityAccount.meter.accountId,
+              type: this.utilityAccount.meter.type,
+              status: this.utilityAccount.meter.status,
+              serialNumber: this.utilityAccount.meter.serialNumber,
             },
           },
           clusters,
@@ -315,7 +330,7 @@ class TapoEnergyPlatform {
         this.matterRegistered.add(uuid);
         if (this.matterRestored.has(uuid)) {
           this.matterRestored.delete(uuid);
-          if (canPublishEnergy || !publishEnergy) {
+          if (canPublishEnergy) {
             await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
           }
           await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
@@ -326,7 +341,7 @@ class TapoEnergyPlatform {
         // Refresh measurements on every successful poll. Do not send a null
         // cumulative reading merely because the local counter is unavailable:
         // retain the last valid value, as Evergy does when no read is present.
-        if (canPublishEnergy || !publishEnergy) {
+        if (canPublishEnergy) {
           await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
         }
         await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
@@ -357,18 +372,16 @@ class TapoEnergyPlatform {
       wanted.add(sensorUuid);
       const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
       const sensorEnergy = {
-        cumulativeEnergyImported: energyValue === null ? null : {
+        cumulativeEnergyImported: {
           energy: energyValue,
           endTimestamp: energyEndTimestamp,
         },
       };
       const sensorPower = {
-        voltage: null,
-        activeCurrent: null,
         activePower: canPublishPower ? Math.round(activePowerW * 1000) : null,
       };
       const sensorClusters = {
-        ...(canPublishEnergy || !publishEnergy ? { electricalEnergyMeasurement: sensorEnergy } : {}),
+        ...(canPublishEnergy ? { electricalEnergyMeasurement: sensorEnergy } : {}),
         electricalPowerMeasurement: sensorPower,
       };
 
@@ -387,7 +400,7 @@ class TapoEnergyPlatform {
         this.matterRegistered.add(sensorUuid);
         if (this.matterRestored.has(sensorUuid)) {
           this.matterRestored.delete(sensorUuid);
-          if (canPublishEnergy || !publishEnergy) {
+          if (canPublishEnergy) {
             await matter.updateAccessoryState(sensorUuid, 'electricalEnergyMeasurement', sensorEnergy);
           }
           await matter.updateAccessoryState(sensorUuid, 'electricalPowerMeasurement', sensorPower);
@@ -395,7 +408,7 @@ class TapoEnergyPlatform {
           this.log.info(`Registered experimental Matter ElectricalSensor comparison accessory: ${accessory.displayName}; energy baseline: ${canPublishEnergy ? 'available' : 'waiting'}, power: ${canPublishPower ? 'available' : 'waiting'}`);
         }
       } else {
-        if (canPublishEnergy || !publishEnergy) {
+        if (canPublishEnergy) {
           await matter.updateAccessoryState(sensorUuid, 'electricalEnergyMeasurement', sensorEnergy);
         }
         await matter.updateAccessoryState(sensorUuid, 'electricalPowerMeasurement', sensorPower);
