@@ -74,20 +74,33 @@
     if (range === 'year') return formatYearMonthLabel(date, timeZoneOptions);
     return formatShortDate(date, timeZoneOptions);
   }
-  function isPeriodBoundary(date, range, timeZoneOptions = {}, previousDate = null) {
-    if (range === 'halfyear' || range === 'year') return false;
-    if (range === 'day' || range === 'week') {
-      if (!previousDate || sameCalendarDay(date, previousDate, timeZoneOptions)) return false;
-    }
+  function getAxisLabelClass(date, range, timeZoneOptions = {}, previousDate = null) {
+    if (range === 'halfyear' || range === 'year') return '';
+    const hourly = range === 'day' || range === 'week';
+    if (hourly && (!previousDate || sameCalendarDay(date, previousDate, timeZoneOptions))) return '';
     const values = getCalendarParts(date, timeZoneOptions);
-    return values.day === '01' || values.weekday === 'Mon';
+    const previous = hourly ? getCalendarParts(previousDate, timeZoneOptions) : null;
+    const daysInMonth = new Date(Date.UTC(Number(values.year), Number(values.month), 0)).getUTCDate();
+    // Daily buckets mark both the first and last calendar day. In hourly views,
+    // the transition into day 01 is the shared end/start-of-month boundary.
+    const monthBoundary = values.day === '01' ||
+      (!hourly && Number(values.day) === daysInMonth) ||
+      (hourly && previous && previous.month !== values.month);
+    if (monthBoundary) return 'is-month-boundary';
+    // The seven-day view labels every local day boundary, so mark each one.
+    if (range === 'week') return 'is-week-boundary';
+    if (values.weekday === 'Mon') return 'is-week-boundary';
+    return '';
+  }
+  function isPeriodBoundary(date, range, timeZoneOptions = {}, previousDate = null) {
+    return Boolean(getAxisLabelClass(date, range, timeZoneOptions, previousDate));
   }
   function formatYAxisTick(value) {
     const amount = value >= 1000 ? value / 1000 : value;
     const suffix = value >= 1000 ? ' kWh' : ' Wh';
     return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(amount) + suffix;
   }
-  const api = { getChartLayout, getYAxisScale, formatYAxisTick, formatYearMonthLabel, formatAxisLabel, isPeriodBoundary };
+  const api = { getChartLayout, getYAxisScale, formatYAxisTick, formatYearMonthLabel, formatAxisLabel, isPeriodBoundary, getAxisLabelClass };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TapoChartLayout = api;
 })(typeof window !== 'undefined' ? window : globalThis);
