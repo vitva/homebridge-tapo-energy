@@ -200,7 +200,11 @@ class TapoEnergyPlatform {
       if (Number.isFinite(watts) && watts >= 0) dev.powerCapable = true;
       dev.reading = { watts, voltage, current, todayWh, monthWh };
       dev.counter = this.store.counter(dev.id);
-      dev.totalWh = dev.counter.update(dev.reading);
+      const observedAt = new Date();
+      const intervalStart = dev.counter.lastIntervalAt || observedAt.toISOString();
+      dev.totalWh = dev.counter.update(dev.reading, observedAt);
+      this.store.recordInterval(dev.id, intervalStart, observedAt, dev.counter.lastDeltaWh, dev.totalWh);
+      dev.counter.lastIntervalAt = observedAt.toISOString();
       this.store.record(dev.id, dev.reading, dev.totalWh);
       this.log.info(`${dev.name} [${dev.ip}] — ${watts === null ? 'power: n/a' : `power: ${watts.toFixed(1)} W`}; ${voltage === null ? 'voltage: n/a' : `voltage: ${voltage.toFixed(1)} V`}; ${current === null ? 'current: n/a' : `current: ${current.toFixed(3)} A`}; ${todayWh === null ? 'today: n/a' : `today: ${todayWh} Wh`}; ${monthWh === null ? 'month: n/a' : `month: ${monthWh} Wh`}; total: ${dev.totalWh.toFixed(1)} Wh`);
     } catch (e) {
@@ -229,6 +233,14 @@ class TapoEnergyPlatform {
     const hasEnergy = counters.some(counter => counter.started && Number.isFinite(counter.totalWh));
     const totalWh = counters.reduce((sum, counter) =>
       sum + (counter.started && Number.isFinite(counter.totalWh) ? counter.totalWh : 0), 0);
+    const observationTimes = counters
+      .filter(counter => counter.started && Number.isFinite(counter.totalWh))
+      .map(counter => Date.parse(counter.lastIntervalAt))
+      .filter(Number.isFinite);
+    // The aggregate value is only as current as its oldest contributing device.
+    const energyEndTimestamp = observationTimes.length
+      ? Math.floor(Math.min(...observationTimes) / 1000)
+      : Math.floor(Date.now() / 1000);
     const powerDevices = [...this.devices.values()].filter(dev => dev.powerCapable === true);
     const liveReadings = powerDevices
       .map(dev => dev.reading)
@@ -252,12 +264,11 @@ class TapoEnergyPlatform {
     const wanted = new Set();
     if (shouldPublishMeter) {
       wanted.add(uuid);
-      const now = Date.now();
       const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
       const energy = {
         cumulativeEnergyImported: energyValue === null ? null : {
           energy: energyValue,
-          endTimestamp: Math.floor(now / 1000),
+          endTimestamp: energyEndTimestamp,
         },
       };
       const power = {
@@ -329,12 +340,11 @@ class TapoEnergyPlatform {
       this.log.info('ElectricalSensor test is enabled, but no energy or power publication is enabled; accessory registration is skipped.');
     } else if (shouldPublishSensor) {
       wanted.add(sensorUuid);
-      const now = Date.now();
       const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
       const sensorEnergy = {
         cumulativeEnergyImported: energyValue === null ? null : {
           energy: energyValue,
-          endTimestamp: Math.floor(now / 1000),
+          endTimestamp: energyEndTimestamp,
         },
       };
       const sensorPower = {

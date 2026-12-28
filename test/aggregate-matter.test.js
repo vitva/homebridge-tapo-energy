@@ -45,7 +45,7 @@ test('uses the electricity-company meter identity by default and keeps the senso
     assert.equal(accessory.serialNumber, 'TAPO-ENERGY-ACCOUNT');
     assert.equal(accessory.deviceType, 'ElectricalMeterType');
     assert.match(accessory.UUID, /matter:ElectricalMeter$/);
-    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
+    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 125000);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
@@ -82,7 +82,7 @@ test('publishes one virtual electricity-company meter with aggregate power and e
     assert.equal(accessory.manufacturer, 'My Electricity');
     assert.equal(accessory.model, 'Electric account');
     assert.equal(accessory.deviceType, 'ElectricalMeterType');
-    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 3000000);
+    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 200000);
     assert.equal(accessory.clusters.electricalPowerMeasurement.voltage, null);
     assert.equal(accessory.clusters.electricalPowerMeasurement.activeCurrent, null);
@@ -112,8 +112,8 @@ test('publishes an opt-in ElectricalSensor beside the unchanged ElectricalMeter'
     assert.notEqual(meter.UUID, sensor.UUID);
     assert.equal(meter.displayName, 'Home electricity');
     assert.equal(sensor.displayName, 'Home electricity (ElectricalSensor test)');
-    assert.equal(meter.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 3000000);
-    assert.equal(sensor.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 3000000);
+    assert.equal(meter.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
+    assert.equal(sensor.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
     assert.equal(meter.clusters.electricalPowerMeasurement.activePower, 200000);
     assert.equal(sensor.clusters.electricalPowerMeasurement.activePower, 200000);
 
@@ -160,7 +160,7 @@ test('updates the same virtual meter on subsequent polls', async () => {
     ]);
     const energyUpdate = updates.find(update => update[1] === 'electricalEnergyMeasurement');
     const powerUpdate = updates.find(update => update[1] === 'electricalPowerMeasurement');
-    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 1010000);
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 10000);
     assert.equal(powerUpdate[2].activePower, 75000);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
@@ -285,7 +285,7 @@ test('does not emit repeated Matter energy events when the cumulative value is u
     const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
     const powerUpdates = updates.filter(update => update[1] === 'electricalPowerMeasurement');
     assert.equal(energyUpdates.length, 1);
-    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 1000000);
+    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 0);
     assert.ok(Number.isInteger(energyUpdates[0][2].cumulativeEnergyImported.endTimestamp));
     assert.equal(powerUpdates.length, 1);
   } finally {
@@ -302,7 +302,7 @@ test('can disable live power while retaining cumulative energy in the same meter
     await platform.syncMatter();
     const accessory = registered[0][2][0];
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, null);
-    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 50000);
+    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }

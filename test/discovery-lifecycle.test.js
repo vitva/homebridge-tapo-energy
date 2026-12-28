@@ -60,7 +60,7 @@ test('rediscovery updates a device IP without creating a duplicate; temporary ab
   discovered = [];
   await platform.poll();
   assert.equal(platform.devices.size, 1);
-  assert.equal(platform.store.counter('device-001').totalWh, 20);
+  assert.equal(platform.store.counter('device-001').totalWh, 0);
 
   discovered = [device('192.168.1.35')];
   await platform.poll();
@@ -68,6 +68,6 @@ test('rediscovery updates a device IP without creating a duplicate; temporary ab
   assert.equal(platform.devices.get('device-001'), original);
   assert.equal(platform.devices.get('device-001').ip, '192.168.1.35');
   assert.equal(hostUpdate, '192.168.1.35');
-  assert.equal(platform.store.counter('device-001').totalWh, 20);
+  assert.equal(platform.store.counter('device-001').totalWh, 0);
   assert.ok(discoveryCalls[1].hosts.includes('192.168.1.20'));
 });

@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.34 Opower-style meter identity; publish only after the full test matrix passes
+# beta.35 interval-based meter; publish only after the full test matrix passes
 
 on:
   workflow_dispatch:
@@ -9,6 +9,7 @@ on:
       - beta/matter-evergy-alignment-beta30
       - test/matter-electrical-sensor-side-by-side
       - beta/opower-meter-identity-beta34
+      - beta/interval-energy-ledger-beta35
     paths:
       - '.github/workflows/publish-beta.yml'
       - 'package.json'
@@ -27,7 +28,7 @@ permissions:
 
 jobs:
   test:
-    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30' || github.ref == 'refs/heads/test/matter-electrical-sensor-side-by-side' || github.ref == 'refs/heads/fix/electrical-sensor-register-without-energy' || github.ref == 'refs/heads/beta/opower-meter-identity-beta34'
+    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30' || github.ref == 'refs/heads/test/matter-electrical-sensor-side-by-side' || github.ref == 'refs/heads/fix/electrical-sensor-register-without-energy' || github.ref == 'refs/heads/beta/opower-meter-identity-beta34' || github.ref == 'refs/heads/beta/interval-energy-ledger-beta35'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -57,7 +58,7 @@ jobs:
 
   publish:
     needs: test
-    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30' || github.ref == 'refs/heads/test/matter-electrical-sensor-side-by-side' || github.ref == 'refs/heads/beta/opower-meter-identity-beta34'
+    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30' || github.ref == 'refs/heads/test/matter-electrical-sensor-side-by-side' || github.ref == 'refs/heads/beta/opower-meter-identity-beta34' || github.ref == 'refs/heads/beta/interval-energy-ledger-beta35'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +68,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Verify this is the intended beta version
         run: |
-          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.34-opower-meter') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
+          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.35-interval-meter') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
       - name: Verify npm credentials
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

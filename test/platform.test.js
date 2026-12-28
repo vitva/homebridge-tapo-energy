@@ -42,7 +42,7 @@ test('reads actual KLAP energy and live electrical telemetry without changing th
   assert.deepEqual(calls, ['get_device_info', 'get_energy_usage', 'get_emeter_data']);
   assert.equal(dev.name, 'Test plug');
   assert.deepEqual(dev.reading, { watts: 12.5, voltage: 230.4, current: 0.543, todayWh: 321.456, monthWh: 4321.456 });
-  assert.equal(dev.totalWh, 4321.456);
+  assert.equal(dev.totalWh, 0);
 });
 
 test('does not treat a KLAP error envelope as valid telemetry', async () => {
@@ -69,7 +69,7 @@ test('keeps individual device counters and publishes a single aggregate meter af
   platform.devices.set('dev-a', { id: 'dev-a', protocol: 'klap', powerCapable: true });
   await platform.syncMatter();
   assert.equal(calls.registered.length, 1);
-  assert.equal(calls.registered[0][2][0].clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 50000);
+  assert.equal(calls.registered[0][2][0].clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
   assert.equal(calls.removed.length, 0);
 });
 
@@ -105,7 +105,7 @@ test('writes a read-only dashboard snapshot with aggregate and per-device teleme
     assert.equal(snapshot.totals.deviceCount, 1);
     assert.equal(snapshot.totals.onlineCount, 1);
     assert.equal(snapshot.totals.activePowerW, 850);
-    assert.equal(snapshot.totals.totalWh, 125);
+    assert.equal(snapshot.totals.totalWh, 0);
     assert.equal(snapshot.devices[0].name, 'Kitchen');
     assert.equal(snapshot.devices[0].current, 3.7);
   } finally {
@@ -136,7 +136,7 @@ test('refreshes cumulative Matter energy on each poll without an app-side delay'
   const powerUpdate = calls.updated.find(call => call[1] === 'electricalPowerMeasurement');
   assert.ok(energyUpdate, 'energy must be published on this poll');
   assert.equal(calls.updated.length, 2, 'both energy and power clusters are refreshed');
-  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 51000);
+  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 1000);
   assert.ok(Number.isInteger(energyUpdate[2].cumulativeEnergyImported.endTimestamp));
   assert.equal(powerUpdate[2].activePower, 12000);
 });
@@ -164,7 +164,7 @@ test('refreshes Matter cumulative measurement timestamp even when energy is unch
 
     const energyUpdate = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
     assert.ok(energyUpdate, 'the latest observation must be published even when energy is unchanged');
-    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 50000);
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 0);
     assert.equal(energyUpdate[2].cumulativeEnergyImported.endTimestamp, initialTimestamp + 10);
     assert.equal(calls.updated.filter(call => call[1] === 'electricalPowerMeasurement').length, 1);
   } finally {
@@ -229,5 +229,40 @@ test('updates ElectricalSensor with cumulative energy after its baseline becomes
   const energyUpdate = calls.updated.find(call =>
     call[0] === sensorUuid && call[1] === 'electricalEnergyMeasurement');
   assert.ok(energyUpdate, 'sensor should receive cumulative energy once the baseline exists');
-  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 50000);
+  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 0);
+});
+
+test('records observed intervals and publishes the latest successful reading timestamp', async () => {
+  const { platform, calls } = makePlatform();
+  const dev = {
+    id: 'dev-interval', ip: '192.0.2.31', protocol: 'klap', model: 'P110',
+    transport: { send: async request => {
+      if (request.method === 'get_device_info') return { error_code: 0, result: { nickname: 'Interval plug' } };
+      if (request.method === 'get_energy_usage') return { error_code: 0, result: { today_energy_mwh: 10000, month_energy_mwh: 50000 } };
+      return { error_code: 0, result: { power_mw: 1000 } };
+    } },
+  };
+  try {
+    await platform.readDevice(dev);
+    assert.equal(dev.totalWh, 0, 'first reading establishes baseline only');
+    assert.equal(platform.store.intervals[0].wh, 0);
+    dev.transport.send = async request => {
+      if (request.method === 'get_device_info') return { error_code: 0, result: { nickname: 'Interval plug' } };
+      if (request.method === 'get_energy_usage') return { error_code: 0, result: { today_energy_mwh: 11000, month_energy_mwh: 51000 } };
+      return { error_code: 0, result: { power_mw: 1000 } };
+    };
+    await platform.readDevice(dev);
+    assert.equal(dev.totalWh, 1);
+    assert.equal(platform.store.intervals.length, 1, 'samples in the same hour are merged');
+    assert.equal(platform.store.intervals[0].wh, 1);
+    assert.equal(platform.store.intervals[0].cumulativeWh, 1);
+    platform.devices.set(dev.id, dev);
+    await platform.syncMatter();
+    const accessory = calls.registered[0][2][0];
+    const measurement = accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported;
+    assert.equal(measurement.energy, 1000);
+    assert.equal(measurement.endTimestamp, Math.floor(Date.parse(dev.counter.lastIntervalAt) / 1000));
+  } finally {
+    platform.stop();
+  }
 });
