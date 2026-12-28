@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { discover } = require('./lib/discovery');
 const { KlapTransport } = require('./lib/transport/klap');
 const { EnergyStore } = require('./lib/energy');
-const { createMeterIdentity } = require('./lib/meter-identity');
+const { createUtilityAccount } = require('./lib/utility-account');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
@@ -23,7 +23,8 @@ class TapoEnergyPlatform {
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
     this.deviceCacheFile = path.join(this.directory, 'devices.json');
     this.store = new EnergyStore(this.directory);
-    this.meterIdentity = createMeterIdentity(this.directory, this.config);
+    this.utilityAccount = createUtilityAccount(this.directory, this.config);
+    this.meterIdentity = this.utilityAccount.meterIdentity;
     const legacyAccounts = (this.config.accounts || []).filter(a => a && a.email && a.password);
     const email = String(this.config.email || '').trim();
     const password = String(this.config.password || '');
@@ -153,6 +154,9 @@ class TapoEnergyPlatform {
         }
         return response.result || {};
       };
+      // Authenticate the local Tapo account against this device explicitly before reading it.
+      // KLAP credentials remain in Homebridge config; the account registry stores only a fingerprint.
+      if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
       const info = await request('get_device_info');
       const energy = await request('get_energy_usage');
       // Optional live electrical telemetry. A device that does not implement
@@ -293,7 +297,18 @@ class TapoEnergyPlatform {
           manufacturer: this.meterIdentity.manufacturer,
           model: this.meterIdentity.model,
           serialNumber: this.meterIdentity.serialNumber,
-          context: { virtualMeter: true, source: 'local-tapo-klap' },
+          context: {
+            virtualMeter: true,
+            source: 'local-tapo-klap',
+            utility: { id: this.utilityAccount.utility.id, name: this.utilityAccount.utility.name },
+            electricityAccount: {
+              id: this.utilityAccount.account.id,
+              number: this.utilityAccount.account.number,
+              type: this.utilityAccount.account.type,
+              status: this.utilityAccount.account.status,
+              authentication: this.utilityAccount.account.authentication,
+            },
+          },
           clusters,
         };
         await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
