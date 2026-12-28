@@ -37,7 +37,7 @@ test('30-day chart uses uniform compact bars and daily labels', () => {
   assert.equal(x.bucketCount, 30);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 8);
+  assert.equal(x.labelFontSize, 7);
   assert.equal(x.tickEvery, 1);
   assert.ok(x.width >= 650);
   assert.ok(x.visiblePoints >= 20);
@@ -131,5 +131,7 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
   assert.ok(html.includes("result.range === 'halfyear'"));
+  assert.ok(html.includes("const isWeekDayBoundary = result.range === 'week' && hourLabel === '00';"));
+  assert.ok(html.includes("date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions })"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
