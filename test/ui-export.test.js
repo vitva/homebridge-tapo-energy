@@ -65,6 +65,7 @@ test('server history endpoint reads the release CSV archive and export uses form
   assert.match(server, /async getHistory\(payload = \{\}\)/);
   assert.match(server, /async exportHistory\(payload = \{\}\)/);
   assert.match(server, /buildCsvExport\(/);
+  assert.match(server, /offset: payload\.offset, limit: payload\.limit/);
   assert.match(server, /onRequest\('\/reset-accumulation'/);
   assert.match(server, /onRequest\('\/clear-history'/);
   assert.match(server, /onRequest\('\/delete-all-data'/);
@@ -74,6 +75,9 @@ test('export UI delegates the actual save to the platform-compatible downloader'
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
   assert.ok(html.includes('<script src="csv-download.js"></script>'));
   assert.ok(html.includes('await window.TapoCsvDownload.createLink('));
+  assert.match(extractFunction(html, 'exportCsv'), /while \(!done\)/);
+  assert.match(extractFunction(html, 'exportCsv'), /limit: 1500/);
+  assert.match(extractFunction(html, 'exportCsv'), /nextOffset/);
   assert.ok(html.includes('id="export-download"'));
   assert.ok(html.includes('prepared.link'));
   assert.ok(html.includes('Нажмите «Скачать CSV-архив»'));
