@@ -6,39 +6,39 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { getChartLayout } = require('../homebridge-ui/public/chart-layout');
 
-test('24-hour chart uses narrow hourly bars with readable hourly labels', () => {
+test('24-hour chart uses uniform compact hourly bars and alternate-hour labels', () => {
   const x = getChartLayout('day', 900, 50);
   assert.equal(x.bucketCount, 24);
-  assert.equal(x.pointSpacing, 38);
+  assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 10);
-  assert.equal(x.tickEvery, 1);
-  assert.equal(x.left, 55.5); // measured label width + 8px frame inset + 8px bar gap
+  assert.equal(x.labelFontSize, 9);
+  assert.equal(x.tickEvery, 2);
+  assert.equal(x.left, 64.5); // measured label width + 8px frame inset + 8px bar gap
   assert.equal(x.right, 8);
   assert.equal(x.top, 8);
   assert.equal(x.bottom, 40);
-  assert.ok(x.width >= 965);
+  assert.ok(x.width >= 535);
   assert.ok(x.visiblePoints >= 20);
 });
 
-test('7-day chart groups daily bars closer while keeping each date label', () => {
+test('7-day chart uses uniform compact bars and alternate-day labels', () => {
   const x = getChartLayout('week', 900, 50);
   assert.equal(x.bucketCount, 7);
-  assert.equal(x.pointSpacing, 38);
+  assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.tickEvery, 1);
-  assert.equal(x.width, 319); // natural chart width; centered in a wider viewport
+  assert.equal(x.tickEvery, 2);
+  assert.equal(x.width, 175); // natural chart width; centered in a wider viewport
   assert.ok(x.visiblePoints >= 20);
 });
 
-test('30-day chart uses narrow bars and compact readable date labels', () => {
+test('30-day chart uses uniform compact bars and alternate-day labels', () => {
   const x = getChartLayout('month', 900, 50);
   assert.equal(x.bucketCount, 30);
-  assert.equal(x.pointSpacing, 38);
+  assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 10);
-  assert.equal(x.tickEvery, 1);
-  assert.ok(x.width >= 1193);
+  assert.equal(x.labelFontSize, 9);
+  assert.equal(x.tickEvery, 2);
+  assert.ok(x.width >= 655);
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -53,11 +53,11 @@ test('60- and 90-day charts show daily bars with compact non-overlapping labels'
   }
 });
 
-test('180-day and yearly charts keep weekly and monthly bars', () => {
+test('all history ranges use the same compact spacing and bar width', () => {
   for (const [range, count] of [['halfyear', 26], ['year', 12]]) {
     const x = getChartLayout(range, 900, 50);
     assert.equal(x.bucketCount, count);
-    assert.equal(x.pointSpacing, 38);
+    assert.equal(x.pointSpacing, 20);
     assert.equal(x.barWidth, 17);
   }
 });
@@ -86,7 +86,7 @@ test('Y-axis uses clean equal intervals that cover the largest real bucket value
   assert.equal(axis.max, 2000);
   assert.deepEqual(axis.ticks, [0, 500, 1000, 1500, 2000]);
   assert.ok(axis.max >= 1800);
-  assert.equal(scale.pointSpacing, 38);
+  assert.equal(scale.pointSpacing, 20);
   assert.equal(scale.barWidth, 17);
 });
 
@@ -105,8 +105,8 @@ test('Y-axis scale remains valid for empty and fractional readings', () => {
 test('Y-axis label lane grows only to the measured label width and preserves 8px gaps', () => {
   const narrow = getChartLayout('day', 900, 30);
   const wide = getChartLayout('day', 900, 60);
-  assert.equal(narrow.left, 35.5);
-  assert.equal(wide.left, 65.5);
+  assert.equal(narrow.left, 44.5);
+  assert.equal(wide.left, 74.5);
   assert.equal(narrow.right, 8);
   assert.equal(wide.right, 8);
   const barInset = (wide.pointSpacing - wide.barWidth) / 2;
