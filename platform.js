@@ -264,7 +264,6 @@ class TapoEnergyPlatform {
     const wanted = new Set();
     if (shouldPublishMeter) {
       wanted.add(uuid);
-      const now = Date.now();
       const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
       const energy = {
         cumulativeEnergyImported: energyValue === null ? null : {
@@ -341,7 +340,6 @@ class TapoEnergyPlatform {
       this.log.info('ElectricalSensor test is enabled, but no energy or power publication is enabled; accessory registration is skipped.');
     } else if (shouldPublishSensor) {
       wanted.add(sensorUuid);
-      const now = Date.now();
       const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
       const sensorEnergy = {
         cumulativeEnergyImported: energyValue === null ? null : {
