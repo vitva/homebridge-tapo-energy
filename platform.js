@@ -275,7 +275,9 @@ class TapoEnergyPlatform {
       if (!this.matterRegistered.has(uuid)) {
         const accessory = {
           UUID: uuid,
-          displayName: this.config.meterName || `${this.config.companyName || 'Tapo Energy'} Meter`,
+          displayName: !this.config.meterName || this.config.meterName === 'Electricity'
+            ? `${this.config.companyName || 'Tapo Energy'} Meter`
+            : this.config.meterName,
           deviceType: type,
           manufacturer: this.config.companyName || 'Tapo Energy',
           model: 'Electric account',
