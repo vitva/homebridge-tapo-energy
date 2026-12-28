@@ -260,11 +260,16 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       $('chart-detail-period').textContent = dateLabel;
       $('chart-detail-energy').textContent = amount;
       $('chart-detail-samples').textContent = 'Записей в архиве за интервал: ' + fmt(point.sampleCount, 0);
-      const center = left + index * pointSpacing + pointSpacing / 2;
-      selectedValueLabel.setAttribute('x', center);
-      selectedValueLabel.setAttribute('y', valueForLabel(index));
       selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
         (values[index] >= 1000 ? kwh(values[index]) : fmt(values[index], 0) + ' Wh');
+      const center = left + index * pointSpacing + pointSpacing / 2;
+      const labelWidth = typeof selectedValueLabel.getComputedTextLength === 'function'
+        ? selectedValueLabel.getComputedTextLength()
+        : selectedValueLabel.textContent.length * 6;
+      const safeHalfWidth = labelWidth / 2;
+      selectedValueLabel.setAttribute('x', Math.max(8 + safeHalfWidth,
+        Math.min(width - 8 - safeHalfWidth, center)));
+      selectedValueLabel.setAttribute('y', valueForLabel(index));
       selectedValueLabel.setAttribute('visibility', 'visible');
       for (const bar of svg.querySelectorAll('.bar')) {
         bar.classList.toggle('is-selected', Number(bar.dataset.index) === index);
@@ -307,11 +312,14 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const point = points[index];
       if (!point) continue;
       const label = document.createElementNS(svg.namespaceURI, 'text');
-      label.setAttribute('x', left + index * pointSpacing + pointSpacing / 2);
-      label.setAttribute('y', height - 25);
+      const labelX = left + index * pointSpacing + pointSpacing / 2;
+      const labelY = height - bottom + 10;
+      label.setAttribute('x', labelX);
+      label.setAttribute('y', labelY);
       label.setAttribute('text-anchor', 'middle');
       label.setAttribute('class', 'axis-label');
       label.setAttribute('font-size', String(labelFontSize));
+      label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');
       const date = new Date(point.at);
       label.textContent = result.range === 'day'
         ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
