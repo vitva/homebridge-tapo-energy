@@ -124,6 +124,37 @@ test('migrates the six-column archive header, preserves rows, and restores the m
   }
 });
 
+test('migrates a legacy CSV with a truncated final row and restores it from JSON', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-legacy-truncated-'));
+  const csvPath = path.join(directory, 'energy-history.csv');
+  const header = 'timestamp,device_id,power_w,today_wh,month_wh,lifetime_wh';
+  const complete = '"2026-12-24T10:00:00.000Z","plug-a","12","40","400","1400"';
+  const partial = '"2026-12-24T10:01:00.000Z","plug-a","13","41","401","14';
+  const restoredRow = {
+    at: '2026-12-24T10:01:00.000Z', id: 'plug-a', watts: 13, voltage: null,
+    todayWh: 41, monthWh: 401, totalWh: 1401, current: null,
+  };
+  try {
+    const original = [header, complete, partial].join('\\n');
+    fs.writeFileSync(csvPath, original);
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({ devices: {}, rows: [restoredRow], intervals: [] }));
+    const store = new EnergyStore(directory);
+    const lines = fs.readFileSync(csvPath, 'utf8').trim().split('\\n');
+    assert.equal(fs.readFileSync(`${csvPath}.bak`, 'utf8'), original);
+    assert.equal(store.csvReady, true);
+    assert.equal(lines.length, 3);
+    assert.equal(lines[0], 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a');
+    assert.deepEqual(store.parseCsvLine(lines[1]), [
+      '2026-12-24T10:00:00.000Z', 'plug-a', '12', '', '40', '400', '1400', '',
+    ]);
+    assert.deepEqual(store.parseCsvLine(lines[2]), [
+      restoredRow.at, 'plug-a', '13', '', '41', '401', '1401', '',
+    ]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('truncates an incomplete final CSV append and restores the sample from JSON', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-csv-truncated-tail-'));
   const csvPath = path.join(directory, 'energy-history.csv');
