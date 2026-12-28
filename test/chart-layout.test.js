@@ -20,12 +20,17 @@ test('7-day chart shows dates at local day boundaries, including non-UTC midnigh
   assert.equal(formatAxisLabel(at('2026-12-28T00:00:00.000Z'), 'week', zone, at('2026-12-27T23:00:00.000Z')), '01:00');
 });
 
-test('hourly and daily views highlight only actual Monday and month-start transitions', () => {
-  assert.equal(isPeriodBoundary(at('2026-12-27T23:00:00.000Z'), 'week', zone, at('2026-12-27T22:00:00.000Z')), true);
-  assert.equal(isPeriodBoundary(at('2026-12-28T00:00:00.000Z'), 'week', zone, at('2026-12-27T23:00:00.000Z')), false);
-  assert.equal(isPeriodBoundary(at('2026-12-31T23:00:00.000Z'), 'month', zone), true);
-  assert.equal(isPeriodBoundary(at('2026-12-29T23:00:00.000Z'), 'quarter', zone), false);
-  assert.equal(isPeriodBoundary(at('2026-12-28T23:00:00.000Z'), 'day', zone, at('2026-12-28T22:00:00.000Z')), false);
+test('hourly and daily views mark month starts blue, never month ends', () => {
+  const monthStart = at('2027-01-01T00:00:00.000Z'); // 01:00 in Berlin
+  const previousHour = at('2026-12-31T23:00:00.000Z');
+  assert.equal(getAxisLabelClass(monthStart, 'day', zone, previousHour), 'is-month-boundary');
+  assert.equal(getAxisLabelClass(monthStart, 'week', zone, previousHour), 'is-month-boundary');
+  assert.equal(getAxisLabelClass(at('2026-12-31T23:00:00.000Z'), 'month', zone), '');
+  assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'month', zone), 'is-month-boundary');
+  assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'sixty', zone), 'is-month-boundary');
+  assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'quarter', zone), 'is-month-boundary');
+  assert.equal(getAxisLabelClass(at('2026-12-28T23:00:00.000Z'), 'week', zone, at('2026-12-28T22:00:00.000Z')), '');
+  assert.equal(getAxisLabelClass(at('2026-12-27T23:00:00.000Z'), 'week', zone, at('2026-12-27T22:00:00.000Z')), 'is-week-boundary');
 });
 
 test('six-month weekly and annual monthly labels are not orange', () => {
@@ -73,7 +78,7 @@ test('seven-day view marks every local day boundary, while month boundaries are 
 test('month start and month end are blue in daily ranges, but not in six-month or annual views', () => {
   for (const range of ['month', 'sixty', 'quarter']) {
     assert.equal(getAxisLabelClass(at('2026-12-01T12:00:00.000Z'), range, zone), 'is-month-boundary');
-    assert.equal(getAxisLabelClass(at('2026-12-31T12:00:00.000Z'), range, zone), 'is-month-boundary');
+    assert.equal(getAxisLabelClass(at('2026-12-31T12:00:00.000Z'), range, zone), '');
   }
   assert.equal(getAxisLabelClass(at('2026-12-31T12:00:00.000Z'), 'halfyear', zone), '');
   assert.equal(getAxisLabelClass(at('2026-12-31T12:00:00.000Z'), 'year', zone), '');
