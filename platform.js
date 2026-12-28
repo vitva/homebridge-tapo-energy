@@ -303,8 +303,8 @@ class TapoEnergyPlatform {
       };
       const clusters = {
         // ElectricalMeter requires both measurement clusters. When energy
-        // publication is disabled, expose the cluster without cumulative
-        // features rather than commissioning an invalid power-only meter.
+        // publication is disabled, keep the mandatory EEM cluster present
+        // but do not supply a cumulative reading or send energy updates.
         electricalEnergyMeasurement: canPublishEnergy ? energy : {},
         electricalPowerMeasurement: power,
       };
