@@ -277,7 +277,6 @@ class TapoEnergyPlatform {
     if (preserveRestoredMeter) wanted.add(uuid);
     if (shouldPublishMeter) {
       wanted.add(uuid);
-      const energyValue = canPublishEnergy ? Math.round(totalWh * 1000) : null;
       const energy = {
         cumulativeEnergyImported: {
           energy: Math.round(totalWh * 1000),
