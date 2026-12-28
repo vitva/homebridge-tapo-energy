@@ -7,7 +7,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function createCsvDownloader() {
   async function download(csv, filename, environment) {
     const env = environment || window;
-    const blob = new env.Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
+    const blob = new env.Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
     const userAgent = env.navigator?.userAgent || '';
     const isIOS = /iPad|iPhone|iPod/i.test(userAgent) ||
       (env.navigator?.platform === 'MacIntel' && env.navigator?.maxTouchPoints > 1);
