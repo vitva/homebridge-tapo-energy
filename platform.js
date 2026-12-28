@@ -1,7 +1,7 @@
 'use strict';
 const path = require('node:path');
 const fs = require('node:fs');
-const { discover } = require('./lib/discovery');
+const { discover, isTapoHub } = require('./lib/discovery');
 const { KlapTransport } = require('./lib/transport/klap');
 const { EnergyStore } = require('./lib/energy');
 const { resolveTimeZone } = require('./lib/time-zone');
@@ -59,7 +59,7 @@ class TapoEnergyPlatform {
     try {
       const records = JSON.parse(fs.readFileSync(this.deviceCacheFile, 'utf8'));
       for (const rec of records) {
-        if (!rec || !rec.id || !rec.ip || rec.protocol !== 'klap' || this.devices.has(rec.id)) continue;
+        if (!rec || !rec.id || !rec.ip || rec.protocol !== 'klap' || isTapoHub(rec) || this.devices.has(rec.id)) continue;
         this.devices.set(rec.id, { ...rec, transport: new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }) });
       }
     } catch {}
@@ -127,10 +127,18 @@ class TapoEnergyPlatform {
     if (this.busy || this.stopped) return;
     this.busy = true;
     try {
+      // Remove hubs loaded from an older cache before building the probe list.
+      // They do not expose energy telemetry and must never be KLAP-polled.
+      for (const [id, dev] of this.devices) {
+        if (isTapoHub(dev)) {
+          this.devices.delete(id);
+          this.log.info(`Ignoring Tapo hub ${dev.model || dev.type || id}: it does not provide energy measurements.`);
+        }
+      }
       const known = [...this.devices.values()].map(d => d.ip);
       const found = await this.discover({ timeoutMs: 2500, hosts: [...new Set([...this.hosts, ...known])], sweep: this.config.sweep === true });
       for (const rec of found) {
-        if (rec.protocol !== 'klap') continue;
+        if (rec.protocol !== 'klap' || isTapoHub(rec)) continue;
         let dev = this.devices.get(rec.id);
         if (!dev) {
           dev = { ...rec, transport: new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }) };

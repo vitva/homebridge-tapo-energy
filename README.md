@@ -2,13 +2,13 @@
 
 A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
 
-## Beta 0.1.10-beta.70-chart-timezone-visuals
+## Beta 0.1.10-beta.80 — Tapo hub filtering
 
-The custom Homebridge settings form now renders enum options as a real dropdown, making the full IANA timezone selector visible and saveable (including automatic server timezone, UTC, Europe/Moscow and Europe/Berlin). Chart labels mark only the first day of each month in blue across 24-hour, 7-day, 30-day, 60-day and 90-day views; six-month and annual labels remain neutral. Selected bars and the kWh value label use a blue accent with thinner outlines. The annual chart now expands its twelve monthly bars across the viewport and uses the same vertical plot height as other ranges. Energy aggregation, Matter counters, accessory identity and pairing are unchanged.
+Tapo H100/H200 hubs and devices identified by Tapo as hubs are excluded during UDP discovery. Previously cached hubs are removed from the device registry before polling, so the plugin no longer attempts energy requests against devices that do not provide energy telemetry. Supported plugs, cumulative counters, Matter meter identity, history and chart behavior are unchanged.
 
 ## What it does
 
-- Discovers Tapo devices on the LAN using UDP discovery (or probes configured IP addresses).
+- Discovers supported Tapo energy devices on the LAN using UDP discovery (or probes configured IP addresses). Tapo H100/H200 hubs and other devices identified as hubs are filtered out before KLAP polling because they do not provide energy measurements.
 - Repeats UDP broadcast discovery on every polling cycle and probes configured plus previously known IP addresses. Newly found KLAP devices are added by stable Tapo device ID to the shared device registry and persisted in `devices.json`; rediscovery updates a changed IP instead of creating a duplicate. Temporary absence does not delete the device's cumulative energy counter.
 - Newly discovered devices with valid energy telemetry are added to the local ledger. Once the account meter has been initialized, a newly added device's historical month-to-date baseline is excluded from the aggregate Matter total; only consumption measured after its first successful sample contributes. This prevents a false upward jump when adding devices.
 - Authenticates locally using the configured Tapo account credentials; there is no cloud login or cloud API.
@@ -61,12 +61,12 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.69-chart-boundary-colors](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.80](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
 ```sh
-npm install -g ./homebridge-tapo-energy-0.1.9.tgz
+npm install -g ./homebridge-tapo-energy-0.1.10-beta.80.tgz
 ```
 
 Requires Homebridge 2.5+ with Matter enabled on the bridge.
