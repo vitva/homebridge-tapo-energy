@@ -275,7 +275,7 @@ test('keeps a power-only Matter meter registered while its known device is offli
 test('does not emit repeated Matter energy events when the cumulative value is unchanged', async () => {
   const ctx = makePlatform();
   try {
-    const { platform, updates } = ctx;
+    const { platform, updates, registered } = ctx;
     platform.store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
     platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
     await platform.syncMatter();
@@ -283,9 +283,9 @@ test('does not emit repeated Matter energy events when the cumulative value is u
     await platform.syncMatter();
     const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
     const powerUpdates = updates.filter(update => update[1] === 'electricalPowerMeasurement');
+    const accessory = registered[0][2][0];
+    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
     assert.equal(energyUpdates.length, 0);
-    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 1000000);
-    assert.ok(Number.isInteger(energyUpdates[0][2].cumulativeEnergyImported.endTimestamp));
     assert.equal(powerUpdates.length, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
