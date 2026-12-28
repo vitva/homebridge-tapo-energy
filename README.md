@@ -2,30 +2,53 @@
 
 A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
 
+## Beta 0.1.10-beta.80 — Tapo hub filtering
+
+Tapo H100/H200 hubs and devices identified by Tapo as hubs are excluded during UDP discovery. Previously cached hubs are removed from the device registry before polling, so the plugin no longer attempts energy requests against devices that do not provide energy telemetry. Supported plugs, cumulative counters, Matter meter identity, history and chart behavior are unchanged.
+
 ## What it does
 
-- Discovers Tapo devices on the LAN using UDP discovery (or probes configured IP addresses).
+- Discovers supported Tapo energy devices on the LAN using UDP discovery (or probes configured IP addresses). Tapo H100/H200 hubs and other devices identified as hubs are filtered out before KLAP polling because they do not provide energy measurements.
 - Repeats UDP broadcast discovery on every polling cycle and probes configured plus previously known IP addresses. Newly found KLAP devices are added by stable Tapo device ID to the shared device registry and persisted in `devices.json`; rediscovery updates a changed IP instead of creating a duplicate. Temporary absence does not delete the device's cumulative energy counter.
-- Newly discovered devices with valid energy telemetry are automatically included in the same aggregate account meter; unsupported devices are retained in the discovery registry but are not assigned invented energy readings.
+- Newly discovered devices with valid energy telemetry are added to the local ledger. Once the account meter has been initialized, a newly added device's historical month-to-date baseline is excluded from the aggregate Matter total; only consumption measured after its first successful sample contributes. This prevents a false upward jump when adding devices.
 - Authenticates locally using the configured Tapo account credentials; there is no cloud login or cloud API.
 - Calls `get_device_info` and `get_energy_usage`, validating the KLAP response envelope and reading its `result`. It separately attempts `get_emeter_data` for live voltage/current; devices that do not support this method continue using the existing energy path.
-- Publishes one virtual Matter `ElectricalMeter` for the whole Tapo installation, following the account-level model used by homebridge-evergy. The company and meter names are configurable.
+- Models the installation as a virtual utility → residential electricity account → electricity meter, then publishes one aggregate Matter `ElectricalMeter` for that account. The experimental `ElectricalSensor` comparison is disabled by default and can only be enabled explicitly with `publishElectricalSensorTest: true`.
 - Aggregates instantaneous active power and persistent cumulative energy across Tapo devices. Individual per-device readings and counters remain stored locally; separate Matter accessories are not published by default.
 - Live account power is published only when every previously power-capable device is currently responding. If a known meter is offline, active power is reported as unavailable rather than presenting an incomplete sum. The stored cumulative energy remains available.
-- Live power follows the Tapo polling interval; changed cumulative energy is sent to Matter no more than once per minute to avoid excessive measurement events.
+- Live power and cumulative energy measurements are published to Matter only when their values change, avoiding duplicate cumulative-energy events on every polling cycle. The cumulative energy value remains monotonic; its `endTimestamp` is derived from the oldest latest observation among contributing devices, so it does not claim the aggregate is newer than its stalest input. Per-device deltas are also retained in a 400-day hourly interval ledger in `energy.json`; individual KLAP polls within an hour are merged into one interval bucket. The Matter stack handles subscription reporting.
 - Does not sum voltage or current into the account meter because those are per-circuit values, not additive quantities.
-- Converts aggregate active power to Matter mW and cumulative energy from Wh to Matter mWh. Voltage/current are retained per device in local readings and history, but are not published as misleading account-level values.
-- Stores per-sample power, voltage, current, Tapo daily/monthly counters and cumulative Wh in an append-only CSV archive; the JSON state file preserves per-device monotonic counters and the latest 5,000 samples. Existing seven-column CSV files are upgraded in place with an empty `current_a` field for older rows.
-- Saves persistent cumulative counters and CSV reading history in Homebridge's `persist/tapo-energy/` directory.
+- Matches the Evergy meter's published measurement shape: `electricalPowerMeasurement.activePower` and `electricalEnergyMeasurement.cumulativeEnergyImported`. Aggregate active power is converted to Matter mW and cumulative energy from Wh to Matter mWh. Voltage/current remain in per-device local readings and history; they are not declared on the aggregate Matter meter because they are not additive.
+- Stores per-sample power, voltage, current, Tapo daily/monthly counters and cumulative Wh in an append-only CSV archive; the JSON state file preserves per-device monotonic counters and the latest 5,000 samples. If CSV writing is interrupted, the interval ledger can reconstruct missing hourly cumulative checkpoints for the full annual chart window. Existing seven-column CSV files are upgraded in place with an empty `current_a` field for older rows.
+- Saves persistent cumulative counters and CSV reading history in Homebridge's `persist/tapo-energy/` directory. The virtual account and meter registry is stored separately in `persist/tapo-energy/utility-account.json` with restrictive file permissions; it contains only generated identifiers, utility ID and creation time, never Tapo credentials.
 - `publishPower` and `publishEnergy` affect the virtual account meter in Apple Home only; collection and per-device history continue.
 - Legacy per-device Matter meters from earlier plugin builds are unregistered when the aggregate account meter is synchronized; stored device counters and CSV history are preserved.
+
+
+## Utility account and Matter registration
+
+The production accessory deliberately follows the same Matter registration shape as Evergy:
+
+- Matter device type: `ElectricalMeter`.
+- Display name: `Tapo Energy Meter` by default (or the configured meter name).
+- Manufacturer: `Tapo Energy` by default (or the configured company name).
+- Model: `Electric account`.
+- Serial number: a stable account number derived from the installation UUID. The beta36 installation identity is migrated so an upgrade does not change this serial or the existing Matter accessory UUID.
+- `electricalEnergyMeasurement`: `cumulativeEnergyImported`, expressed in mWh, with an observation `endTimestamp`.
+- `electricalPowerMeasurement`: `activePower`, expressed in mW.
+
+The aggregate meter does not declare `voltage` or `activeCurrent`, and does not add a separate `ElectricalUtilityMeter` device type or `meterIdentification` cluster: Evergy itself registers `ElectricalMeter` with the two measurement clusters above. The account and meter objects are also saved in Homebridge accessory context for local restoration and diagnostics; that context is not a Matter cluster and is not exposed to Apple Home as utility-account data.
+
+Tapo authentication remains a real local KLAP handshake against each device using the configured Tapo credentials. There is no imitation of Evergy's PingOne/Opower remote sign-in, and no credentials or credential fingerprints are written into the account registry. One virtual residential account represents the whole Tapo installation; individual plug counters remain separate in the local ledger and are summed for that account's meter.
+
+A new meter is not commissioned until a valid cumulative-energy baseline exists, matching Evergy's practice of registering a meter only when it has an account read. On restart, a restored Matter meter is left intact if its local baseline is temporarily unavailable; once the baseline is available, the plugin refreshes its measurements through the normal Matter update path.
 
 ## Homebridge statistics dashboard
 
 The plugin includes a custom Homebridge UI in the Tapo Energy settings view. It shows:
 - whole-installation live power (only when all known power-capable devices are online), accumulated energy, today's and current month's usage;
 - per-device online state, power, voltage, current, daily/monthly counters and persistent cumulative counter;
-- selectable 24-hour, 7-day and 30-day power history, with per-device filtering;
+- selectable 24-hour, 7-day, 30-day, 60-day, 90-day, 180-day and 12-month power history, with per-device filtering;
 - CSV export for the selected period and device.
 
 The dashboard reads a small atomic snapshot written by the polling process and the append-only local CSV archive. It does not depend on Matter being enabled or paired with Apple Home. The schema-based plugin settings remain available below the dashboard. Historical graph data is streamed from CSV rather than loading the full archive into memory.
@@ -38,12 +61,12 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest release:** [Tapo Energy Local Edition v0.1.9](https://github.com/vitva/homebridge-tapo-energy/releases/tag/v0.1.9).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.80](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
 ```sh
-npm install -g ./homebridge-tapo-energy-0.1.9.tgz
+npm install -g ./homebridge-tapo-energy-0.1.10-beta.80.tgz
 ```
 
 Requires Homebridge 2.5+ with Matter enabled on the bridge.
@@ -60,13 +83,13 @@ If Matter is disabled, local Tapo polling and history continue, but no meter is 
 
 ## Configuration
 
-Add a Tapo account email/password. These credentials are used by the local KLAP handshake on the LAN. `hosts` can contain known Tapo IPs if broadcast discovery is blocked. `sweep` enables a bounded /24 scan.
+Add a Tapo account email/password. These credentials are used by the local KLAP handshake on the LAN. `hosts` can contain known Tapo IPs if broadcast discovery is blocked. `sweep` enables a bounded /24 scan. The `timeZone` setting is a dropdown containing UTC and all IANA time zones supported by the runtime. Choose automatic mode to use the Homebridge host's local timezone, or select a specific zone such as `Europe/Moscow`. The resolved zone is shared by daily/monthly counter rollover, chart bucket boundaries, chart labels, selected chart position and CSV timestamps, so the display does not switch to the phone or browser timezone.
 
 ## Important limits
 
 Only KLAP devices that successfully answer `get_energy_usage` with numeric energy or power fields are included. The plugin does not invent energy support for switches, sensors, bulbs, or cameras that do not return those values.
 
-Each device has a persistent cumulative counter seeded from its current monthly counter; the virtual account meter publishes the sum of those per-device counters. The aggregate remains monotonic across restarts as long as the persisted counters are retained. It is not a factory lifetime counter. If the monthly field is temporarily unavailable but daily readings continue, the plugin bridges the gap with daily deltas and re-anchors the monthly counter when it returns. If the device and server provide no usable readings for an entire period, the exact missed consumption cannot be reconstructed from current daily/monthly values alone.
+Each new device's first valid monthly/daily reading establishes a baseline and is not counted as new consumption; subsequent increases are accumulated as interval energy. Existing saved cumulative counters are preserved on upgrade. The virtual account meter publishes the sum of the per-device counters after excluding late-device baseline offsets and remains monotonic across restarts. Resetting the interval ledger or deleting local history never decreases the Matter cumulative value; the stable Matter identity cannot be reset to zero safely. It is not a factory lifetime counter: its starting point is the first reading collected by the plugin (or the previously persisted counter on upgrade). If the monthly field is temporarily unavailable but daily readings continue, the plugin bridges the gap with daily deltas and reconciles the monthly counter when it returns. If the device and server provide no usable readings for an entire period, exact missed consumption cannot be reconstructed from current daily/monthly values alone.
 
 Automated tests and an independent Matter-controller runtime test pass. The automated Matter test uses a fixture; it verifies the Matter protocol exchange, including a `null` cumulative-energy value, but does not replace testing with every supported physical Tapo model or validating the Apple Home Energy UI on each iOS release.
 
@@ -77,3 +100,46 @@ Repository: https://github.com/vitva/homebridge-tapo-energy
 ## Credits and licenses
 
 The local KLAP and UDP discovery implementation is adapted from `pirates-killer/homebridge-tapo-hub` (Apache-2.0). The Matter meter registration structure is adapted from `tech4life2015/homebridge-evergy` (Apache-2.0). See `NOTICE` and `LICENSE`.
+
+## Beta 0.1.10-beta.40-matter-timestamp
+
+Version `0.1.10-beta.40-matter-timestamp` refreshes the Matter energy measurement when either cumulative energy or its `endTimestamp` changes, while suppressing reports when both remain unchanged. It retains beta.39's late-device offset policy: devices first seen after account initialization contribute only consumption observed after their first baseline.
+
+Version `0.1.10-beta.39-energy-hardening` hardens the aggregate account counter against late-added devices, keeps Matter cumulative values monotonic during maintenance operations, recovers counters from CSV if the JSON state is damaged, repairs CSV tail recovery for missing same-timestamp device rows, reduces history-chart memory use, and avoids duplicate Matter measurement updates. It preserves the beta38 utility/account/meter identity. It migrates the beta36 installation UUID, preserving the existing serial number and Matter accessory UUID. The Matter payload is aligned with Evergy's `ElectricalMeter` identity and measurement-cluster shape; the interval ledger, local KLAP data collection, CSV history and dashboard remain in place. Automated CI tests exercise Homebridge's Matter server and commission an independent Matter controller to read cumulative energy and active power. They do not prove how Apple Home will render the Energy card or its history UI; that still requires physical verification in Apple Home.
+
+
+## Beta 0.1.10-beta.41-history-backfill
+
+Restores dashboard history across upgrades by rebuilding hourly buckets from the existing cumulative CSV archive and merging the newer interval journal with per-device/hour precedence to avoid double counting. The persistent aggregate Matter counter, account identity and device baselines are unchanged.
+
+
+## Beta 0.1.10-beta.42-reset-label
+
+Changes only the dashboard button caption from «Сбросить интервал учёта» to «Сбросить интервал». The reset endpoint, confirmation text, maintenance behavior and interval/history logic are unchanged.
+
+
+## Beta 0.1.10-beta.64-chart-font-csv
+
+Unifies chart axis label typography at 12 px across all periods and aligns CSV export date windows with the selected chart range, including calendar-based annual history. No changes to KLAP polling, cumulative energy counters, utility/account identity, Matter accessory UUID, or pairing behavior.
+
+
+## Beta 0.1.10-beta.65-calendar-archive
+
+Corrects daily and weekly chart bucket boundaries to follow calendar midnights in the configured time zone across daylight-saving transitions. The 24-hour and 7-day views remain exact rolling elapsed-hour windows. Extends the hourly interval recovery ledger to 400 days and reconstructs missing hourly cumulative checkpoints into the CSV archive after interrupted CSV writes. The Matter cumulative counter, KLAP polling, account identity and accessory pairing are unchanged.
+
+
+## Beta 0.1.10-beta.69-chart-boundary-colors
+
+Marks every local day boundary in the 7-day chart orange so all seven day markers are visible. Marks the first and last day of each month blue in the 24-hour and 30/60/90-day views, with blue taking priority at month transitions. The six-month and annual views remain neutral. Colors follow the configured timezone; energy calculations, history buckets, Matter counters, accessory identity and pairing are unchanged.
+
+## Beta 0.1.10-beta.68-timezone-select-axis-boundaries
+
+Adds a complete IANA timezone dropdown (including UTC and automatic Homebridge-host timezone). Corrects hourly date labels so the 24-hour chart identifies its starting date and any local date transition, while the 7-day chart labels every local day boundary even in half-hour/quarter-hour offset zones. Orange boundary labels are limited to actual Monday/month-start transitions in hourly and daily views; six-month weekly and annual monthly labels remain neutral. Selected chart position and tooltips consistently use the resolved timezone.
+
+## Beta 0.1.10-beta.67-timezone-dashboard-layout
+
+Uses one resolved IANA timezone across Homebridge counter rollovers, dashboard snapshots, history aggregation and chart labels. An empty setting automatically follows the Homebridge host; an explicit value such as `Europe/Moscow` overrides it. The chart keeps a stable vertical footprint while history is loading or temporarily unavailable, and the selected-period summary panel retains a fixed minimum height. Matter counters, accessory identity and pairing are unchanged.
+
+## Beta 0.1.10-beta.66-chart-time-labels
+
+Adds minute precision to hourly labels in the 24-hour and 7-day charts (for example, 17:00). Highlights the starts of new calendar weeks and months in orange across daily and hourly views, and highlights each weekly or monthly period label in the six-month and annual views. Chart data, bucket boundaries, energy calculations, Matter counters and pairing are unchanged.

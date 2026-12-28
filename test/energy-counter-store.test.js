@@ -48,6 +48,7 @@ test('persists counters and complete per-device readings including current in JS
 
     const restored = new EnergyStore(directory);
     assert.equal(restored.counter('plug-1').totalWh, 120);
+    assert.equal(restored.counter('plug-1').lastIntervalAt, restored.rows[0].at);
     assert.equal(restored.rows[0].current, 3.72);
   });
 });

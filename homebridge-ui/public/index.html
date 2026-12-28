@@ -9,6 +9,10 @@
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
+    <div class="d-flex flex-wrap gap-2 mb-3 energy-actions">
+      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал</button>
+      <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
+    </div>
     <div class="row g-3 mb-4">
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Текущая мощность</div><div class="fs-3 fw-semibold" id="power">—</div><div class="small text-muted" id="power-note"></div></div></div></div>
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Накопленная энергия</div><div class="fs-3 fw-semibold" id="total">—</div><div class="small text-muted">По сохранённым счётчикам</div></div></div></div>
@@ -19,15 +23,22 @@
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
       <div><h5 class="mb-1">История потребления</h5><div class="small text-muted" id="history-summary">—</div></div>
       <div class="d-flex flex-wrap gap-2">
-        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option></select></div>
+        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option><option value="sixty">60 дней</option><option value="quarter">90 дней</option><option value="halfyear">6 месяцев</option><option value="year">1 год</option></select></div>
         <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Вся установка</option></select></div>
-        <div><label class="form-label small mb-1">&nbsp;</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Экспорт CSV</button></div>
+        <div><label class="form-label small mb-1">&nbsp;</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Подготовить CSV</button><div id="export-download" class="mt-2"></div></div>
       </div>
     </div>
     <div class="card mb-4"><div class="card-body">
-      <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><span class="small text-muted">Мощность, W</span><strong id="period-energy">—</strong></div>
-      <div id="chart" role="img" aria-label="График мощности за выбранный период"></div>
-      <div class="small text-muted mt-2" id="chart-caption">История строится по фактическим записям локального архива.</div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div><button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button></div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-navigation">
+        <span class="small text-muted" id="chart-position" aria-live="polite">—</span>
+      </div>
+      <div id="chart-frame">
+        <div id="chart-viewport" tabindex="0" role="region" aria-label="Прокручиваемый график истории потребления">
+          <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
+        </div>
+      </div>
+      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
@@ -44,20 +55,71 @@
   </section>
 
   <hr class="my-4">
+  <h5>Данные плагина</h5>
+  <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.</p>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    <button id="keep-data" class="btn btn-outline-secondary btn-sm" type="button">Оставить данные для переустановки</button>
+    <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить историю и кэш плагина</button>
+  </div>
+  <div class="small text-muted mb-3" id="data-management-note">По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.</div>
+  <div id="maintenance-pending" class="small mb-3" aria-live="polite"></div>
+  <hr class="my-4">
   <h5>Настройки плагина</h5>
-  <p class="text-muted small">Ниже — штатная форма Homebridge для учётной записи Tapo, интервала опроса и параметров Matter.</p>
+  <p class="text-muted small">Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.</p>
   <div id="settings-form"></div>
 </div>
 
 <style>
-#chart svg{display:block;width:100%;height:auto;min-height:180px}
-#chart .axis{stroke:var(--bs-border-color);stroke-width:1}
-#chart .line{fill:none;stroke:var(--bs-primary);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-#chart .point{fill:var(--bs-primary)}
-#chart .chart-label{fill:var(--bs-secondary-color);font-size:11px}
+#chart-frame{position:relative;width:100%;max-width:100%}
+#chart-viewport{width:100%;max-width:100%;min-height:300px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;cursor:grab;scrollbar-width:thin}
+#chart-viewport:active{cursor:grabbing}
+#chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
+#chart{position:relative}
+#chart svg{display:block;height:300px;max-width:none}
+:root{--tapo-chart-text:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-energy-value:#000}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe;--tapo-energy-value:#fff}
+/* Apply readable theme-aware secondary text throughout the entire plugin card,
+   including dashboard captions, table helpers, maintenance messages and settings. */
+.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}
+/* The summary cards use Bootstrap's muted utility, whose fixed muted color
+   can lose contrast in Homebridge's dark theme. Keep labels theme-aware. */
+#dashboard>.row.g-3.mb-4 .card-body>.text-muted,
+#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}
+#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}
+#chart-frame .chart-y-axis-overlay svg{display:block;width:100%;height:300px}
+#chart{color:var(--tapo-chart-text)}
+#chart .axis{stroke:var(--tapo-chart-text);stroke-opacity:.22;stroke-width:1}
+#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}
+#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:10px}
+#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}#chart .axis-label:focus{font-weight:700;text-decoration:none}
+#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}
+#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}
+#chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
+#chart .bar.is-empty{opacity:.22}
+#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}
+#chart .bar:focus{outline:none}
+#chart .bar-hit{fill:transparent;cursor:pointer}
+#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
+:root{--tapo-selection-bg:#f8f9fa;--tapo-selection-border:#dee2e6;--tapo-selection-text:#212529}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-selection-bg:#2b2b2b;--tapo-selection-border:#50545a;--tapo-selection-text:#f1f3f5}
+.chart-selection{padding:.75rem 1rem;border:1px solid var(--tapo-selection-border);border-left:4px solid var(--bs-primary);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
+.chart-selection .text-muted{color:var(--tapo-muted-text)!important}
+.chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
+#chart-detail-period{font-weight:600}
+#chart-detail-energy{font-size:1.15rem;color:var(--tapo-energy-value)!important;white-space:nowrap}
+#chart .selected-value{fill:var(--tapo-energy-value);font-size:12px;font-weight:700;pointer-events:none}
+#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-energy-value)!important}
+#chart-position{min-height:1.25rem}
+#chart-latest{white-space:nowrap}
+#chart-position{min-height:1.25rem}
+#chart-latest{white-space:nowrap}
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
+#dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
 </style>
+
+<script src="csv-download.js"></script>
+<script src="chart-layout.js"></script>
 
 <script>
 (() => {
@@ -65,6 +127,8 @@
   const fmt = (value, digits = 2) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('ru-RU', { maximumFractionDigits: digits });
   const kwh = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : fmt(Number(value) / 1000, 3) + ' kWh';
   let dashboard = null;
+  let lastMaintenanceResultKey = null;
+  let exportDownloadCleanup = null;
 
   function message(text, type = 'secondary') {
     const node = $('status');
@@ -124,48 +188,264 @@
     renderDevices(data);
   }
 
-  function renderChart(result) {
+  function renderChart(result, jumpToLatest = false) {
+    const chartTimeZone = result.timeZone || dashboard?.timeZone || undefined;
+    const timeZoneOptions = chartTimeZone ? { timeZone: chartTimeZone } : {};
     const host = $('chart');
+    const viewport = $('chart-viewport');
+    const chartFrame = $('chart-frame');
+    const previousScrollLeft = viewport.scrollLeft;
+    const wasAtLatest = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 3;
+    chartFrame.querySelector('.chart-y-axis-overlay')?.remove();
     host.replaceChildren();
-    const points = (result.points || []).filter(p => Number.isFinite(p.watts));
+    const points = Array.isArray(result.points) ? result.points : [];
     $('period-energy').textContent = 'За период: ' + kwh(result.energyWh);
     $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей в архиве';
-    if (points.length < 2) {
-      host.textContent = 'Пока недостаточно исторических данных для графика.';
-      return;
-    }
-    const width = 900, height = 240, left = 54, right = 18, top = 14, bottom = 34;
-    const values = points.map(p => Math.max(0, p.watts));
-    const max = Math.max(1, ...values) * 1.12;
-    const x = i => left + i * (width - left - right) / (points.length - 1);
-    const y = value => height - bottom - value / max * (height - top - bottom);
+
+    const values = points.map(point => Number.isFinite(point.energyWh) ? Math.max(0, point.energyWh) : null);
+    const maxValue = Math.max(1, ...values.filter(Number.isFinite));
+    const yScale = window.TapoChartLayout.getYAxisScale(maxValue);
+    const measureCanvas = document.createElement('canvas');
+    const measureContext = measureCanvas.getContext('2d');
+    const labelFontFamily = getComputedStyle(host).fontFamily || 'sans-serif';
+    measureContext.font = '10px ' + labelFontFamily;
+    const maxYAxisLabelWidth = Math.max(0, ...yScale.ticks.map(value =>
+      measureContext.measureText(window.TapoChartLayout.formatYAxisTick(value)).width));
+    const layout = window.TapoChartLayout.getChartLayout(
+      result.range, viewport.clientWidth || 900, maxYAxisLabelWidth);
+    const { width, height, left, right, top, bottom, tickEvery, pointSpacing, barWidth, labelFontSize, bucketCount } = layout;
+    // One shared centerline for bars, selected values and their date/time labels.
+    const barCenterX = index => left + index * pointSpacing + pointSpacing / 2;
+    const chartOffset = Math.max(0, (viewport.clientWidth - width) / 2);
+    const max = yScale.max;
+    const plotHeight = height - top - bottom;
+    const plotWidth = width - left - right;
+    const y = value => height - bottom - value / max * plotHeight;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-    for (let i = 0; i <= 4; i++) {
-      const yy = top + i * (height - top - bottom) / 4;
+    svg.setAttribute('width', width); svg.setAttribute('height', height);
+    svg.style.marginLeft = chartOffset + 'px';
+    svg.setAttribute('role', 'group');
+    svg.setAttribute('aria-label', 'Потребление энергии: ' + bucketCount + ' столбцов');
+
+    // Draw grid lines in the scrolling chart SVG so every line spans the full
+    // chart width, regardless of the current horizontal scroll position.
+    for (const value of yScale.ticks) {
+      const yy = height - bottom - value / max * plotHeight;
       const line = document.createElementNS(svg.namespaceURI, 'line');
-      line.setAttribute('x1', left); line.setAttribute('x2', width - right);
-      line.setAttribute('y1', yy); line.setAttribute('y2', yy); line.setAttribute('class', 'axis');
+      line.setAttribute('x1', left);
+      line.setAttribute('x2', width - right);
+      line.setAttribute('y1', yy);
+      line.setAttribute('y2', yy);
+      line.setAttribute('class', 'axis');
+      line.setAttribute('pointer-events', 'none');
       svg.appendChild(line);
+    }
+
+
+
+    let selectedIndex = -1;
+    for (let index = points.length - 1; index >= 0; index--) {
+      if (points[index].sampleCount > 0) { selectedIndex = index; break; }
+    }
+
+    const selectedValueLabel = document.createElementNS(svg.namespaceURI, 'text');
+    selectedValueLabel.setAttribute('class', 'selected-value');
+    selectedValueLabel.setAttribute('text-anchor', 'middle');
+    selectedValueLabel.setAttribute('visibility', 'hidden');
+    const valueForLabel = index => {
+      const value = values[index];
+      const barTop = value === null ? height - bottom - 2 : y(value);
+      // Keep the selected value in the reserved top lane, above even the tallest bar.
+      return Math.max(12, barTop - 12);
+    };
+
+    function describePoint(index) {
+      const point = points[index];
+      if (!point) return;
+      const date = new Date(point.at);
+      const dateLabel = result.range === 'day' || result.range === 'week'
+        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' + new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
+        : (result.range === 'halfyear'
+          ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions })
+          : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', ...timeZoneOptions })
+            : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions }));
+      const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
+      $('chart-detail-period').textContent = dateLabel;
+      $('chart-detail-energy').textContent = amount;
+      $('chart-detail-samples').textContent = 'Записей в архиве за интервал: ' + fmt(point.sampleCount, 0);
+      selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
+        (values[index] >= 1000 ? kwh(values[index]) : fmt(values[index], 0) + ' Wh');
+      const center = barCenterX(index);
+      const labelWidth = typeof selectedValueLabel.getComputedTextLength === 'function'
+        ? selectedValueLabel.getComputedTextLength()
+        : selectedValueLabel.textContent.length * 6;
+      const safeHalfWidth = labelWidth / 2;
+      selectedValueLabel.setAttribute('x', Math.max(8 + safeHalfWidth,
+        Math.min(width - 8 - safeHalfWidth, center)));
+      selectedValueLabel.setAttribute('y', valueForLabel(index));
+      selectedValueLabel.setAttribute('visibility', 'visible');
+      for (const bar of svg.querySelectorAll('.bar')) {
+        const selected = Number(bar.dataset.index) === index;
+        bar.classList.toggle('is-selected', selected);
+        bar.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      }
+      // Keep the date/time label and its bar in the same selection state.
+      for (const label of svg.querySelectorAll('.axis-label')) {
+        const selected = Number(label.dataset.index) === index;
+        label.classList.toggle('is-selected', selected);
+        label.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      }
+    }
+
+    points.forEach((point, index) => {
+      const center = barCenterX(index);
+      const value = values[index];
+      const barTop = value === null ? height - bottom - 2 : y(value);
+      const rect = document.createElementNS(svg.namespaceURI, 'rect');
+      rect.setAttribute('x', center - barWidth / 2);
+      rect.setAttribute('y', barTop);
+      rect.setAttribute('width', barWidth);
+      rect.setAttribute('height', Math.max(2, height - bottom - barTop));
+      rect.setAttribute('rx', '3');
+      rect.setAttribute('class', 'bar' + (value === null ? ' is-empty' : ''));
+      rect.setAttribute('role', 'button');
+      rect.setAttribute('tabindex', '0');
+      rect.setAttribute('data-index', String(index));
+      rect.setAttribute('aria-label', (value === null ? 'Нет данных' : kwh(value)) + ', ' +
+        new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
+      const title = document.createElementNS(svg.namespaceURI, 'title');
+      title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions) + ' · ' +
+        (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' записей';
+      rect.appendChild(title);
+      rect.addEventListener('click', () => describePoint(index));
+      rect.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          describePoint(index);
+        }
+      });
+      svg.appendChild(rect);
+    });
+    svg.appendChild(selectedValueLabel);
+
+    for (let index = 0; index < bucketCount; index += tickEvery) {
+      const point = points[index];
+      if (!point) continue;
       const label = document.createElementNS(svg.namespaceURI, 'text');
-      label.setAttribute('x', left - 8); label.setAttribute('y', yy + 4);
-      label.setAttribute('text-anchor', 'end'); label.setAttribute('class', 'chart-label');
-      label.textContent = fmt(max * (4 - i) / 4, 0);
+      const labelX = barCenterX(index);
+      // Position each rotated label in its own local coordinate system.
+      // Its origin is exactly the bar centerline for every chart range.
+      // Year labels are right-anchored, so lift their origin by half a font
+      // height to keep the visible gap from the bars equal to centered date/time labels.
+      const labelY = height - bottom + (result.range === 'year' ? 14 : 20);
+      label.setAttribute('x', '0');
+      label.setAttribute('y', '0');
+      const labelAnchor = result.range === 'year' ? 'end' : 'middle';
+      label.setAttribute('text-anchor', labelAnchor);
+      label.setAttribute('dominant-baseline', 'middle');
+      label.setAttribute('class', 'axis-label');
+      label.setAttribute('font-size', String(labelFontSize));
+      label.setAttribute('role', 'button');
+      label.setAttribute('tabindex', '0');
+      label.setAttribute('data-index', String(index));
+      label.setAttribute('aria-label', 'Выбрать интервал ' + new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
+      label.setAttribute('focusable', 'true');
+      label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');
+      const date = new Date(point.at);
+      const previousDate = index > 0
+        ? new Date(points[index - 1].at)
+        : new Date(date.getTime() - 60 * 60 * 1000);
+      label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));
+      const boundaryClass = window.TapoChartLayout.getAxisLabelClass(
+        date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));
+      if (boundaryClass) label.classList.add(boundaryClass);
+      label.addEventListener('click', () => describePoint(index));
+      label.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          describePoint(index);
+        }
+      });
       svg.appendChild(label);
     }
-    const poly = document.createElementNS(svg.namespaceURI, 'polyline');
-    poly.setAttribute('class', 'line');
-    poly.setAttribute('points', values.map((v, i) => x(i) + ',' + y(v)).join(' '));
-    svg.appendChild(poly);
-    const first = document.createElementNS(svg.namespaceURI, 'text');
-    first.setAttribute('x', left); first.setAttribute('y', height - 8); first.setAttribute('class', 'chart-label');
-    first.textContent = new Date(points[0].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    svg.appendChild(first);
-    const last = document.createElementNS(svg.namespaceURI, 'text');
-    last.setAttribute('x', width - right); last.setAttribute('y', height - 8); last.setAttribute('text-anchor', 'end'); last.setAttribute('class', 'chart-label');
-    last.textContent = new Date(points[points.length - 1].at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    svg.appendChild(last);
+    const axisTitle = document.createElementNS(svg.namespaceURI, 'text');
+    axisTitle.setAttribute('x', left); axisTitle.setAttribute('y', height - 7);
+    axisTitle.setAttribute('class', 'chart-label');
+    axisTitle.textContent = result.range === 'day' ? 'Время · часы' : 'Дата';
+    svg.appendChild(axisTitle);
+
     host.appendChild(svg);
+
+    // Keep only the Y-axis labels in the sticky overlay. Grid lines live
+    // in the full-width scrolling SVG above, so they cannot stop midway.
+    const axisOverlay = document.createElement('div');
+    axisOverlay.className = 'chart-y-axis-overlay';
+    const axisWidth = Math.max(1, left + (pointSpacing - barWidth) / 2);
+    axisOverlay.style.left = chartOffset + 'px';
+    axisOverlay.style.width = axisWidth + 'px';
+    axisOverlay.style.minWidth = axisWidth + 'px';
+    const axisSvg = document.createElementNS(svg.namespaceURI, 'svg');
+    axisSvg.setAttribute('viewBox', '0 0 ' + axisWidth + ' ' + height);
+    axisSvg.setAttribute('width', axisWidth);
+    axisSvg.setAttribute('height', height);
+    axisSvg.setAttribute('aria-hidden', 'true');
+    for (const value of yScale.ticks) {
+      const yy = height - bottom - value / max * plotHeight;
+      const label = document.createElementNS(svg.namespaceURI, 'text');
+      label.setAttribute('x', 8);
+      label.setAttribute('y', yy - 3);
+      label.setAttribute('text-anchor', 'start');
+      label.setAttribute('class', 'chart-label');
+      label.textContent = window.TapoChartLayout.formatYAxisTick(value);
+      axisSvg.appendChild(label);
+    }
+    axisOverlay.appendChild(axisSvg);
+    chartFrame.appendChild(axisOverlay);
+
+    viewport.dataset.timeZone = chartTimeZone || '';
+    viewport.dataset.pointCount = String(points.length);
+    viewport.dataset.plotStart = String(chartOffset + left);
+    viewport.dataset.plotWidth = String(plotWidth);
+    viewport.dataset.firstAt = String(result.startAt);
+    viewport.dataset.lastAt = String(result.endAt);
+    $('chart-latest').disabled = points.length === 0;
+    if (selectedIndex >= 0) describePoint(selectedIndex);
+    else {
+      $('chart-detail-period').textContent = 'Нет записей в выбранном периоде';
+      $('chart-detail-energy').textContent = '—';
+      $('chart-detail-samples').textContent = 'Выберите другой период или устройство.';
+      selectedValueLabel.setAttribute('visibility', 'hidden');
+    }
+    if (jumpToLatest || wasAtLatest) {
+      viewport.scrollLeft = viewport.scrollWidth;
+    } else {
+      viewport.scrollLeft = Math.min(previousScrollLeft, Math.max(0, viewport.scrollWidth - viewport.clientWidth));
+    }
+    updateChartPosition();
+  }
+
+  function updateChartPosition() {
+    const viewport = $('chart-viewport');
+    const count = Number(viewport.dataset.pointCount || 0);
+    if (!count) {
+      $('chart-position').textContent = 'Нет данных';
+      return;
+    }
+    const plotStart = Number(viewport.dataset.plotStart || 64);
+    const plotWidth = Math.max(1, Number(viewport.dataset.plotWidth || 1));
+    const firstAt = Number(viewport.dataset.firstAt);
+    const lastAt = Number(viewport.dataset.lastAt);
+    const firstRatio = Math.max(0, Math.min(1, (viewport.scrollLeft - plotStart) / plotWidth));
+    const lastRatio = Math.max(0, Math.min(1, (viewport.scrollLeft + viewport.clientWidth - plotStart) / plotWidth));
+    const first = new Date(firstAt + (lastAt - firstAt) * firstRatio);
+    const last = new Date(firstAt + (lastAt - firstAt) * lastRatio);
+    const atLatest = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 3;
+    const timeZone = viewport.dataset.timeZone;
+    const timeZoneOptions = timeZone ? { timeZone } : {};
+    $('chart-position').textContent = first.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }) + ' – ' +
+      last.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }) +
+      (atLatest ? ' · последние данные' : ' · прокрутите для продолжения');
   }
 
   async function refreshDashboard(loadHistory = false) {
@@ -173,7 +453,7 @@
     try {
       const data = await homebridge.request('/dashboard');
       renderDashboard(data);
-      if (loadHistory) await refreshHistory();
+      if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
     } finally {
@@ -181,29 +461,149 @@
     }
   }
 
-  async function refreshHistory() {
+  async function refreshHistory(jumpToLatest = false) {
     try {
       const result = await homebridge.request('/history', { range: $('period').value, deviceId: $('device-filter').value });
-      renderChart(result);
+      renderChart(result, jumpToLatest);
     } catch (error) {
       $('chart').textContent = 'Ошибка чтения истории: ' + error.message;
     }
   }
 
-  async function exportCsv() {
-    $('export').disabled = true;
+  async function refreshMaintenanceStatus() {
+    const host = $('maintenance-pending');
     try {
-      const result = await homebridge.request('/export', { range: $('period').value, deviceId: $('device-filter').value });
-      const blob = new Blob([result.csv], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url; link.download = result.filename || 'tapo-energy-history.csv';
-      document.body.appendChild(link); link.click(); link.remove();
-      URL.revokeObjectURL(url);
+      const result = await homebridge.request('/maintenance-status');
+      host.replaceChildren();
+      const active = (result.actions || []).filter(action => action.status !== 'idle');
+      if (!active.length) {
+        host.textContent = 'Нет ожидающих действий обслуживания.';
+      } else {
+        for (const action of active) {
+          const row = document.createElement('div');
+          row.className = 'd-flex flex-wrap align-items-center gap-2 mb-2';
+          const description = document.createElement('span');
+          description.textContent = action.label + ': ' + (action.status === 'processing'
+            ? 'выполняется — отменить уже нельзя.'
+            : 'ожидает следующего успешного опроса устройства.');
+          row.appendChild(description);
+          if (action.status === 'pending') {
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn btn-outline-danger btn-sm';
+            cancel.textContent = 'Отменить';
+            cancel.addEventListener('click', async () => {
+              cancel.disabled = true;
+              try {
+                const response = await homebridge.request('/cancel-maintenance', { action: action.id });
+                if (response.success) homebridge.toast.success(response.message || 'Действие отменено.');
+                else homebridge.toast.error(response.message || 'Не удалось отменить действие.');
+              } catch (error) {
+                homebridge.toast.error('Ошибка отмены: ' + error.message);
+              } finally {
+                await refreshMaintenanceStatus();
+              }
+            });
+            row.appendChild(cancel);
+          }
+          host.appendChild(row);
+        }
+      }
+      const completed = result.lastCompleted;
+      if (completed?.completedAt) {
+        const key = completed.action + ':' + completed.completedAt;
+        if (key !== lastMaintenanceResultKey) {
+          lastMaintenanceResultKey = key;
+          $('data-management-note').textContent = completed.label + ' выполнено: ' + new Date(completed.completedAt).toLocaleString('ru-RU') + '.';
+        }
+      }
     } catch (error) {
-      homebridge.toast.error('Не удалось экспортировать историю: ' + error.message);
+      host.textContent = 'Не удалось проверить состояние отложенных действий: ' + error.message;
+    }
+  }
+
+  async function runMaintenanceAction(buttonId, endpoint, confirmation, successText) {
+    if (!window.confirm(confirmation)) return;
+    const button = $(buttonId);
+    button.disabled = true;
+    try {
+      const result = await homebridge.request(endpoint);
+      homebridge.toast.success(result.message || successText);
+      message(successText, 'info');
+      await refreshMaintenanceStatus();
+    } catch (error) {
+      homebridge.toast.error('Не удалось выполнить действие: ' + error.message);
     } finally {
-      $('export').disabled = false;
+      button.disabled = false;
+    }
+  }
+
+  async function resetAccumulation() {
+    return runMaintenanceAction('reset-accumulation', '/reset-accumulation',
+      'Очистить локальный журнал интервалов? Накопленный Matter-счётчик не обнуляется и остаётся монотонным. Текущие показания Tapo продолжат учёт с новой точки.',
+      'Запрос на очистку интервалов принят. Накопленное значение счётчика Apple Home сохранится.');
+  }
+
+  async function clearHistory() {
+    return runMaintenanceAction('clear-history', '/clear-history',
+      'Удалить архив измерений и записи истории? Накопленные значения энергии останутся без изменений.',
+      'Запрос на очистку истории принят.');
+  }
+
+  async function deleteAllData() {
+    return runMaintenanceAction('delete-all-data', '/delete-all-data',
+      'Удалить историю, CSV-архив, снимок панели и кэш устройств? Накопленное значение Matter-счётчика и его идентичность сохранятся, чтобы счётчик Apple Home не уменьшился. Плагин останется установленным.',
+      'Запрос на удаление данных принят. После переустановки история не восстановится.');
+  }
+
+  function keepData() {
+    $('data-management-note').textContent = 'Данные не изменены. При удалении и последующей переустановке плагина они останутся в каталоге Homebridge.';
+    homebridge.toast.success('Данные оставлены без изменений');
+  }
+
+  async function exportCsv() {
+    const button = $('export');
+    const downloadHost = $('export-download');
+    button.disabled = true;
+    button.textContent = 'Подготовка…';
+    downloadHost.textContent = 'Получаем архив частями…';
+    try {
+      const range = $('period').value;
+      const deviceId = $('device-filter').value;
+      const chunks = [];
+      let offset = 0, exportAt = null;
+      let filename = 'tapo-energy-history.csv', done = false, pages = 0;
+      // Keep each Homebridge UI response small; long archives can exceed
+      // mobile clients' practical limit for a single JSON response.
+      while (!done) {
+        const result = await homebridge.request('/export', {
+          range, deviceId, offset, limit: 1500, now: exportAt,
+        });
+        if (!result || typeof result.csv !== 'string') throw new Error('Сервер вернул некорректную часть CSV-архива');
+        if (result.csv) chunks.push(result.csv);
+        if (result.filename) filename = result.filename;
+        if (exportAt === null && Number.isFinite(result.exportAt)) exportAt = result.exportAt;
+        const nextOffset = Number(result.nextOffset);
+        if (!Number.isSafeInteger(nextOffset) || nextOffset < offset || (!result.done && nextOffset === offset)) {
+          throw new Error('Не удалось продолжить выгрузку CSV-архива');
+        }
+        offset = nextOffset;
+        done = result.done === true;
+        if (++pages > 1000) throw new Error('Превышено допустимое число частей архива');
+      }
+      const csv = chunks.join('');
+      if (!csv.trim() || !csv.includes('Дата и время')) throw new Error('Архив не содержит записей для выбранного периода');
+      const prepared = await window.TapoCsvDownload.createLink(csv, filename);
+      if (exportDownloadCleanup) exportDownloadCleanup();
+      exportDownloadCleanup = prepared.cleanup;
+      downloadHost.replaceChildren(prepared.link);
+      homebridge.toast.success('Архив подготовлен. Нажмите «Скачать CSV-архив» под кнопкой экспорта.');
+    } catch (error) {
+      downloadHost.textContent = '';
+      homebridge.toast.error('Не удалось подготовить CSV-архив: ' + error.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Подготовить CSV';
     }
   }
 
@@ -240,10 +640,11 @@
         const label = document.createElement('label');
         label.className = definition.type === 'boolean' ? 'form-check-label' : 'form-label';
         label.textContent = definition.title || key;
-        const input = document.createElement('input');
+        const hasEnum = Array.isArray(definition.enum) && definition.enum.length > 0;
+        const input = document.createElement(hasEnum ? 'select' : 'input');
         input.id = 'tapo-setting-' + key;
         input.name = key;
-        input.className = definition.type === 'boolean' ? 'form-check-input' : 'form-control';
+        input.className = definition.type === 'boolean' ? 'form-check-input' : (hasEnum ? 'form-select' : 'form-control');
         const value = Object.prototype.hasOwnProperty.call(original, key) ? original[key] : definition.default;
         if (definition.type === 'boolean') {
           input.type = 'checkbox';
@@ -251,11 +652,21 @@
           label.htmlFor = input.id;
           group.append(input, label);
         } else {
-          input.type = definition.format === 'password' ? 'password' : (definition.type === 'integer' || definition.type === 'number' ? 'number' : 'text');
-          if (input.type === 'number') {
-            input.step = definition.type === 'integer' ? '1' : 'any';
-            if (Number.isFinite(definition.minimum)) input.min = String(definition.minimum);
-            if (Number.isFinite(definition.maximum)) input.max = String(definition.maximum);
+          if (hasEnum) {
+            definition.enum.forEach((optionValue, index) => {
+              const option = document.createElement('option');
+              option.value = String(optionValue);
+              option.textContent = Array.isArray(definition.enumNames) && definition.enumNames[index]
+                ? definition.enumNames[index] : String(optionValue || 'Автоматически');
+              input.appendChild(option);
+            });
+          } else {
+            input.type = definition.format === 'password' ? 'password' : (definition.type === 'integer' || definition.type === 'number' ? 'number' : 'text');
+            if (input.type === 'number') {
+              input.step = definition.type === 'integer' ? '1' : 'any';
+              if (Number.isFinite(definition.minimum)) input.min = String(definition.minimum);
+              if (Number.isFinite(definition.maximum)) input.max = String(definition.maximum);
+            }
           }
           input.value = value === undefined || value === null ? '' : String(value);
           input.required = (pluginSchema.schema.required || []).includes(key) || definition.required === true;
@@ -318,15 +729,38 @@
   }
 
   $('refresh').addEventListener('click', () => refreshDashboard(true));
-  $('period').addEventListener('change', refreshHistory);
-  $('device-filter').addEventListener('change', refreshHistory);
+  $('period').addEventListener('change', () => refreshHistory(true));
+  $('device-filter').addEventListener('change', () => refreshHistory(true));
+  $('chart-viewport').addEventListener('scroll', updateChartPosition, { passive: true });
+  $('chart-latest').addEventListener('click', () => {
+    $('chart-viewport').scrollTo({ left: $('chart-viewport').scrollWidth, behavior: 'smooth' });
+  });
   $('export').addEventListener('click', exportCsv);
+  $('reset-accumulation').addEventListener('click', resetAccumulation);
+  $('clear-history').addEventListener('click', clearHistory);
+  $('delete-all-data').addEventListener('click', deleteAllData);
+  $('keep-data').addEventListener('click', keepData);
 
-  homebridge.addEventListener('ready', () => {
+
+  homebridge.addEventListener('ready', async () => {
     renderSettingsForm();
     refreshDashboard(true);
+    refreshMaintenanceStatus();
     setInterval(() => refreshDashboard(false), 15000);
-    setInterval(refreshHistory, 300000);
+    setInterval(refreshMaintenanceStatus, 5000);
+    // Refresh only the chart at the same cadence as the plugin's Tapo polling.
+    // This reads the existing setting; it does not change the plugin poller.
+    let pollSeconds = 30;
+    try {
+      const blocks = await homebridge.getPluginConfig();
+      const config = (Array.isArray(blocks) ? blocks : [])
+        .find(block => block && block.platform === 'TapoEnergy');
+      const configured = Number(config?.pollSeconds);
+      if (Number.isFinite(configured) && configured >= 10 && configured <= 600) {
+        pollSeconds = configured;
+      }
+    } catch {}
+    setInterval(refreshHistory, pollSeconds * 1000);
   });
 })();
 </script>
