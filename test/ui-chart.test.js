@@ -146,7 +146,7 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes('.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}'));
-  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:9px}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:9px}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
   assert.ok(html.includes("const labelY = height - bottom + 10;"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
