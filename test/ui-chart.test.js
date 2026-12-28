@@ -64,7 +64,7 @@ test('all history ranges use the same compact spacing and bar width', () => {
     assert.equal(x.barWidth, 17);
   }
   const year = getChartLayout('year', 900, 50);
-  assert.equal(year.bottom, 116);
+  assert.equal(year.bottom, 84);\n  assert.equal(year.width, 900);\n  assert.ok(year.pointSpacing > 20);
   assert.equal(year.labelFontSize, 12);
 });
 
@@ -156,7 +156,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart-viewport{width:100%;max-width:100%;min-height:300px;'));
   assert.ok(html.includes('#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}'));
   assert.ok(html.includes('const chartTimeZone = result.timeZone || dashboard?.timeZone || undefined;'));
-  assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
+  assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-accent);'));\n  assert.ok(html.includes('#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754);stroke:var(--tapo-chart-accent);stroke-width:1.25}'));\n  assert.ok(html.includes('stroke-width:2px;stroke-linejoin:round;pointer-events:none}'));\n  assert.ok(!html.includes('\\\\n#chart .axis-label.is-month-boundary'));
   assert.ok(html.includes("const labelY = height - bottom + 12;"));
   assert.ok(html.includes("return Math.max(12, barTop - 12);"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
