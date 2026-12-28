@@ -6,6 +6,9 @@
       day: { bucketCount: 24, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
       week: { bucketCount: 7, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
       month: { bucketCount: 30, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
+      quarter: { bucketCount: 90, pointSpacing: 24, barWidth: 12, labelFontSize: 9, tickEvery: 3 },
+      halfyear: { bucketCount: 180, pointSpacing: 20, barWidth: 10, labelFontSize: 9, tickEvery: 7 },
+      year: { bucketCount: 365, pointSpacing: 18, barWidth: 9, labelFontSize: 8, tickEvery: 14 },
     };
     const selected = settings[range] || settings.day;
     // The label lane is content-sized: 8px frame inset + measured label + 8px bar gap.
