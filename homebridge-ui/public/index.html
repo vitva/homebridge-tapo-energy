@@ -91,7 +91,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .axis{stroke:var(--tapo-chart-text);stroke-opacity:.22;stroke-width:1}
 #chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}
 #chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
-#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label:focus{font-weight:700;text-decoration:underline}
+#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label.is-selected{fill:var(--tapo-chart-accent)!important;font-weight:700}#chart .axis-label:focus{font-weight:700;text-decoration:none}
 #chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}
 #chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}
 #chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
@@ -284,8 +284,15 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       selectedValueLabel.setAttribute('y', valueForLabel(index));
       selectedValueLabel.setAttribute('visibility', 'visible');
       for (const bar of svg.querySelectorAll('.bar')) {
-        bar.classList.toggle('is-selected', Number(bar.dataset.index) === index);
-        bar.setAttribute('aria-pressed', Number(bar.dataset.index) === index ? 'true' : 'false');
+        const selected = Number(bar.dataset.index) === index;
+        bar.classList.toggle('is-selected', selected);
+        bar.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      }
+      // Keep the date/time label and its bar in the same selection state.
+      for (const label of svg.querySelectorAll('.axis-label')) {
+        const selected = Number(label.dataset.index) === index;
+        label.classList.toggle('is-selected', selected);
+        label.setAttribute('aria-pressed', selected ? 'true' : 'false');
       }
     }
 
