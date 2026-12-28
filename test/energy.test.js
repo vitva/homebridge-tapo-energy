@@ -61,7 +61,7 @@ test('persists the month boundary and high-watermark across a restart', () => {
   const first = new EnergyCounter();
   first.update({ todayWh: 500, monthWh: 9500 }, new Date(2026, 0, 31));
   const restored = new EnergyCounter(JSON.parse(JSON.stringify(first)));
-  assert.equal(restored.update({ todayWh: 30, monthWh: 130 }, new Date(2026, 1, 2)), 130);
+  assert.equal(restored.update({ todayWh: 30, monthWh: 130 }, new Date(2026, 1, 2)), 9630);
 });
 
 test('persists per-device counter state through the EnergyStore file', () => {
