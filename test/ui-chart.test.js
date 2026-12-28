@@ -148,21 +148,24 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}'));
   assert.match(html, /measureContext\.font = '12px ' \+ labelFontFamily;/);
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
-  assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-chart-label-outline:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-value-orange:#d97706;--tapo-value-outline:#000}'));
-  assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe;--tapo-value-orange:#ffb74d;--tapo-value-outline:#fff}'));
+  assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-value-orange:#d97706}'));
+  assert.ok(!html.includes('--tapo-value-outline'));
+  assert.ok(!html.includes('-webkit-text-stroke'));
+  assert.ok(!html.includes('paint-order:stroke'));
+  assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe;--tapo-value-orange:#ffb74d}'));
   assert.ok(html.includes('.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}'));
-  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit}'));
   assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart-viewport{width:100%;max-width:100%;min-height:300px;'));
   assert.ok(html.includes('#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}'));
   assert.ok(html.includes('const chartTimeZone = result.timeZone || dashboard?.timeZone || undefined;'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-value-orange);'));
-  assert.ok(html.includes('#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-value-orange)!important;'));
+  assert.ok(html.includes('#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-value-orange)!important}'));
   assert.ok(html.includes('date, result.range, timeZoneOptions, previousDate, new Date(point.endAt)'));
   assert.ok(html.includes('#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754);stroke:var(--tapo-chart-accent);stroke-width:1.25}'));
-  assert.ok(html.includes('stroke-width:1px;stroke-linejoin:round;pointer-events:none}'));
+  assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-value-orange);font-size:12px;font-weight:700;pointer-events:none}'));
   assert.ok(html.includes('#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}\n#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}'));
   assert.ok(html.includes("const labelY = height - bottom + 12;"));
   assert.ok(html.includes("return Math.max(12, barTop - 12);"));
@@ -170,7 +173,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
   assert.ok(html.includes("result.range === 'halfyear'"));
-  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);"));
+  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));"));
   assert.ok(html.includes(": new Date(date.getTime() - 60 * 60 * 1000);"));
   assert.ok(html.includes("window.TapoChartLayout.getAxisLabelClass("));
   assert.ok(html.includes("label.classList.add(boundaryClass)"));
@@ -178,7 +181,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}'));
   assert.ok(html.includes("viewport.dataset.timeZone = chartTimeZone || '';"));
   assert.ok(html.includes("title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions)"));
-  assert.ok(html.includes("window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate)"));
+  assert.ok(html.includes("window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt))"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
 
@@ -199,5 +202,5 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
   assert.ok(html.includes("const labelY = height - bottom + 12;"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
-  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);"));
+  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));"));
 });

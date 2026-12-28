@@ -76,8 +76,8 @@
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
 #chart{position:relative}
 #chart svg{display:block;height:300px;max-width:none}
-:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-value-orange:#d97706;--tapo-value-outline:#000}
-body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe;--tapo-value-orange:#ffb74d;--tapo-value-outline:#fff}
+:root{--tapo-chart-text:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-value-orange:#d97706}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe;--tapo-value-orange:#ffb74d}
 /* Apply readable theme-aware secondary text throughout the entire plugin card,
    including dashboard captions, table helpers, maintenance messages and settings. */
 .container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}
@@ -91,7 +91,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .axis{stroke:var(--tapo-chart-text);stroke-opacity:.22;stroke-width:1}
 #chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}
 #chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
-#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
+#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit}
 #chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}
 #chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}
 #chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
@@ -107,8 +107,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 .chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
 #chart-detail-period{font-weight:600}
 #chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}
-#chart .selected-value{fill:var(--tapo-value-orange);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--tapo-value-outline);stroke-width:1px;stroke-linejoin:round;pointer-events:none}
-#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-value-orange)!important;-webkit-text-stroke:.2px var(--tapo-value-outline);text-shadow:0 0 .25px var(--tapo-value-outline)}
+#chart .selected-value{fill:var(--tapo-value-orange);font-size:12px;font-weight:700;pointer-events:none}
+#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-value-orange)!important}
 #chart-position{min-height:1.25rem}
 #chart-latest{white-space:nowrap}
 #chart-position{min-height:1.25rem}
@@ -336,7 +336,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const previousDate = index > 0
         ? new Date(points[index - 1].at)
         : new Date(date.getTime() - 60 * 60 * 1000);
-      label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);
+      label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));
       const boundaryClass = window.TapoChartLayout.getAxisLabelClass(
         date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));
       if (boundaryClass) label.classList.add(boundaryClass);

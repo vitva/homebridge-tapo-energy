@@ -37,6 +37,8 @@ test('six-month weekly labels mark the week containing a month transition', () =
   const before = at('2026-12-28T00:00:00.000Z'), weekEnd = at('2027-01-04T00:00:00.000Z');
   const next = at('2027-01-04T00:00:00.000Z'), nextEnd = at('2027-01-11T00:00:00.000Z');
   assert.equal(getAxisLabelClass(before, 'halfyear', zone, null, weekEnd), 'is-month-boundary');
+  assert.equal(formatAxisLabel(before, 'halfyear', zone, null, weekEnd), '01.01');
+  assert.equal(formatAxisLabel(next, 'halfyear', zone, null, nextEnd), '04.01');
   assert.equal(getAxisLabelClass(next, 'halfyear', zone, null, nextEnd), '');
   assert.equal(getAxisLabelClass(at('2027-01-01T00:00:00.000Z'), 'halfyear', zone, null, at('2027-01-08T00:00:00.000Z')), 'is-month-boundary');
   assert.equal(isPeriodBoundary(at('2026-12-01T00:00:00.000Z'), 'year', zone), false);
