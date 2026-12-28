@@ -11,12 +11,12 @@ test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   assert.equal(x.bucketCount, 24);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 9);
+  assert.equal(x.labelFontSize, 11);
   assert.equal(x.tickEvery, 1);
   assert.equal(x.left, 64.5); // measured Y-axis lane only; no added value-label gutter
   assert.equal(x.right, 8);
-  assert.equal(x.top, 20);
-  assert.equal(x.bottom, 76);
+  assert.equal(x.top, 38);
+  assert.equal(x.bottom, 84);
   assert.ok(x.width >= 540);
   assert.ok(x.visiblePoints >= 20);
 });
@@ -63,7 +63,7 @@ test('all history ranges use the same compact spacing and bar width', () => {
   }
   const year = getChartLayout('year', 900, 50);
   assert.equal(year.bottom, 116);
-  assert.equal(year.labelFontSize, 9);
+  assert.equal(year.labelFontSize, 11);
 });
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
@@ -139,21 +139,21 @@ test('Y-axis label lane grows only to the measured label width without added edg
 });
 
 
-test('Y-axis tick labels use 11px for both rendering and width measurement', () => {
+test('chart axis labels use enlarged consistent fonts and a shared bottom baseline', () => {
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
-  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:11px}'));
+  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}'));
   assert.match(html, /measureContext\.font = '11px ' \+ labelFontFamily;/);
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
   assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a}'));
   assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc}'));
   assert.ok(html.includes('.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
-  assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}'));
-  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:9px}'));
+  assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:11px}'));
   assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
-  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 26 : 28);"));
-  assert.ok(html.includes("label.setAttribute('transform', 'rotate(' + (result.range === 'year' ? 90 : -90) + ' ' + labelX + ' ' + labelY + ')');"));
+  assert.ok(html.includes("const labelY = height - bottom + 12;"));
+  assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
   assert.ok(html.includes("result.range === 'halfyear'"));
@@ -176,6 +176,6 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
   ]);
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
   assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 26 : 28);"));
-  assert.ok(html.includes("rotate(' + (result.range === 'year' ? 90 : -90)"));
+  assert.ok(html.includes("rotate(-90 ' + labelX + ' ' + labelY + ')'));
   assert.ok(html.includes("result.range === 'year'\n        ? window.TapoChartLayout.formatYearMonthLabel(date, timeZoneOptions)"));
 });
