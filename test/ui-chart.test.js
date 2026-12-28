@@ -178,9 +178,12 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("const labelX = barCenterX(index);"));
   assert.ok(html.includes("const center = barCenterX(index);"));
   assert.ok(html.includes("const labelY = height - bottom + 20;"));
+  assert.ok(html.includes("label.setAttribute('x', '0');"));
+  assert.ok(html.includes("label.setAttribute('y', '0');"));
   assert.ok(html.includes("label.setAttribute('text-anchor', 'middle');"));
+  assert.ok(html.includes("label.setAttribute('dominant-baseline', 'middle');"));
   assert.ok(html.includes("return Math.max(12, barTop - 12);"));
-  assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
+  assert.ok(html.includes("label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');"));
   assert.ok(html.includes("#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}"));
   assert.ok(html.includes("label.setAttribute('role', 'button');"));
   assert.ok(html.includes("label.setAttribute('tabindex', '0');"));
@@ -223,7 +226,7 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
   assert.ok(html.includes("const center = barCenterX(index);"));
   assert.ok(html.includes("const labelY = height - bottom + 20;"));
   assert.ok(html.includes("label.setAttribute('text-anchor', 'middle');"));
-  assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
+  assert.ok(html.includes("label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');"));
   assert.ok(html.includes("#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}"));
   assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt));"));
 });

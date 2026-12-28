@@ -119,6 +119,9 @@
     const monthStart = values.day === '01' &&
       (!hourly || (previous && (previous.month !== values.month || previous.year !== values.year)));
     if (monthStart) return 'is-month-boundary';
+    // In the 24-hour view, the date label marks the local midnight boundary
+    // in orange, just like ordinary day changes in the seven-day view.
+    if (range === 'day' && hourly) return 'is-week-boundary';
     // The seven-day view intentionally marks every local day boundary orange.
     if (range === 'week') return 'is-week-boundary';
     if (values.weekday === 'Mon') return 'is-week-boundary';

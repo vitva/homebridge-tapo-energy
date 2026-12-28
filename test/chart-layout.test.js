@@ -51,8 +51,13 @@ test('six-month weekly labels mark the interval containing the first local day o
   assert.equal(isPeriodBoundary(at('2026-12-01T00:00:00.000Z'), 'year', zone), false);
 });
 
-test('24-hour chart does not mark hourly labels as week or month boundaries', () => {
-  assert.equal(isPeriodBoundary(at('2026-12-28T00:00:00.000Z'), 'day', zone), false);
+test('24-hour chart marks each local midnight date label orange and month starts blue', () => {
+  const before = at('2026-12-28T22:00:00.000Z');
+  const ordinaryMidnight = at('2026-12-28T23:00:00.000Z'); // 00:00 on Dec 29 in Berlin
+  const monthStart = at('2026-12-31T23:00:00.000Z'); // 00:00 on Jan 1 in Berlin
+  assert.equal(getAxisLabelClass(ordinaryMidnight, 'day', zone, before), 'is-week-boundary');
+  assert.equal(isPeriodBoundary(ordinaryMidnight, 'day', zone, before), true);
+  assert.equal(getAxisLabelClass(monthStart, 'day', zone, at('2026-12-31T22:00:00.000Z')), 'is-month-boundary');
 });
 
 test('hourly day-boundary labels work in half-hour offset timezones', () => {

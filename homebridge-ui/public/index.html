@@ -334,12 +334,13 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!point) continue;
       const label = document.createElementNS(svg.namespaceURI, 'text');
       const labelX = barCenterX(index);
-      // Center the rotated label on the same vertical line as its bar, with
-      // enough clearance below the plot baseline.
+      // Position each rotated label in its own local coordinate system.
+      // Its origin is exactly the bar centerline for every chart range.
       const labelY = height - bottom + 20;
-      label.setAttribute('x', labelX);
-      label.setAttribute('y', labelY);
+      label.setAttribute('x', '0');
+      label.setAttribute('y', '0');
       label.setAttribute('text-anchor', 'middle');
+      label.setAttribute('dominant-baseline', 'middle');
       label.setAttribute('class', 'axis-label');
       label.setAttribute('font-size', String(labelFontSize));
       label.setAttribute('role', 'button');
@@ -347,7 +348,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       label.setAttribute('data-index', String(index));
       label.setAttribute('aria-label', 'Выбрать интервал ' + new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
       label.setAttribute('focusable', 'true');
-      label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');
+      label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');
       const date = new Date(point.at);
       const previousDate = index > 0
         ? new Date(points[index - 1].at)
