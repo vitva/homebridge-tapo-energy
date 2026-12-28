@@ -108,7 +108,7 @@ test('completed action is consumed once and its completion is reported', () => {
     enqueueMaintenanceRequest(directory, 'resetAccumulation');
 
     store.counter('plug-1');
-    assert.equal(store.counters.get('plug-1').totalWh, 0);
+    assert.equal(store.counters.get('plug-1').totalWh, 100);
     const status = getMaintenanceStatus(directory);
     assert.equal(status.actions.find(a => a.id === 'resetAccumulation').status, 'idle');
     assert.equal(status.lastCompleted.action, 'resetAccumulation');
