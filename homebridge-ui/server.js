@@ -54,7 +54,7 @@ function parseCsvLine(line) {
 
     requestAccumulationReset() {
       queueMaintenanceRequest(this.directory, 'resetAccumulation');
-      return { success: true, message: 'Сброс накоплений будет применён при следующем успешном опросе устройства.' };
+      return { success: true, message: 'Локальный журнал интервалов будет очищен при следующем успешном опросе; накопленный Matter-счётчик сохранится.' };
     }
 
     requestHistoryClear() {
@@ -64,7 +64,7 @@ function parseCsvLine(line) {
 
     requestDeleteAllData() {
       queueMaintenanceRequest(this.directory, 'deleteAllData');
-      return { success: true, message: 'Удаление сохранённых данных будет применено при следующем успешном опросе устройства.' };
+      return { success: true, message: 'История и кэш будут удалены при следующем успешном опросе; накопленный Matter-счётчик сохранится.' };
     }
 
     getMaintenanceStatus() {
