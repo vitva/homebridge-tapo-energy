@@ -17,9 +17,9 @@ test('builds a 24-hour chart from hourly interval deltas without reading CSV sam
   assert.equal(result.points.length, 24);
 });
 
-test('supports weekly 60-day, 90-day and 180-day ranges and monthly yearly history', () => {
+test('supports daily 60-day and 90-day ranges, weekly 180-day and monthly yearly history', () => {
   const now = Date.parse('2026-12-28T12:30:00.000Z');
-  for (const [range, count] of [['sixty', 9], ['quarter', 13], ['halfyear', 26], ['year', 12]]) {
+  for (const [range, count] of [['sixty', 60], ['quarter', 90], ['halfyear', 26], ['year', 12]]) {
     const result = buildHistoryFromIntervals([
       { deviceId: 'plug-a', end: new Date(now - 1000).toISOString(), wh: 1.25 },
     ], { range, now });
@@ -27,6 +27,8 @@ test('supports weekly 60-day, 90-day and 180-day ranges and monthly yearly histo
     assert.equal(result.energyWh, 1.25);
     assert.equal(result.points.at(-1).energyWh, 1.25);
     assert.equal(result.points.at(-1).endAt > result.points.at(-1).at, true);
+    if (range === 'sixty' || range === 'quarter') assert.equal(result.bucketMs, 86400000);
+    if (range === 'halfyear') assert.equal(result.points[1].at - result.points[0].at, 7 * 86400000);
   }
 });
 
