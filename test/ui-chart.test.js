@@ -37,7 +37,7 @@ test('30-day chart uses uniform compact bars and daily labels', () => {
   assert.equal(x.bucketCount, 30);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 9);
+  assert.equal(x.labelFontSize, 11);
   assert.equal(x.tickEvery, 1);
   assert.ok(x.width >= 650);
   assert.ok(x.visiblePoints >= 20);
@@ -175,7 +175,7 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
     'июль', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.',
   ]);
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
-  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 26 : 28);"));
+  assert.ok(html.includes("const labelY = height - bottom + 12;"));
   assert.ok(html.includes("rotate(-90 ' + labelX + ' ' + labelY + ')'));
   assert.ok(html.includes("result.range === 'year'\n        ? window.TapoChartLayout.formatYearMonthLabel(date, timeZoneOptions)"));
 });
