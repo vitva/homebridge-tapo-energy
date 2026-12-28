@@ -73,16 +73,13 @@ test('server history endpoint reads the release CSV archive and export uses form
 test('export UI delegates the actual save to the platform-compatible downloader', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
   assert.ok(html.includes('<script src="csv-download.js"></script>'));
-  assert.ok(html.includes('await window.TapoCsvDownload.download(result.csv'));
+  assert.ok(html.includes('await window.TapoCsvDownload.createLink('));
 });
 
-test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', async () => {
-  const { download } = require('../homebridge-ui/public/csv-download');
+test('CSV downloader prepares an iOS data link and waits for a real user tap', async () => {
+  const { createLink } = require('../homebridge-ui/public/csv-download');
   const clicks = [];
-  const appended = [];
-  const scheduled = [];
   const fakeWindow = {
-    setTimeout(callback) { scheduled.push(callback); },
     navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_4 like Mac OS X) AppleWebKit/605.1.15' },
     Blob: class { constructor(parts, options) { this.parts = parts; this.type = options.type; } },
     FileReader: class {
@@ -92,37 +89,46 @@ test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', 
       }
     },
     document: {
-      body: { appendChild(node) { appended.push(node); } },
-      createElement() { return { click() { clicks.push({ href: this.href, download: this.download }); }, remove() { this.removed = true; } }; },
+      createElement() {
+        return {
+          click() { clicks.push({ href: this.href, download: this.download }); },
+          remove() { this.removed = true; },
+        };
+      },
     },
-    URL: { createObjectURL() { throw new Error('Blob URL must not be used on iOS'); } },
   };
-  await download('Дата;Энергия\\n25.12.2026;123', 'tapo-energy-day.csv', fakeWindow);
-  assert.equal(clicks.length, 1);
+  const prepared = await createLink('Дата;Энергия\\n25.12.2026;123', 'tapo-energy-day.csv', fakeWindow);
+  assert.equal(clicks.length, 0, 'preparing the archive must not rely on a synthetic click');
+  assert.equal(prepared.link.download, 'tapo-energy-day.csv');
+  assert.equal(prepared.link.textContent, 'Скачать CSV-архив');
+  assert.ok(prepared.link.href.startsWith('data:text/csv;charset=utf-8;base64,'));
+  const decoded = Buffer.from(prepared.link.href.split(',')[1], 'base64').toString('utf8');
+  assert.ok(decoded.startsWith('\\uFEFF'), 'CSV must start with a real UTF-8 BOM');
+  prepared.link.click();
+  assert.equal(clicks.length, 1, 'the actual anchor is activated by the user');
   assert.equal(clicks[0].download, 'tapo-energy-day.csv');
-  assert.ok(clicks[0].href.startsWith('data:text/csv;charset=utf-8;base64,'));
-  const decoded = Buffer.from(clicks[0].href.split(',')[1], 'base64').toString('utf8');
-  assert.ok(decoded.startsWith('\uFEFF'), 'CSV must start with a real UTF-8 BOM');
-  assert.equal(appended.length, 1);
-  assert.equal(scheduled.length, 1, 'iOS link removal must be deferred after click');
-  scheduled[0]();
+  prepared.cleanup();
+  assert.equal(prepared.link.removed, true);
 });
 
-test('CSV downloader retains Blob URL download on desktop browsers', async () => {
-  const { download } = require('../homebridge-ui/public/csv-download');
-  const clicks = [];
+test('CSV downloader prepares a Blob URL on desktop and revokes it on cleanup', async () => {
+  const { createLink } = require('../homebridge-ui/public/csv-download');
   const revoked = [];
   const fakeWindow = {
     navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36' },
     Blob: class { constructor(parts, options) { this.parts = parts; this.type = options.type; } },
     document: {
-      body: { appendChild() {} },
-      createElement() { return { click() { clicks.push({ href: this.href, download: this.download }); }, remove() {} }; },
+      createElement() { return { remove() { this.removed = true; } }; },
     },
-    URL: { createObjectURL() { return 'blob:csv-test'; }, revokeObjectURL(url) { revoked.push(url); } },
-    setTimeout(callback) { callback(); },
+    URL: {
+      createObjectURL() { return 'blob:csv-test'; },
+      revokeObjectURL(url) { revoked.push(url); },
+    },
   };
-  await download('energy', 'tapo-energy-day.csv', fakeWindow);
-  assert.deepEqual(clicks, [{ href: 'blob:csv-test', download: 'tapo-energy-day.csv' }]);
+  const prepared = await createLink('energy', 'tapo-energy-day.csv', fakeWindow);
+  assert.equal(prepared.link.href, 'blob:csv-test');
+  assert.equal(prepared.link.download, 'tapo-energy-day.csv');
+  prepared.cleanup();
   assert.deepEqual(revoked, ['blob:csv-test']);
+  assert.equal(prepared.link.removed, true);
 });
