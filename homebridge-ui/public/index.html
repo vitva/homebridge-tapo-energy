@@ -10,7 +10,7 @@
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
     <div class="d-flex flex-wrap gap-2 mb-3 energy-actions">
-      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сброс накоплений</button>
+      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал учёта</button>
       <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
     </div>
     <div class="row g-3 mb-4">
@@ -478,8 +478,8 @@
 
   async function resetAccumulation() {
     return runMaintenanceAction('reset-accumulation', '/reset-accumulation',
-      'Обнулить накопленную энергию? История измерений останется. Текущие показания Tapo сохранятся как новая базовая точка.',
-      'Запрос на сброс накоплений принят.');
+      'Очистить локальный журнал интервалов? Накопленный Matter-счётчик не обнуляется и остаётся монотонным. Текущие показания Tapo продолжат учёт с новой точки.',
+      'Запрос на очистку интервалов принят. Накопленное значение счётчика Apple Home сохранится.');
   }
 
   async function clearHistory() {
@@ -490,7 +490,7 @@
 
   async function deleteAllData() {
     return runMaintenanceAction('delete-all-data', '/delete-all-data',
-      'Удалить ВСЕ сохранённые данные Tapo Energy: накопления, историю, архив CSV, снимок панели и кэш устройств? Плагин останется установленным. Отменить запрос можно до начала выполнения.',
+      'Удалить историю, CSV-архив, снимок панели и кэш устройств? Накопленное значение Matter-счётчика и его идентичность сохранятся, чтобы счётчик Apple Home не уменьшился. Плагин останется установленным.',
       'Запрос на удаление данных принят. После переустановки история не восстановится.');
   }
 
