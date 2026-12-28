@@ -1,52 +1,44 @@
 'use strict';
-// Fixed bucket geometry for hourly and daily energy-consumption bars.
+// Compact, evenly spaced bars. Every bucket gets a label; vertical labels prevent collisions.
 (function (root) {
   function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
-      day: { bucketCount: 24, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
-      week: { bucketCount: 7, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
-      month: { bucketCount: 30, pointSpacing: 38, barWidth: 17, labelFontSize: 10, tickEvery: 1 },
+      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 8 },
+      week: { bucketCount: 168, tickEvery: 1, labelFontSize: 8 },
+      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 8 },
+      sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 8 },
+      quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 8 },
+      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 8 },
+      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 8 },
     };
     const selected = settings[range] || settings.day;
-    // The label lane is content-sized: 8px frame inset + measured label + 8px bar gap.
-    // `left` is the grid origin; the first bar begins half the unused bucket width later.
-    const barInset = (selected.pointSpacing - selected.barWidth) / 2;
-    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
-    // Reserve a dedicated bottom lane for date ticks and the axis caption.
-    // Bars end above the labels instead of extending behind them.
-    const right = 8, top = 8, bottom = 40;
-    const lastBarRight = left + (selected.bucketCount - 1) * selected.pointSpacing +
-      selected.pointSpacing / 2 + selected.barWidth / 2;
-    const contentWidth = lastBarRight + right;
-    // Keep the frame tight to the last bar; the renderer centers it when it fits the viewport.
-    const width = contentWidth;
+    const pointSpacing = 20, barWidth = 17;
+    const barInset = (pointSpacing - barWidth) / 2;
+    const valueLabelGutter = 48;
+    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset) + valueLabelGutter;
+    const right = 56, top = 20, bottom = 64, height = 300;
+    const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing + pointSpacing / 2 + barWidth / 2;
+    const width = lastBarRight + right;
     return {
-      width, height: 300, left, right, top, bottom,
-      tickEvery: selected.tickEvery,
-      pointSpacing: selected.pointSpacing,
-      barWidth: selected.barWidth,
-      labelFontSize: selected.labelFontSize,
-      bucketCount: selected.bucketCount,
-      visiblePoints: Math.max(1, Math.floor((viewportWidth - left - right) / selected.pointSpacing)),
+      width, height, left, right, top, bottom,
+      tickEvery: selected.tickEvery, pointSpacing, barWidth,
+      labelFontSize: selected.labelFontSize, bucketCount: selected.bucketCount,
+      visiblePoints: Math.max(1, Math.floor((viewportWidth - left - right) / pointSpacing)),
     };
   }
   function getYAxisScale(maxValue) {
     const safeMax = Number.isFinite(maxValue) && maxValue > 0 ? maxValue : 1;
-    const rawStep = safeMax / 4;
-    const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const rawStep = safeMax / 4, magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
     const normalized = rawStep / magnitude;
     const nice = [1, 2, 2.5, 5, 10].find(candidate => candidate >= normalized) || 10;
-    const step = nice * magnitude;
-    const max = step * 4;
+    const step = nice * magnitude, max = step * 4;
     return { min: 0, max, step, ticks: [0, 1, 2, 3, 4].map(index => index * step) };
   }
-
   function formatYAxisTick(value) {
     const amount = value >= 1000 ? value / 1000 : value;
     const suffix = value >= 1000 ? ' kWh' : ' Wh';
     return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(amount) + suffix;
   }
-
   const api = { getChartLayout, getYAxisScale, formatYAxisTick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TapoChartLayout = api;

@@ -10,7 +10,7 @@
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
     <div class="d-flex flex-wrap gap-2 mb-3 energy-actions">
-      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал учёта</button>
+      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал</button>
       <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
     </div>
     <div class="row g-3 mb-4">
@@ -23,23 +23,22 @@
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
       <div><h5 class="mb-1">История потребления</h5><div class="small text-muted" id="history-summary">—</div></div>
       <div class="d-flex flex-wrap gap-2">
-        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option></select></div>
+        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option><option value="sixty">60 дней</option><option value="quarter">90 дней</option><option value="halfyear">6 месяцев</option><option value="year">1 год</option></select></div>
         <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Вся установка</option></select></div>
         <div><label class="form-label small mb-1">&nbsp;</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Экспорт накоплений CSV</button></div>
       </div>
     </div>
     <div class="card mb-4"><div class="card-body">
-      <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div><button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button></div>
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-navigation">
         <span class="small text-muted" id="chart-position" aria-live="polite">—</span>
-        <button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button>
       </div>
       <div id="chart-frame">
         <div id="chart-viewport" tabindex="0" role="region" aria-label="Прокручиваемый график истории потребления">
           <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
         </div>
       </div>
-      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа — почасовое потребление; 7 и 30 дней — потребление за каждый день. На телефоне график можно прокручивать по горизонтали.</div>
+      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
@@ -77,24 +76,30 @@
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
 #chart{position:relative}
 #chart svg{display:block;height:300px;max-width:none}
-#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:var(--bs-body-bg,#fff)}
+:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff}
+/* The summary cards use Bootstrap's muted utility, whose fixed muted color
+   can lose contrast in Homebridge's dark theme. Keep labels theme-aware. */
+#dashboard>.row.g-3.mb-4 .card-body>.text-muted,
+#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}
+#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}
 #chart-frame .chart-y-axis-overlay svg{display:block;width:100%;height:300px}
-#chart{color:var(--bs-body-color,#212529)}
-#chart .axis{stroke:var(--bs-body-color,#212529);stroke-opacity:.22;stroke-width:1}
-#chart .chart-label{fill:var(--bs-body-color,#212529);fill-opacity:.94;font-size:13px}
-#chart-frame .chart-y-axis-overlay .chart-label{font-size:11px}
-#chart .axis-label{fill:var(--bs-body-color,#212529);fill-opacity:.9;font-size:12px}
+#chart{color:var(--tapo-chart-text)}
+#chart .axis{stroke:var(--tapo-chart-text);stroke-opacity:.22;stroke-width:1}
+#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}
+#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:11px}
+#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:12px}
 #chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
 #chart .bar.is-empty{opacity:.22}
 #chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}
-#chart .bar:focus{outline:none;stroke:var(--bs-body-color,#212529);stroke-width:2}
+#chart .bar:focus{outline:none;stroke:var(--tapo-chart-text);stroke-width:2}
 #chart .bar-hit{fill:transparent;cursor:pointer}
 #chart-detail{min-height:1.4rem}
 .chart-selection{padding:.75rem 1rem;border:1px solid var(--bs-border-color);border-left:4px solid var(--bs-primary);border-radius:.5rem;background:var(--bs-tertiary-bg);color:var(--bs-body-color)}
 .chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
 #chart-detail-period{font-weight:600}
 #chart-detail-energy{font-size:1.15rem;color:var(--bs-emphasis-color);white-space:nowrap}
-#chart .selected-value{fill:var(--bs-primary);font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--bs-body-bg);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+#chart .selected-value{fill:var(--tapo-chart-text);font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--tapo-chart-label-outline);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 #chart-position{min-height:1.25rem}
 #chart-latest{white-space:nowrap}
 #chart-position{min-height:1.25rem}
@@ -245,19 +250,26 @@
       const point = points[index];
       if (!point) return;
       const date = new Date(point.at);
-      const dateLabel = result.range === 'day'
-        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' +
-          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
-        : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions });
+      const dateLabel = result.range === 'day' || result.range === 'week'
+        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' + new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
+        : (result.range === 'halfyear'
+          ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions })
+          : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', ...timeZoneOptions })
+            : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions }));
       const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
       $('chart-detail-period').textContent = dateLabel;
       $('chart-detail-energy').textContent = amount;
       $('chart-detail-samples').textContent = 'Записей в архиве за интервал: ' + fmt(point.sampleCount, 0);
-      const center = left + index * pointSpacing + pointSpacing / 2;
-      selectedValueLabel.setAttribute('x', center);
-      selectedValueLabel.setAttribute('y', valueForLabel(index));
       selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
         (values[index] >= 1000 ? kwh(values[index]) : fmt(values[index], 0) + ' Wh');
+      const center = left + index * pointSpacing + pointSpacing / 2;
+      const labelWidth = typeof selectedValueLabel.getComputedTextLength === 'function'
+        ? selectedValueLabel.getComputedTextLength()
+        : selectedValueLabel.textContent.length * 6;
+      const safeHalfWidth = labelWidth / 2;
+      selectedValueLabel.setAttribute('x', Math.max(8 + safeHalfWidth,
+        Math.min(width - 8 - safeHalfWidth, center)));
+      selectedValueLabel.setAttribute('y', valueForLabel(index));
       selectedValueLabel.setAttribute('visibility', 'visible');
       for (const bar of svg.querySelectorAll('.bar')) {
         bar.classList.toggle('is-selected', Number(bar.dataset.index) === index);
@@ -300,15 +312,22 @@
       const point = points[index];
       if (!point) continue;
       const label = document.createElementNS(svg.namespaceURI, 'text');
-      label.setAttribute('x', left + index * pointSpacing + pointSpacing / 2);
-      label.setAttribute('y', height - 25);
+      const labelX = left + index * pointSpacing + pointSpacing / 2;
+      const labelY = height - bottom + 10;
+      label.setAttribute('x', labelX);
+      label.setAttribute('y', labelY);
       label.setAttribute('text-anchor', 'middle');
       label.setAttribute('class', 'axis-label');
       label.setAttribute('font-size', String(labelFontSize));
+      label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');
       const date = new Date(point.at);
       label.textContent = result.range === 'day'
-        ? date.toLocaleTimeString('ru-RU', { hour: '2-digit' })
-        : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions });
+        ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
+        : result.range === 'week' ? date.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', ...timeZoneOptions })
+        : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'short', ...timeZoneOptions })
+          : result.range === 'halfyear'
+            ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions })
+            : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions });
       svg.appendChild(label);
     }
     const axisTitle = document.createElementNS(svg.namespaceURI, 'text');
@@ -336,7 +355,7 @@
       const yy = height - bottom - value / max * plotHeight;
       const label = document.createElementNS(svg.namespaceURI, 'text');
       label.setAttribute('x', 8);
-      label.setAttribute('y', yy + 4);
+      label.setAttribute('y', yy - 3);
       label.setAttribute('text-anchor', 'start');
       label.setAttribute('class', 'chart-label');
       label.textContent = window.TapoChartLayout.formatYAxisTick(value);

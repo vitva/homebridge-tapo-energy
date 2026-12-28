@@ -27,14 +27,14 @@ test('daily and hourly bars align to calendar boundaries', () => {
   assert.equal(new Date(result.points[23].at).getMinutes(), 0);
 });
 
-test('7-day and 30-day ranges create one daily bar for every selected day', () => {
+test('7-day range creates 168 hourly bars and 30-day range creates daily bars', () => {
   const week = buildHistory([row(now - 8 * 86400000, 'a', 100), row(now - 6 * 86400000, 'a', 110), row(now - 2 * 86400000, 'a', 150)], { range: 'week', now });
   const month = buildHistory([row(now - 31 * 86400000, 'a', 100), row(now - 29 * 86400000, 'a', 110), row(now - 15 * 86400000, 'a', 140), row(now - 1 * 86400000, 'a', 170)], { range: 'month', now });
-  assert.equal(week.points.length, 7);
+  assert.equal(week.points.length, 168);
   assert.equal(week.energyWh, 50);
   assert.equal(month.points.length, 30);
   assert.equal(month.energyWh, 70);
-  assert.equal(week.bucketMs, 86400000);
+  assert.equal(week.bucketMs, 3600000);
   assert.equal(month.bucketMs, 86400000);
 });
 
@@ -55,15 +55,15 @@ test('device filtering excludes other devices and retains its own baseline', () 
 });
 
 test('empty buckets are null rather than fabricated zero readings', () => {
-  const result = buildHistory([row(now - 2 * 86400000, 'a', 100), row(now - 1000, 'a', 110)], { range: 'week', now });
-  assert.equal(result.points.length, 7);
+  const result = buildHistory([row(now - 2 * 60 * 60 * 1000 + 1000, 'a', 100), row(now - 60 * 60 * 1000 + 1000, 'a', 110)], { range: 'week', now });
+  assert.equal(result.points.length, 168);
   assert.equal(result.points[0].energyWh, null);
-  assert.equal(result.points[6].energyWh, 10);
+  assert.equal(result.points[166].energyWh, 10);
 });
 
 test('bucket with samples but no cumulative baseline is unknown, not zero', () => {
   const result = buildHistory([row(now - 1000, 'a', 100)], { range: 'week', now });
-  const latest = result.points[6];
+  const latest = result.points[166];
   assert.equal(latest.sampleCount, 1);
   assert.equal(latest.deltaCount, 0);
   assert.equal(latest.energyWh, null);

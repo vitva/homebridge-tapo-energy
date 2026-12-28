@@ -6,54 +6,75 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { getChartLayout } = require('../homebridge-ui/public/chart-layout');
 
-test('24-hour chart uses narrow hourly bars with readable hourly labels', () => {
+test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   const x = getChartLayout('day', 900, 50);
   assert.equal(x.bucketCount, 24);
-  assert.equal(x.pointSpacing, 38);
+  assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 10);
+  assert.equal(x.labelFontSize, 8);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.left, 55.5); // measured label width + 8px frame inset + 8px bar gap
-  assert.equal(x.right, 8);
-  assert.equal(x.top, 8);
-  assert.equal(x.bottom, 40);
-  assert.ok(x.width >= 965);
+  assert.equal(x.left, 112.5); // measured label width + frame insets + value-label gutter
+  assert.equal(x.right, 56);
+  assert.equal(x.top, 20);
+  assert.equal(x.bottom, 64);
+  assert.ok(x.width >= 550);
   assert.ok(x.visiblePoints >= 20);
 });
 
-test('7-day chart groups daily bars closer while keeping each date label', () => {
+test('7-day chart uses 168 hourly bars with hourly date labels', () => {
   const x = getChartLayout('week', 900, 50);
-  assert.equal(x.bucketCount, 7);
-  assert.equal(x.pointSpacing, 38);
+  assert.equal(x.bucketCount, 168);
+  assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.width, 319); // natural chart width; centered in a wider viewport
+  assert.equal(x.pointSpacing * x.tickEvery, 20);
+  assert.ok(x.width > 3400);
   assert.ok(x.visiblePoints >= 20);
 });
 
-test('30-day chart uses narrow bars and compact readable date labels', () => {
+test('30-day chart uses uniform compact bars and daily labels', () => {
   const x = getChartLayout('month', 900, 50);
   assert.equal(x.bucketCount, 30);
-  assert.equal(x.pointSpacing, 38);
+  assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 10);
+  assert.equal(x.labelFontSize, 8);
   assert.equal(x.tickEvery, 1);
-  assert.ok(x.width >= 1193);
+  assert.ok(x.width >= 650);
   assert.ok(x.visiblePoints >= 20);
+});
+
+test('60- and 90-day charts show daily bars with compact non-overlapping labels', () => {
+  for (const [range, count] of [['sixty', 60], ['quarter', 90]]) {
+    const x = getChartLayout(range, 900, 50);
+    assert.equal(x.bucketCount, count);
+    assert.equal(x.pointSpacing, 20);
+    assert.equal(x.barWidth, 17);
+    assert.equal(x.tickEvery, 1);
+    assert.equal(x.pointSpacing * x.tickEvery, 20);
+  }
+});
+
+test('all history ranges use the same compact spacing and bar width', () => {
+  for (const [range, count] of [['halfyear', 26], ['year', 12]]) {
+    const x = getChartLayout(range, 900, 50);
+    assert.equal(x.bucketCount, count);
+    assert.equal(x.pointSpacing, 20);
+    assert.equal(x.barWidth, 17);
+  }
 });
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
   const x = getChartLayout('month', 340, 50);
-  assert.ok(x.width >= 1193);
-  assert.ok(x.visiblePoints < 10);
+  assert.ok(x.width >= 670);
+  assert.ok(x.visiblePoints < 15);
 });
 
 test('short chart content keeps an 8px right margin even in a wide viewport', () => {
   const x = getChartLayout('week', 1200, 50);
-  assert.equal(x.width, 319);
+  assert.ok(x.width > 3400);
   const lastBarRight = x.left + (x.bucketCount - 1) * x.pointSpacing +
     x.pointSpacing / 2 + x.barWidth / 2;
-  assert.equal(x.width - lastBarRight, 8);
+  assert.equal(x.width - lastBarRight, 56);
 });
 
 
@@ -66,7 +87,7 @@ test('Y-axis uses clean equal intervals that cover the largest real bucket value
   assert.equal(axis.max, 2000);
   assert.deepEqual(axis.ticks, [0, 500, 1000, 1500, 2000]);
   assert.ok(axis.max >= 1800);
-  assert.equal(scale.pointSpacing, 38);
+  assert.equal(scale.pointSpacing, 20);
   assert.equal(scale.barWidth, 17);
 });
 
@@ -85,20 +106,30 @@ test('Y-axis scale remains valid for empty and fractional readings', () => {
 test('Y-axis label lane grows only to the measured label width and preserves 8px gaps', () => {
   const narrow = getChartLayout('day', 900, 30);
   const wide = getChartLayout('day', 900, 60);
-  assert.equal(narrow.left, 35.5);
-  assert.equal(wide.left, 65.5);
-  assert.equal(narrow.right, 8);
-  assert.equal(wide.right, 8);
+  assert.equal(narrow.left, 92.5);
+  assert.equal(wide.left, 122.5);
+  assert.equal(narrow.right, 56);
+  assert.equal(wide.right, 56);
   const barInset = (wide.pointSpacing - wide.barWidth) / 2;
-  assert.equal(wide.left + barInset - (8 + 60), 8);
+  assert.equal(wide.left - 48 + barInset - (8 + 60), 8);
 });
 
 
 test('Y-axis tick labels use 11px for both rendering and width measurement', () => {
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
-  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{font-size:11px}'));
+  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:11px}'));
   assert.match(html, /measureContext\.font = '11px ' \+ labelFontFamily;/);
-  assert.ok(html.includes('#chart .chart-label{fill:var(--bs-body-color,#212529);fill-opacity:.94;font-size:13px}'));
-  assert.ok(html.includes("label.setAttribute('y', height - 25);"));
+  assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
+  assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529}'));
+  assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff}'));
+  assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
+  assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:12px}'));
+  assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
+  assert.ok(html.includes("const labelY = height - bottom + 10;"));
+  assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
+  assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
+  assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
+  assert.ok(html.includes("result.range === 'halfyear'"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
