@@ -63,6 +63,7 @@ test('all history ranges use the same compact spacing and bar width', () => {
   }
   const year = getChartLayout('year', 900, 50);
   assert.equal(year.bottom, 104);
+  assert.equal(year.labelFontSize, 9);
 });
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
@@ -149,6 +150,7 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}'));
   assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:9px}'));
+  assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
   assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 14 : 16);"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(' + (result.range === 'year' ? 90 : -90) + ' ' + labelX + ' ' + labelY + ')');"));
@@ -161,7 +163,7 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
 });
 
 
-test('year chart labels show full Russian month names and reserve room below bars', () => {
+test('year chart labels show abbreviated Russian month names at the shared axis font size', () => {
   const { getChartLayout, formatYearMonthLabel } = require('../homebridge-ui/public/chart-layout');
   const year = getChartLayout('year', 900, 50);
   assert.equal(year.bucketCount, 12);
@@ -169,8 +171,8 @@ test('year chart labels show full Russian month names and reserve room below bar
   const months = Array.from({ length: 12 }, (_, month) =>
     formatYearMonthLabel(new Date(Date.UTC(2026, month, 15)), { timeZone: 'UTC' }));
   assert.deepEqual(months, [
-    'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
-    'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
+    'янв.', 'февр.', 'март', 'апр.', 'май', 'июнь',
+    'июль', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.',
   ]);
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
   assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 14 : 16);"));

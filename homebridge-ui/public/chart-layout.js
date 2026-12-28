@@ -39,7 +39,7 @@
     return { min: 0, max, step, ticks: [0, 1, 2, 3, 4].map(index => index * step) };
   }
   function formatYearMonthLabel(date, timeZoneOptions = {}) {
-    return date.toLocaleDateString('ru-RU', { month: 'long', ...timeZoneOptions });
+    return date.toLocaleDateString('ru-RU', { month: 'short', ...timeZoneOptions });
   }
   function formatYAxisTick(value) {
     const amount = value >= 1000 ? value / 1000 : value;
