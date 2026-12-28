@@ -53,8 +53,8 @@ test('preserves fractional Wh from Tapo mWh counters', () => {
 test('does not double-count daily usage while the monthly field is temporarily missing', () => {
   const c = new EnergyCounter();
   c.update({ todayWh: 300, monthWh: 5300 }, new Date(2026, 0, 10));
-  assert.equal(c.update({ todayWh: 350, monthWh: null }, new Date(2026, 0, 10)), 50);
-  assert.equal(c.update({ todayWh: 360, monthWh: 5360 }, new Date(2026, 0, 10)), 60);
+  assert.equal(c.update({ todayWh: 350, monthWh: null }, new Date(2026, 0, 10)), 5350);
+  assert.equal(c.update({ todayWh: 360, monthWh: 5360 }, new Date(2026, 0, 10)), 5360);
 });
 
 test('persists the month boundary and high-watermark across a restart', () => {
@@ -72,10 +72,10 @@ test('persists per-device counter state through the EnergyStore file', () => {
     first.save(true);
     const restored = new EnergyStore(directory);
     const counter = restored.counter('plug-a');
-    assert.equal(counter.totalWh, 0);
+    assert.equal(counter.totalWh, 9500);
     assert.equal(counter.lastMonthKey, '2026-01');
     assert.equal(counter.monthHighWatermark, 9500);
-    assert.equal(counter.update({ todayWh: 30, monthWh: 130 }, new Date(2026, 1, 2)), 130);
+    assert.equal(counter.update({ todayWh: 30, monthWh: 130 }, new Date(2026, 1, 2)), 9740);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -148,6 +148,14 @@ test('first Tapo reading establishes a baseline and later monthly deltas become 
   assert.equal(c.lastDeltaWh, 0);
   assert.equal(c.update({ todayWh: 121.5, monthWh: 61201.5 }, new Date(2026, 11, 28)), 61201.5);
   assert.equal(c.lastDeltaWh, 1.5);
+});
+
+test('migrates a beta.37 zero-only counter to the current month-to-date baseline exactly once', () => {
+  const legacy = new EnergyCounter({ started: true, totalWh: 0, lastMonth: 61200, lastMonthKey: '2026-12', monthHighWatermark: 61200 });
+  assert.equal(legacy.update({ todayWh: 121, monthWh: 61210 }, new Date(2026, 11, 28)), 61210);
+  assert.equal(legacy.lastDeltaWh, 0, 'historical baseline must not be recorded as new interval consumption');
+  assert.equal(legacy.update({ todayWh: 122, monthWh: 61211 }, new Date(2026, 11, 28)), 61211);
+  assert.equal(legacy.lastDeltaWh, 1);
 });
 
 test('preserves a previously accumulated counter across upgrade and continues from its saved high-watermark', () => {
