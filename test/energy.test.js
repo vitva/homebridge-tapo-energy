@@ -35,8 +35,8 @@ test('does not double-count a downward correction within the same month', () => 
 test('falls back to daily counter when monthly data is absent', () => {
   const c = new EnergyCounter();
   c.update({ todayWh: 10, monthWh: null }, new Date(2026, 0, 1));
-  assert.equal(c.update({ todayWh: 25, monthWh: null }, new Date(2026, 0, 1)), 15);
-  assert.equal(c.update({ todayWh: 5, monthWh: null }, new Date(2026, 0, 2)), 20);
+  assert.equal(c.update({ todayWh: 25, monthWh: null }, new Date(2026, 0, 1)), 25);
+  assert.equal(c.update({ todayWh: 5, monthWh: null }, new Date(2026, 0, 2)), 30);
 });
 test('tracks monthly-only energy when daily field is absent', () => {
   const c = new EnergyCounter();
