@@ -2,6 +2,10 @@
 
 A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
 
+## Beta 0.1.10-beta.70-chart-timezone-visuals
+
+The custom Homebridge settings form now renders enum options as a real dropdown, making the full IANA timezone selector visible and saveable (including automatic server timezone, UTC, Europe/Moscow and Europe/Berlin). Chart labels mark only the first day of each month in blue across 24-hour, 7-day, 30-day, 60-day and 90-day views; six-month and annual labels remain neutral. Selected bars and the kWh value label use a blue accent with thinner outlines. The annual chart now expands its twelve monthly bars across the viewport and uses the same vertical plot height as other ranges. Energy aggregation, Matter counters, accessory identity and pairing are unchanged.
+
 ## What it does
 
 - Discovers Tapo devices on the LAN using UDP discovery (or probes configured IP addresses).
