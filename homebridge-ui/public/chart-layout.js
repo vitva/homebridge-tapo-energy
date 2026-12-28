@@ -1,23 +1,24 @@
 'use strict';
-// Compact, evenly spaced bars. Every bucket gets a label; vertical labels prevent collisions.
+// Content-sized axis lane with adaptive Y scale and no extra edge gutters.
 (function (root) {
   function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
-      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 8 },
-      week: { bucketCount: 168, tickEvery: 1, labelFontSize: 8 },
-      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 8 },
-      sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 8 },
-      quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 8 },
-      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 8 },
-      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 8 },
+      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 7 },
+      week: { bucketCount: 168, tickEvery: 1, labelFontSize: 7 },
+      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 7 },
+      sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 7 },
+      quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 7 },
+      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 7 },
+      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 7 },
     };
     const selected = settings[range] || settings.day;
     const pointSpacing = 20, barWidth = 17;
     const barInset = (pointSpacing - barWidth) / 2;
-    const valueLabelGutter = 48;
-    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset) + valueLabelGutter;
-    const right = 56, top = 20, bottom = 64, height = 300;
-    const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing + pointSpacing / 2 + barWidth / 2;
+    // Restore the original measured Y-axis lane; no additional value-label gutter.
+    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
+    const right = 8, top = 20, bottom = 64, height = 300;
+    const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing +
+      pointSpacing / 2 + barWidth / 2;
     const width = lastBarRight + right;
     return {
       width, height, left, right, top, bottom,
