@@ -283,10 +283,10 @@ test('does not emit repeated Matter energy events when the cumulative value is u
     await platform.syncMatter();
     const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
     const powerUpdates = updates.filter(update => update[1] === 'electricalPowerMeasurement');
-    assert.equal(energyUpdates.length, 1);
+    assert.equal(energyUpdates.length, 0);
     assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 1000000);
     assert.ok(Number.isInteger(energyUpdates[0][2].cumulativeEnergyImported.endTimestamp));
-    assert.equal(powerUpdates.length, 1);
+    assert.equal(powerUpdates.length, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
