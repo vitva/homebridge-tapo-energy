@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
-const { buildHistory, getRangeStartAt } = require('../lib/history-chart');
+const { buildHistory, buildHistoryFromIntervals, getRangeStartAt } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 
 function parseCsvLine(line) {
@@ -101,6 +101,10 @@ function parseCsvLine(line) {
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
       const now = Date.now();
       const timeZone = this.readJson('dashboard.json')?.timeZone || null;
+      const saved = this.readJson('energy.json');
+      if (Array.isArray(saved?.intervals) && saved.intervals.length) {
+        return buildHistoryFromIntervals(saved.intervals, { range, deviceId, now, timeZone });
+      }
       const startAt = getRangeStartAt(now, range, timeZone);
       const file = path.join(this.directory, 'energy-history.csv');
       const rows = [];
