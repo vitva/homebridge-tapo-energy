@@ -68,7 +68,8 @@ function parseCsvLine(line) {
         updatedAt: saved?.savedAt || null, devices: [],
         totals: {
           deviceCount: 0, onlineCount: 0,
-          totalWh: counters.reduce((sum, item) => sum + (Number.isFinite(item.totalWh) ? item.totalWh : 0), 0),
+          totalWh: counters.reduce((sum, item) => sum + (Number.isFinite(item.totalWh)
+            ? Math.max(0, item.totalWh - (Number.isFinite(item.accountOffsetWh) ? item.accountOffsetWh : 0)) : 0), 0),
           todayWh: null, monthWh: null, activePowerW: null, powerComplete: false,
         },
         waitingForFirstPoll: true,
