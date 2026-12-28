@@ -245,6 +245,56 @@ test('creates a persistent hourly interval ledger and restores it after restart'
     assert.equal(restored.intervals[0].wh, 2);
     assert.equal(restored.intervals[0].cumulativeWh, 2);
     assert.equal(restored.intervals[1].wh, 0.5);
+    // A restored 400-day ledger must update an existing device-hour in O(1),
+    // rather than creating a duplicate bucket or scanning the whole archive.
+    restored.recordInterval('plug-a', '2026-12-28T10:01:00.000Z', '2026-12-28T10:02:00.000Z', 1, 3);
+    assert.equal(restored.intervals.length, 2);
+    assert.equal(restored.intervals[0].wh, 3);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('interval recovery writes missing hourly cumulative checkpoints back to CSV', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-interval-csv-recovery-'));
+  const csvPath = path.join(directory, 'energy-history.csv');
+  try {
+    const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a';
+    fs.writeFileSync(csvPath, [
+      header,
+      '"2026-12-28T08:00:00.000Z","plug-a","10","230","10","100","1000","0.1"',
+      '',
+    ].join('\n'));
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
+      devices: {},
+      rows: [],
+      intervals: [
+        { deviceId: 'plug-a', start: '2026-12-28T09:00:00.000Z', end: '2026-12-28T09:59:00.000Z', wh: 20, cumulativeWh: 1020 },
+        { deviceId: 'plug-a', start: '2026-12-28T10:00:00.000Z', end: '2026-12-28T10:59:00.000Z', wh: 15, cumulativeWh: 1035 },
+      ],
+    }));
+    new EnergyStore(directory);
+    const lines = fs.readFileSync(csvPath, 'utf8').trim().split('\n');
+    assert.equal(lines.length, 4);
+    assert.match(lines[2], /2026-12-28T09:59:00.000Z.*plug-a/);
+    assert.match(lines[3], /2026-12-28T10:59:00.000Z.*plug-a/);
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.csvReady, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('interval ledger retains at least the full annual chart window', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-interval-retention-'));
+  try {
+    const store = new EnergyStore(directory);
+    const now = Date.parse('2026-12-28T12:00:00.000Z');
+    store.recordInterval('plug-a', now - 401 * 86400000, now - 401 * 86400000 + 1000, 1, 100);
+    store.recordInterval('plug-a', now - 399 * 86400000, now - 399 * 86400000 + 1000, 1, 101);
+    store.recordInterval('plug-a', now, now + 1000, 1, 102);
+    assert.equal(store.intervals.length, 2);
+    assert.ok(store.intervals.every(item => Date.parse(item.end) >= now - 400 * 86400000));
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

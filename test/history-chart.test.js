@@ -74,6 +74,57 @@ test('counter reset does not create negative energy or a false positive spike', 
   assert.equal(result.energyWh, 5);
 });
 
+test('daily buckets follow Europe/Berlin calendar midnights across spring DST', () => {
+  const dstDay = Date.parse('2026-03-29T12:00:00.000Z');
+  const result = buildHistory([], { range: 'month', now: dstDay, timeZone: 'Europe/Berlin' });
+  assert.equal(result.points.length, 30);
+  const springDay = result.points.find(point =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .format(new Date(point.at)) === '2026-03-29');
+  assert.ok(springDay);
+  assert.equal(springDay.endAt - springDay.at, 23 * 60 * 60 * 1000);
+  for (const point of result.points) {
+    assert.equal(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .format(new Date(point.at)), '00:00');
+  }
+});
+
+test('daily buckets follow Europe/Berlin calendar midnights across autumn DST', () => {
+  const dstDay = Date.parse('2026-10-25T12:00:00.000Z');
+  const result = buildHistory([], { range: 'month', now: dstDay, timeZone: 'Europe/Berlin' });
+  const autumnDay = result.points.find(point =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .format(new Date(point.at)) === '2026-10-25');
+  assert.ok(autumnDay);
+  assert.equal(autumnDay.endAt - autumnDay.at, 25 * 60 * 60 * 1000);
+});
+
+test('hourly rolling windows remain exact elapsed hours through DST changes', () => {
+  const now = Date.parse('2026-03-29T12:30:00.000Z');
+  const day = buildHistory([], { range: 'day', now, timeZone: 'Europe/Berlin' });
+  const week = buildHistory([], { range: 'week', now, timeZone: 'Europe/Berlin' });
+  assert.equal(day.points.length, 24);
+  assert.equal(week.points.length, 168);
+  assert.ok(day.points.every(point => point.endAt - point.at === 3600000));
+  assert.ok(week.points.every(point => point.endAt - point.at === 3600000));
+});
+
+test('half-year weekly buckets retain calendar-week lengths across DST changes', () => {
+  const now = Date.parse('2026-03-30T12:00:00.000Z');
+  const result = buildHistory([], { range: 'halfyear', now, timeZone: 'Europe/Berlin' });
+  assert.equal(result.points.length, 26);
+  assert.equal(result.points[0].endAt - result.points[0].at, 5 * 24 * 3600000);
+  for (const point of result.points.slice(1)) {
+    const start = new Date(point.at);
+    const end = new Date(point.endAt);
+    const startParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(start);
+    const endParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(end);
+    const [sy, sm, sd] = startParts.split('-').map(Number);
+    const [ey, em, ed] = endParts.split('-').map(Number);
+    assert.equal((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000, 7);
+  }
+});
+
 test('unknown range safely falls back to 24 hours', () => {
   const result = buildHistory([row(now - 1000, 'a', 100)], { range: 'unknown', now });
   assert.equal(result.range, 'day');
