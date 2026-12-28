@@ -107,7 +107,7 @@ jobs:
           echo "=== Homebridge Matter runtime log ==="
           cat "$LOG"
           test -f "$RESULT"
-          grep -q "Registered Matter accessory: Electricity" "$LOG"
+          grep -q "Registered Matter accessory: Tapo Energy Meter" "$LOG"
           grep -q "MATTER_RUNTIME_VERIFICATION_PASS" "$LOG"
           node -e '
             const fs = require("node:fs");
