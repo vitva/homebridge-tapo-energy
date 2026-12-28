@@ -66,7 +66,9 @@
       weekday: 'short', day: '2-digit', ...timeZoneOptions,
     }).formatToParts(date);
     const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    if (range === 'week' && values.hour !== undefined && values.hour !== '00') return false;
+    if (range === 'week' && date.toLocaleTimeString('ru-RU', {
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
+    }) !== '00:00') return false;
     return values.day === '01' || values.weekday === 'Mon';
   }
   function formatYAxisTick(value) {
