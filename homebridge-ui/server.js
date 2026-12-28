@@ -6,6 +6,7 @@ const readline = require('node:readline');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
 const { mergeHistorySources, getRangeStartAt } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
+const { resolveTimeZone } = require('../lib/time-zone');
 
 function parseCsvLine(line) {
   const values = [];
@@ -61,11 +62,11 @@ function parseCsvLine(line) {
     cancelMaintenanceRequest(payload = {}) { return cancelQueuedMaintenanceRequest(this.directory, payload.action); }
     getDashboard() {
       const snapshot = this.readJson('dashboard.json');
-      if (snapshot) return snapshot;
+      if (snapshot) return { ...snapshot, timeZone: resolveTimeZone(snapshot.timeZone) };
       const saved = this.readJson('energy.json');
       const counters = Object.values(saved?.devices || {});
       return {
-        updatedAt: saved?.savedAt || null, devices: [],
+        updatedAt: saved?.savedAt || null, timeZone: resolveTimeZone(), devices: [],
         totals: {
           deviceCount: 0, onlineCount: 0,
           totalWh: counters.reduce((sum, item) => sum + (Number.isFinite(item.totalWh)
@@ -79,7 +80,7 @@ function parseCsvLine(line) {
       const range = ['day', 'week', 'month', 'sixty', 'quarter', 'halfyear', 'year'].includes(payload.range) ? payload.range : 'day';
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
       const now = Date.now();
-      const timeZone = this.readJson('dashboard.json')?.timeZone || null;
+      const timeZone = resolveTimeZone(this.readJson('dashboard.json')?.timeZone);
       const saved = this.readJson('energy.json');
       const startAt = getRangeStartAt(now, range, timeZone);
       const file = path.join(this.directory, 'energy-history.csv');
@@ -119,9 +120,10 @@ function parseCsvLine(line) {
       }
       // CSV provides the pre-interval-ledger archive; matching hourly buckets
       // from energy.json take precedence so overlapping readings are not counted twice.
-      return mergeHistorySources([...priorByDevice.values(), ...rows], saved?.intervals || [], {
+      const history = mergeHistorySources([...priorByDevice.values(), ...rows], saved?.intervals || [], {
         range, deviceId, now, timeZone, baselines: [...baselineByDevice.values()],
       });
+      return { ...history, timeZone };
     }
     async exportHistory(payload = {}) {
       return buildCsvExport({
