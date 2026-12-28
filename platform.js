@@ -237,8 +237,10 @@ class TapoEnergyPlatform {
     const uuid = this.api.hap.uuid.generate(`${PLUGIN}:electric-account:matter:ElectricalMeter`);
     const counters = [...this.store.counters.values()];
     const hasEnergy = counters.some(counter => counter.started && Number.isFinite(counter.totalWh));
-    const totalWh = counters.reduce((sum, counter) =>
-      sum + (counter.started && Number.isFinite(counter.totalWh) ? counter.totalWh : 0), 0);
+    const totalWh = this.store.updateAccountMeter();
+    // Persist the account-level cumulative value before publishing it to Matter.
+    // This state is independent of per-device month-to-date baselines.
+    this.store.save(true);
     const observationTimes = counters
       .filter(counter => counter.started && Number.isFinite(counter.totalWh))
       .map(counter => Date.parse(counter.lastIntervalAt))
@@ -269,13 +271,21 @@ class TapoEnergyPlatform {
     // attribute exists. Evergy likewise waits for a real account read. A
     // restored meter with no local baseline is retained untouched until data
     // becomes available, rather than being re-registered with a partial shape.
-    const shouldPublishMeter = canPublishEnergy || (!publishEnergy && keepPowerMeter) ||
-      (this.matterRegistered.has(uuid) && (publishEnergy || publishPower));
-    const preserveRestoredMeter = this.matterRestored.has(uuid) && hasExistingMeter &&
-      publishEnergy && !canPublishEnergy;
+    // ElectricalMeter requires both ElectricalEnergyMeasurement and
+    // ElectricalPowerMeasurement clusters. Never commission a new power-only
+    // ElectricalMeter when cumulative energy publication is disabled.
+    const shouldPublishMeter = canPublishEnergy || this.matterRegistered.has(uuid) || this.matterRestored.has(uuid);
+    const preserveRestoredMeter = this.matterRestored.has(uuid) && !canPublishEnergy;
     const wanted = new Set();
-    if (preserveRestoredMeter) wanted.add(uuid);
-    if (shouldPublishMeter) {
+    if (preserveRestoredMeter) {
+      wanted.add(uuid);
+      // Keep an already commissioned meter and refresh only its power cluster.
+      if (keepPowerMeter) {
+        const power = { activePower: canPublishPower ? Math.round(activePowerW * 1000) : null };
+        await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
+      }
+    }
+    if (shouldPublishMeter && !preserveRestoredMeter) {
       wanted.add(uuid);
       const energy = {
         cumulativeEnergyImported: {
