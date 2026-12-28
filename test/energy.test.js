@@ -124,6 +124,25 @@ test('migrates the six-column archive header, preserves rows, and restores the m
   }
 });
 
+test('recovers JSON samples missing in the middle of an existing CSV archive', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-csv-gap-recovery-'));
+  const csvPath = path.join(directory, 'energy-history.csv');
+  const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a';
+  const csvRow = '"2026-12-28T10:00:00.000Z","plug-a","12","230","50","500","1500","0.1"';
+  const missingRow = { at: '2026-12-28T09:00:00.000Z', id: 'plug-a', watts: 10, voltage: 230, todayWh: 40, monthWh: 490, totalWh: 1490, current: 0.08 };
+  try {
+    fs.writeFileSync(csvPath, [header, csvRow].join('\\n') + '\\n');
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({ devices: {}, rows: [missingRow], intervals: [] }));
+    new EnergyStore(directory);
+    const lines = fs.readFileSync(csvPath, 'utf8').trim().split('\\n');
+    assert.equal(lines.length, 3, 'older missing JSON sample is restored even though CSV has a newer timestamp');
+    assert.match(lines[1], /2026-12-28T10:00:00.000Z/);
+    assert.match(lines[2], /2026-12-28T09:00:00.000Z/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('creates a persistent hourly interval ledger and restores it after restart', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-intervals-'));
   try {
