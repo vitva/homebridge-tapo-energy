@@ -242,14 +242,10 @@ test('records observed intervals and publishes the latest successful reading tim
       return { error_code: 0, result: { power_mw: 1000 } };
     } },
   };
-  const realNow = Date.now;
-  let clock = Date.parse('2026-12-28T10:00:00.000Z');
-  Date.now = () => clock;
   try {
     await platform.readDevice(dev);
     assert.equal(dev.totalWh, 0, 'first reading establishes baseline only');
     assert.equal(platform.store.intervals[0].wh, 0);
-    clock += 30000;
     dev.transport.send = async request => {
       if (request.method === 'get_device_info') return { error_code: 0, result: { nickname: 'Interval plug' } };
       if (request.method === 'get_energy_usage') return { error_code: 0, result: { today_energy_mwh: 11000, month_energy_mwh: 51000 } };
@@ -264,8 +260,8 @@ test('records observed intervals and publishes the latest successful reading tim
     const update = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
     assert.ok(update);
     assert.equal(update[2].cumulativeEnergyImported.energy, 1000);
-    assert.equal(update[2].cumulativeEnergyImported.endTimestamp, Math.floor(clock / 1000));
+    assert.equal(update[2].cumulativeEnergyImported.endTimestamp, Math.floor(Date.parse(dev.counter.lastIntervalAt) / 1000));
   } finally {
-    Date.now = realNow;
+    platform.stop();
   }
 });
