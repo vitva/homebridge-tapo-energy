@@ -81,9 +81,6 @@ The local KLAP and UDP discovery implementation is adapted from `pirates-killer/
 
 ## Latest beta
 
-Version `0.1.10-beta.31` aligns Matter energy-meter updates with the EVRG publication model: energy and power measurements are refreshed on every successful poll, and a meter is not initially registered until a valid cumulative-energy reading is available. If a previously registered meter temporarily loses its local energy baseline, its last valid cumulative reading is preserved while power updates continue.
+Version `0.1.10-beta.34-opower-meter` aligns the Matter meter identity metadata with the account-meter pattern used by Evergy/Opower: the default display name is `Tapo Energy Meter`, manufacturer is `Tapo Energy`, and model is `Electric account`. The legacy generic `Electricity` meter name is migrated to the new default while explicit custom names are preserved. The experimental duplicate `ElectricalSensor` accessory is disabled by default and can be enabled only with `publishElectricalSensorTest: true`.
 
-
-## Experimental ElectricalSensor comparison build
-
-This branch is a private test build and is **not published to npm**. Set `publishElectricalSensorTest: true` in the Tapo Energy platform configuration to register a second Matter accessory named `(ElectricalSensor test)`. It reports the same aggregate values as the normal `ElectricalMeter` so both types can be compared in Apple Home. Disable the option to unregister the test accessory; the production meter, local counters, CSV archive and dashboard are not changed.
+This beta changes Matter accessory identity and the experimental sensor default. It does **not** change KLAP polling, energy aggregation, cumulative counters, CSV/JSON history, or dashboard calculations. Automated CI and the Matter runtime test passed; these tests do not establish that Apple Home will display the exact Energy Meter card or usage history UI. That still requires verification in the Apple Home app after installing and pairing the beta.
