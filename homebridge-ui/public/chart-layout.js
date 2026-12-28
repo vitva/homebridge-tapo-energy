@@ -9,14 +9,15 @@
       sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 9 },
       quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 9 },
       halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 9 },
-      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 9 },
+      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 9, bottom: 104 },
     };
     const selected = settings[range] || settings.day;
     const pointSpacing = 20, barWidth = 17;
     const barInset = (pointSpacing - barWidth) / 2;
     // Restore the original measured Y-axis lane; no additional value-label gutter.
     const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
-    const right = 8, top = 20, bottom = 64, height = 300;
+    const right = 8, top = 20, height = 300;
+    const bottom = selected.bottom || 64;
     const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing +
       pointSpacing / 2 + barWidth / 2;
     const width = lastBarRight + right;
@@ -37,12 +38,15 @@
     const step = nice * magnitude, max = step * 4;
     return { min: 0, max, step, ticks: [0, 1, 2, 3, 4].map(index => index * step) };
   }
+  function formatYearMonthLabel(date, timeZoneOptions = {}) {
+    return date.toLocaleDateString('ru-RU', { month: 'long', ...timeZoneOptions });
+  }
   function formatYAxisTick(value) {
     const amount = value >= 1000 ? value / 1000 : value;
     const suffix = value >= 1000 ? ' kWh' : ' Wh';
     return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(amount) + suffix;
   }
-  const api = { getChartLayout, getYAxisScale, formatYAxisTick };
+  const api = { getChartLayout, getYAxisScale, formatYAxisTick, formatYearMonthLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TapoChartLayout = api;
 })(typeof window !== 'undefined' ? window : globalThis);
