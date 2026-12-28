@@ -23,7 +23,7 @@ class TapoEnergyPlatform {
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
     this.deviceCacheFile = path.join(this.directory, 'devices.json');
-    this.store = new EnergyStore(this.directory);
+    this.store = new EnergyStore(this.directory, { timeZone: this.config.timeZone });
     this.utilityAccount = createUtilityAccount(this.directory, this.config);
     this.meterIdentity = this.utilityAccount.meterIdentity;
     const legacyAccounts = (this.config.accounts || []).filter(a => a && a.email && a.password);
@@ -99,6 +99,7 @@ class TapoEnergyPlatform {
       const monthWh = monthComplete ? energyDevices.reduce((sum, dev) => sum + dev.monthWh, 0) : null;
       const snapshot = {
         updatedAt: new Date().toISOString(),
+        timeZone: this.config.timeZone || null,
         devices,
         totals: {
           deviceCount: devices.length,
@@ -216,7 +217,7 @@ class TapoEnergyPlatform {
       const excludeLateBaseline = !wasStarted && this.store.accountInitialized;
       const observedAt = new Date();
       const intervalStart = dev.counter.lastIntervalAt || observedAt.toISOString();
-      dev.totalWh = dev.counter.update(dev.reading, observedAt);
+      dev.totalWh = dev.counter.update(dev.reading, observedAt, this.config.timeZone);
       if (excludeLateBaseline && !wasStarted) dev.counter.accountOffsetWh = dev.totalWh;
       this.store.recordInterval(dev.id, intervalStart, observedAt, dev.counter.lastDeltaWh, dev.totalWh);
       dev.counter.lastIntervalAt = observedAt.toISOString();
