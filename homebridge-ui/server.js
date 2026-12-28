@@ -85,6 +85,7 @@ function parseCsvLine(line) {
       const file = path.join(this.directory, 'energy-history.csv');
       const rows = [];
       const priorByDevice = new Map();
+      const baselineByDevice = new Map();
       if (fs.existsSync(file)) {
         const stream = fs.createReadStream(file, { encoding: 'utf8' });
         const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
@@ -97,6 +98,17 @@ function parseCsvLine(line) {
           const timestamp = Date.parse(row.timestamp);
           const id = String(row.device_id || '');
           if (!Number.isFinite(timestamp) || (deviceId && id !== deviceId)) continue;
+          if (saved?.historyBaselineSuppressed !== true) {
+            const previousBaseline = baselineByDevice.get(id);
+            if (!previousBaseline || timestamp < Date.parse(previousBaseline.timestamp)) {
+              const counter = saved?.devices?.[id];
+              baselineByDevice.set(id, {
+                deviceId: id, timestamp: row.timestamp,
+                totalWh: row.lifetime_wh, monthWh: row.month_wh,
+                accountOffsetWh: counter?.accountOffsetWh || 0,
+              });
+            }
+          }
           if (timestamp < startAt) {
             const previous = priorByDevice.get(id);
             if (!previous || Date.parse(previous.timestamp) < timestamp) priorByDevice.set(id, row);
@@ -105,7 +117,9 @@ function parseCsvLine(line) {
       }
       // CSV provides the pre-interval-ledger archive; matching hourly buckets
       // from energy.json take precedence so overlapping readings are not counted twice.
-      return mergeHistorySources([...priorByDevice.values(), ...rows], saved?.intervals || [], { range, deviceId, now, timeZone });
+      return mergeHistorySources([...priorByDevice.values(), ...rows], saved?.intervals || [], {
+        range, deviceId, now, timeZone, baselines: [...baselineByDevice.values()],
+      });
     }
     async exportHistory(payload = {}) {
       return buildCsvExport({
