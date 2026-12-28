@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { TapoEnergyPlatform } = require('../platform');
 
-function makePlatform(config = {}, storagePath = '/tmp/tapo-energy-test') {
+function makePlatform(config = {}, storagePath = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-platform-'))) {
   const events = new EventEmitter();
   const calls = { registered: [], updated: [], removed: [] };
   const api = {
@@ -288,4 +288,74 @@ test('keeps the existing Matter UUID while refreshing utility identity metadata 
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+
+test('authenticates each discovered device through the utility login before reading KLAP telemetry', async () => {
+  const { platform } = makePlatform();
+  const order = [];
+  const dev = {
+    id: 'dev-auth', ip: '192.0.2.44', protocol: 'klap', model: 'P110',
+    transport: {
+      authenticate: async () => { order.push('authenticate'); return { authenticated: true }; },
+      send: async request => {
+        order.push(request.method);
+        if (request.method === 'get_device_info') return { error_code: 0, result: { nickname: 'Authenticated plug' } };
+        if (request.method === 'get_energy_usage') return { error_code: 0, result: { today_energy_mwh: 1000, month_energy_mwh: 5000 } };
+        return { error_code: 0, result: { power_mw: 1200 } };
+      },
+    },
+  };
+  await platform.readDevice(dev);
+  assert.deepEqual(order, ['authenticate', 'get_device_info', 'get_energy_usage', 'get_emeter_data']);
+  assert.equal(dev.lastError, null);
+});
+
+test('registers the production meter with the same Matter identity and measurement shape as Evergy', async () => {
+  const { platform, calls } = makePlatform({ companyName: 'Tapo Energy', accountName: 'House' });
+  const counter = platform.store.counter('dev-account-meter');
+  counter.update({ todayWh: 5, monthWh: 50 });
+  platform.devices.set('dev-account-meter', {
+    id: 'dev-account-meter',
+    powerCapable: true,
+    reading: { watts: 42 },
+  });
+
+  await platform.syncMatter();
+  assert.equal(calls.registered.length, 1);
+  const accessory = calls.registered[0][2][0];
+  assert.equal(accessory.deviceType, 'ElectricalMeter');
+  assert.equal(accessory.displayName, 'Tapo Energy Meter');
+  assert.equal(accessory.manufacturer, 'Tapo Energy');
+  assert.equal(accessory.model, 'Electric account');
+  assert.match(accessory.serialNumber, /^TAPO-[0-9A-F]{12}$/);
+  assert.deepEqual(Object.keys(accessory.clusters).sort(), [
+    'electricalEnergyMeasurement',
+    'electricalPowerMeasurement',
+  ]);
+  assert.deepEqual(Object.keys(accessory.clusters.electricalEnergyMeasurement), ['cumulativeEnergyImported']);
+  assert.deepEqual(Object.keys(accessory.clusters.electricalPowerMeasurement), ['activePower']);
+  assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 0);
+  assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 42000);
+  assert.equal(accessory.context.electricityAccount.label, 'House');
+  assert.equal(accessory.context.electricityAccount.id, accessory.context.electricityMeter.accountId);
+  assert.equal(accessory.context.electricityMeter.serialNumber, accessory.serialNumber);
+  assert.equal(accessory.context.utility.id, 'tapo-energy');
+});
+
+test('leaves a restored Matter meter untouched until its cumulative energy baseline is available', async () => {
+  const { platform, calls } = makePlatform();
+  const uuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+  platform.configureMatterAccessory({ UUID: uuid });
+  platform.devices.set('dev-no-baseline', {
+    id: 'dev-no-baseline',
+    powerCapable: true,
+    reading: { watts: 20 },
+  });
+
+  await platform.syncMatter();
+  assert.equal(calls.registered.length, 0);
+  assert.equal(calls.updated.length, 0);
+  assert.equal(calls.removed.length, 0);
+  assert.equal(platform.matterRestored.has(uuid), true);
 });
