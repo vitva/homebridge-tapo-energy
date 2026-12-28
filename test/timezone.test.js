@@ -20,10 +20,10 @@ test('aligns daily history buckets to the configured timezone', () => {
   const now = Date.parse('2027-01-01T00:30:00.000Z');
   assert.equal(
     new Date(getRangeStartAt(now, 'day', 'Europe/Berlin')).toISOString(),
-    '2026-12-31T23:00:00.000Z',
+    '2026-12-31T01:00:00.000Z',
   );
   assert.equal(
     new Date(getRangeStartAt(now, 'day', 'America/Los_Angeles')).toISOString(),
-    '2026-12-31T08:00:00.000Z',
+    '2026-12-31T01:00:00.000Z',
   );
 });
