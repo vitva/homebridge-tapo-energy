@@ -23,7 +23,7 @@
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
       <div><h5 class="mb-1">История потребления</h5><div class="small text-muted" id="history-summary">—</div></div>
       <div class="d-flex flex-wrap gap-2">
-        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option></select></div>
+        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option><option value="quarter">90 дней</option><option value="halfyear">6 месяцев</option><option value="year">1 год</option></select></div>
         <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Вся установка</option></select></div>
         <div><label class="form-label small mb-1">&nbsp;</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Экспорт накоплений CSV</button></div>
       </div>
@@ -39,7 +39,7 @@
           <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
         </div>
       </div>
-      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа — почасовое потребление; 7 и 30 дней — потребление за каждый день. На телефоне график можно прокручивать по горизонтали.</div>
+      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа — почасовое потребление; остальные периоды — потребление за каждый день. Доступны 7, 30, 90, 180 и 365 дней. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
