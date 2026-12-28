@@ -29,17 +29,16 @@
       </div>
     </div>
     <div class="card mb-4"><div class="card-body">
-      <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div><button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button></div>
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-navigation">
         <span class="small text-muted" id="chart-position" aria-live="polite">—</span>
-        <button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button>
       </div>
       <div id="chart-frame">
         <div id="chart-viewport" tabindex="0" role="region" aria-label="Прокручиваемый график истории потребления">
           <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
         </div>
       </div>
-      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа — почасовое потребление; 7, 30, 60 и 90 дней — по дням; 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
+      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
@@ -247,7 +246,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const point = points[index];
       if (!point) return;
       const date = new Date(point.at);
-      const dateLabel = result.range === 'day'
+      const dateLabel = result.range === 'day' || result.range === 'week'
         ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' + new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
         : (result.range === 'halfyear'
           ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions })
@@ -312,6 +311,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const date = new Date(point.at);
       label.textContent = result.range === 'day'
         ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
+        : result.range === 'week' ? date.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', ...timeZoneOptions })
         : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'short', ...timeZoneOptions })
           : result.range === 'halfyear'
             ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions })
