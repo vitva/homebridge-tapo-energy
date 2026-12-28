@@ -17,10 +17,10 @@ test('7-day chart hourly labels include minutes and midnight retains its date', 
 });
 
 test('daily and hourly charts mark Monday and first-of-month boundaries', () => {
-  assert.equal(isPeriodBoundary(at('2026-12-28T00:00:00.000Z'), 'week', zone), true);
-  assert.equal(isPeriodBoundary(at('2026-12-27T23:00:00.000Z'), 'week', zone), false);
-  assert.equal(isPeriodBoundary(at('2027-01-01T00:00:00.000Z'), 'month', zone), true);
-  assert.equal(isPeriodBoundary(at('2026-12-29T00:00:00.000Z'), 'quarter', zone), false);
+  assert.equal(isPeriodBoundary(at('2026-12-27T23:00:00.000Z'), 'week', zone), true);
+  assert.equal(isPeriodBoundary(at('2026-12-28T00:00:00.000Z'), 'week', zone), false);
+  assert.equal(isPeriodBoundary(at('2026-12-31T23:00:00.000Z'), 'month', zone), true);
+  assert.equal(isPeriodBoundary(at('2026-12-29T23:00:00.000Z'), 'quarter', zone), false);
 });
 
 test('weekly and monthly aggregate charts highlight each new period label', () => {
