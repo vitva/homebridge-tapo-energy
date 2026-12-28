@@ -218,7 +218,7 @@ class TapoEnergyPlatform {
       const observedAt = new Date();
       const intervalStart = dev.counter.lastIntervalAt || observedAt.toISOString();
       dev.totalWh = dev.counter.update(dev.reading, observedAt, this.config.timeZone);
-      if (excludeLateBaseline && !wasStarted) dev.counter.accountOffsetWh = dev.totalWh;
+      if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(dev.id, dev.totalWh);
       this.store.recordInterval(dev.id, intervalStart, observedAt, dev.counter.lastDeltaWh, dev.totalWh);
       dev.counter.lastIntervalAt = observedAt.toISOString();
       this.store.record(dev.id, dev.reading, dev.totalWh);
