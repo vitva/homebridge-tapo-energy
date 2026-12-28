@@ -10,7 +10,7 @@ test('beta publishing workflow is pinned to the package version and merge target
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'publish-beta.yml'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.10-beta.69-chart-boundary-colors');
+  assert.equal(pkg.version, '0.1.10-beta.70-chart-timezone-visuals');
   assert.ok(workflow.includes(`p.version !== '${pkg.version}'`));
   assert.ok(workflow.includes(`VERSION="${pkg.version}"`));
   assert.ok(workflow.includes('beta/chart-label-alignment-csv-beta63'));

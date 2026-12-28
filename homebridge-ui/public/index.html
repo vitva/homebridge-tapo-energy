@@ -65,7 +65,7 @@
   <div id="maintenance-pending" class="small mb-3" aria-live="polite"></div>
   <hr class="my-4">
   <h5>Настройки плагина</h5>
-  <p class="text-muted small">Ниже — штатная форма Homebridge для учётной записи Tapo, интервала опроса и параметров Matter.</p>
+  <p class="text-muted small">Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.</p>
   <div id="settings-form"></div>
 </div>
 
@@ -76,8 +76,8 @@
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
 #chart{position:relative}
 #chart svg{display:block;height:300px;max-width:none}
-:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd}
-body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe}
+:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d;--tapo-chart-month-boundary:#6ea8fe;--tapo-chart-accent:#6ea8fe}
 /* Apply readable theme-aware secondary text throughout the entire plugin card,
    including dashboard captions, table helpers, maintenance messages and settings. */
 .container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}
@@ -92,11 +92,12 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}
 #chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
 #chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
-#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}\n#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}
+#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}
+#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}
 #chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
 #chart .bar.is-empty{opacity:.22}
-#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}
-#chart .bar:focus{outline:none;stroke:var(--tapo-chart-text);stroke-width:2}
+#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754);stroke:var(--tapo-chart-accent);stroke-width:1.25}
+#chart .bar:focus{outline:none;stroke:var(--tapo-chart-accent);stroke-width:1.25}
 #chart .bar-hit{fill:transparent;cursor:pointer}
 #chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
 :root{--tapo-selection-bg:#f8f9fa;--tapo-selection-border:#dee2e6;--tapo-selection-text:#212529}
@@ -106,7 +107,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 .chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
 #chart-detail-period{font-weight:600}
 #chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}
-#chart .selected-value{fill:var(--tapo-chart-text);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--tapo-chart-label-outline);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+#chart .selected-value{fill:var(--tapo-chart-accent);font-size:12px;font-weight:700;paint-order:stroke;stroke:var(--tapo-chart-label-outline);stroke-width:2px;stroke-linejoin:round;pointer-events:none}
 #chart-position{min-height:1.25rem}
 #chart-latest{white-space:nowrap}
 #chart-position{min-height:1.25rem}
@@ -589,10 +590,11 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         const label = document.createElement('label');
         label.className = definition.type === 'boolean' ? 'form-check-label' : 'form-label';
         label.textContent = definition.title || key;
-        const input = document.createElement('input');
+        const hasEnum = Array.isArray(definition.enum) && definition.enum.length > 0;
+        const input = document.createElement(hasEnum ? 'select' : 'input');
         input.id = 'tapo-setting-' + key;
         input.name = key;
-        input.className = definition.type === 'boolean' ? 'form-check-input' : 'form-control';
+        input.className = definition.type === 'boolean' ? 'form-check-input' : (hasEnum ? 'form-select' : 'form-control');
         const value = Object.prototype.hasOwnProperty.call(original, key) ? original[key] : definition.default;
         if (definition.type === 'boolean') {
           input.type = 'checkbox';
@@ -600,11 +602,21 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
           label.htmlFor = input.id;
           group.append(input, label);
         } else {
-          input.type = definition.format === 'password' ? 'password' : (definition.type === 'integer' || definition.type === 'number' ? 'number' : 'text');
-          if (input.type === 'number') {
-            input.step = definition.type === 'integer' ? '1' : 'any';
-            if (Number.isFinite(definition.minimum)) input.min = String(definition.minimum);
-            if (Number.isFinite(definition.maximum)) input.max = String(definition.maximum);
+          if (hasEnum) {
+            definition.enum.forEach((optionValue, index) => {
+              const option = document.createElement('option');
+              option.value = String(optionValue);
+              option.textContent = Array.isArray(definition.enumNames) && definition.enumNames[index]
+                ? definition.enumNames[index] : String(optionValue || 'Автоматически');
+              input.appendChild(option);
+            });
+          } else {
+            input.type = definition.format === 'password' ? 'password' : (definition.type === 'integer' || definition.type === 'number' ? 'number' : 'text');
+            if (input.type === 'number') {
+              input.step = definition.type === 'integer' ? '1' : 'any';
+              if (Number.isFinite(definition.minimum)) input.min = String(definition.minimum);
+              if (Number.isFinite(definition.maximum)) input.max = String(definition.maximum);
+            }
           }
           input.value = value === undefined || value === null ? '' : String(value);
           input.required = (pluginSchema.schema.required || []).includes(key) || definition.required === true;
