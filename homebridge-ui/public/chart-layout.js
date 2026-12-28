@@ -71,6 +71,16 @@
       day: '2-digit', month: '2-digit', ...timeZoneOptions,
     });
   }
+  // In the six-month view each bar is a calendar week. The bar containing
+  // the first local instant of a new month carries that month's marker,
+  // even when the weekly bucket itself began in the previous month.
+  function getMonthTransitionInInterval(date, endDate, timeZoneOptions = {}) {
+    if (!endDate || !Number.isFinite(endDate.getTime())) return null;
+    const start = getCalendarParts(date, timeZoneOptions);
+    const lastIncluded = getCalendarParts(new Date(endDate.getTime() - 1), timeZoneOptions);
+    return start.month !== lastIncluded.month || start.year !== lastIncluded.year
+      ? lastIncluded : null;
+  }
   function formatAxisLabel(date, range, timeZoneOptions = {}, previousDate = null, endDate = null) {
     const timeLabel = date.toLocaleTimeString('ru-RU', {
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
@@ -84,16 +94,8 @@
         ? formatShortDate(date, timeZoneOptions) : timeLabel;
     }
     if (range === 'halfyear') {
-      const start = getCalendarParts(date, timeZoneOptions);
-      if (endDate && Number.isFinite(endDate.getTime())) {
-        // Weekly buckets that cross a month are labelled with the actual
-        // first day of the new month, not the preceding week's final dates.
-        const end = getCalendarParts(new Date(endDate.getTime() - 1), timeZoneOptions);
-        if (start.month !== end.month || start.year !== end.year) {
-          return '01.' + end.month.padStart(2, '0');
-        }
-      }
-      return formatShortDate(date, timeZoneOptions);
+      const transition = getMonthTransitionInInterval(date, endDate, timeZoneOptions);
+      return transition ? '01.' + transition.month.padStart(2, '0') : formatShortDate(date, timeZoneOptions);
     }
     if (range === 'year') return formatYearMonthLabel(date, timeZoneOptions);
     return formatShortDate(date, timeZoneOptions);
@@ -102,13 +104,8 @@
     if (range === 'year') return '';
     if (range === 'halfyear') {
       const start = getCalendarParts(date, timeZoneOptions);
-      if (start.day === '01') return 'is-month-boundary';
-      if (!endDate || !Number.isFinite(endDate.getTime())) return '';
-      // Weekly bars can straddle a month change. Mark the bar whose interval
-      // contains the first local instant of the new month, even when its own
-      // label is dated several days earlier.
-      const end = getCalendarParts(new Date(endDate.getTime() - 1), timeZoneOptions);
-      return start.month !== end.month || start.year !== end.year ? 'is-month-boundary' : '';
+      return start.day === '01' || getMonthTransitionInInterval(date, endDate, timeZoneOptions)
+        ? 'is-month-boundary' : '';
     }
     const hourly = range === 'day' || range === 'week';
     const values = getCalendarParts(date, timeZoneOptions);
