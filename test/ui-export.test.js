@@ -102,7 +102,7 @@ test('CSV downloader uses a data URL on iOS WebKit and preserves the filename', 
   assert.equal(clicks[0].download, 'tapo-energy-day.csv');
   assert.ok(clicks[0].href.startsWith('data:text/csv;charset=utf-8;base64,'));
   const decoded = Buffer.from(clicks[0].href.split(',')[1], 'base64').toString('utf8');
-  assert.ok(decoded.startsWith('\\uFEFF'), 'CSV must start with a real UTF-8 BOM');
+  assert.ok(decoded.startsWith('\uFEFF'), 'CSV must start with a real UTF-8 BOM');
   assert.equal(appended.length, 1);
   assert.equal(scheduled.length, 1, 'iOS link removal must be deferred after click');
   scheduled[0]();
