@@ -42,8 +42,19 @@ test('30-day chart uses narrow bars and compact readable date labels', () => {
   assert.ok(x.visiblePoints >= 20);
 });
 
-test('long-range charts retain the same 38px spacing and 17px bars', () => {
-  for (const [range, count] of [['sixty', 9], ['quarter', 13], ['halfyear', 26], ['year', 12]]) {
+test('60- and 90-day charts show daily bars with compact non-overlapping labels', () => {
+  for (const [range, count] of [['sixty', 60], ['quarter', 90]]) {
+    const x = getChartLayout(range, 900, 50);
+    assert.equal(x.bucketCount, count);
+    assert.equal(x.pointSpacing, 20);
+    assert.equal(x.barWidth, 17);
+    assert.equal(x.tickEvery, 2);
+    assert.equal(x.pointSpacing * x.tickEvery, 40);
+  }
+});
+
+test('180-day and yearly charts keep weekly and monthly bars', () => {
+  for (const [range, count] of [['halfyear', 26], ['year', 12]]) {
     const x = getChartLayout(range, 900, 50);
     assert.equal(x.bucketCount, count);
     assert.equal(x.pointSpacing, 38);
@@ -114,5 +125,7 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:12px}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
   assert.ok(html.includes("label.setAttribute('y', height - 25);"));
+  assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
+  assert.ok(html.includes("result.range === 'halfyear'"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
