@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.80: align annual month labels with the date/time label gap
+# beta.80: exclude Tapo hubs from energy discovery and remove obsolete experimental meter code
 
 on:
   pull_request:
