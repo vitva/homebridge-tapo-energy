@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { formatAxisLabel, isPeriodBoundary } = require('../homebridge-ui/public/chart-layout');
+const { formatAxisLabel, isPeriodBoundary, getAxisLabelClass } = require('../homebridge-ui/public/chart-layout');
 
 const zone = { timeZone: 'Europe/Berlin' };
 const at = value => new Date(value);
@@ -58,4 +58,30 @@ test('six-month and annual labels keep their natural cadence without orange boun
   assert.equal(formatAxisLabel(at('2026-12-01T00:00:00.000Z'), 'year', zone), 'дек.');
   assert.equal(isPeriodBoundary(at('2026-12-02T00:00:00.000Z'), 'halfyear', zone), false);
   assert.equal(isPeriodBoundary(at('2026-12-01T00:00:00.000Z'), 'year', zone), false);
+});
+
+test('seven-day view marks every local day boundary, while month boundaries are blue', () => {
+  const monday = at('2026-12-28T00:00:00.000Z'); // 01:00 Monday in Berlin
+  const tuesday = at('2026-12-29T00:00:00.000Z');
+  const wednesday = at('2026-12-30T00:00:00.000Z');
+  assert.equal(getAxisLabelClass(monday, 'week', zone, at('2026-12-27T23:00:00.000Z')), 'is-week-boundary');
+  assert.equal(getAxisLabelClass(tuesday, 'week', zone, at('2026-12-28T23:00:00.000Z')), 'is-week-boundary');
+  assert.equal(getAxisLabelClass(wednesday, 'week', zone, at('2026-12-29T23:00:00.000Z')), 'is-week-boundary');
+  assert.equal(getAxisLabelClass(at('2027-01-01T00:00:00.000Z'), 'week', zone, at('2026-12-31T23:00:00.000Z')), 'is-month-boundary');
+});
+
+test('month start and month end are blue in daily ranges, but not in six-month or annual views', () => {
+  for (const range of ['month', 'sixty', 'quarter']) {
+    assert.equal(getAxisLabelClass(at('2026-12-01T12:00:00.000Z'), range, zone), 'is-month-boundary');
+    assert.equal(getAxisLabelClass(at('2026-12-31T12:00:00.000Z'), range, zone), 'is-month-boundary');
+  }
+  assert.equal(getAxisLabelClass(at('2026-12-31T12:00:00.000Z'), 'halfyear', zone), '');
+  assert.equal(getAxisLabelClass(at('2026-12-31T12:00:00.000Z'), 'year', zone), '');
+});
+
+test('hourly chart marks the month transition blue and keeps ordinary day changes orange in seven-day view', () => {
+  const before = at('2026-12-31T22:00:00.000Z'); // 23:00 Berlin
+  const after = at('2026-12-31T23:00:00.000Z'); // 00:00 Jan 1 Berlin
+  assert.equal(getAxisLabelClass(after, 'week', zone, before), 'is-month-boundary');
+  assert.equal(getAxisLabelClass(after, 'day', zone, before), 'is-month-boundary');
 });
