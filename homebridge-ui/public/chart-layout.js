@@ -4,7 +4,7 @@
   function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
       day: { bucketCount: 24, tickEvery: 2, labelFontSize: 9 },
-      week: { bucketCount: 7, tickEvery: 2, labelFontSize: 9 },
+      week: { bucketCount: 168, tickEvery: 6, labelFontSize: 9 },
       month: { bucketCount: 30, tickEvery: 2, labelFontSize: 9 },
       sixty: { bucketCount: 60, tickEvery: 2, labelFontSize: 9 },
       quarter: { bucketCount: 90, tickEvery: 2, labelFontSize: 9 },
