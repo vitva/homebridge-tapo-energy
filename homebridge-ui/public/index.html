@@ -98,7 +98,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .bar:focus{outline:none;stroke:var(--tapo-chart-text);stroke-width:2}
 #chart .bar-hit{fill:transparent;cursor:pointer}
 #chart-detail{min-height:1.4rem}
-.chart-selection{padding:.75rem 1rem;border:1px solid var(--bs-border-color);border-left:4px solid var(--bs-primary);border-radius:.5rem;background:var(--bs-tertiary-bg);color:var(--bs-body-color)}
+:root{--tapo-selection-bg:#f8f9fa;--tapo-selection-border:#dee2e6;--tapo-selection-text:#212529}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-selection-bg:#2b2b2b;--tapo-selection-border:#50545a;--tapo-selection-text:#f1f3f5}
+.chart-selection{padding:.75rem 1rem;border:1px solid var(--tapo-selection-border);border-left:4px solid var(--bs-primary);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
+.chart-selection .text-muted{color:var(--tapo-muted-text)!important}
 .chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
 #chart-detail-period{font-weight:600}
 #chart-detail-energy{font-size:1.15rem;color:var(--bs-emphasis-color);white-space:nowrap}
