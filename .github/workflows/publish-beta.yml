@@ -12,7 +12,8 @@ on:
       - beta/interval-energy-ledger-beta35
       - beta/utility-account-registration-beta37
       - beta/evergy-initial-meter-baseline-beta38
-      - beta/energy-hardening-beta39\n      - beta/matter-timestamp-beta40
+      - beta/energy-hardening-beta39
+      - beta/matter-timestamp-beta40
     paths:
       - '.github/workflows/publish-beta.yml'
       - 'package.json'
