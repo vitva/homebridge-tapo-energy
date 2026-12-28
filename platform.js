@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const { discover } = require('./lib/discovery');
 const { KlapTransport } = require('./lib/transport/klap');
 const { EnergyStore } = require('./lib/energy');
+const { resolveTimeZone } = require('./lib/time-zone');
 const { createUtilityAccount } = require('./lib/utility-account');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
@@ -23,7 +24,10 @@ class TapoEnergyPlatform {
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
     this.deviceCacheFile = path.join(this.directory, 'devices.json');
-    this.store = new EnergyStore(this.directory, { timeZone: this.config.timeZone });
+    // Resolve once on the Homebridge host so counters, dashboard and chart labels
+    // always use the same calendar, regardless of the browser's own timezone.
+    this.timeZone = resolveTimeZone(this.config.timeZone);
+    this.store = new EnergyStore(this.directory, { timeZone: this.timeZone });
     this.utilityAccount = createUtilityAccount(this.directory, this.config);
     this.meterIdentity = this.utilityAccount.meterIdentity;
     const legacyAccounts = (this.config.accounts || []).filter(a => a && a.email && a.password);
@@ -99,7 +103,7 @@ class TapoEnergyPlatform {
       const monthWh = monthComplete ? energyDevices.reduce((sum, dev) => sum + dev.monthWh, 0) : null;
       const snapshot = {
         updatedAt: new Date().toISOString(),
-        timeZone: this.config.timeZone || null,
+        timeZone: this.timeZone,
         devices,
         totals: {
           deviceCount: devices.length,
@@ -217,7 +221,7 @@ class TapoEnergyPlatform {
       const excludeLateBaseline = !wasStarted && this.store.accountInitialized;
       const observedAt = new Date();
       const intervalStart = dev.counter.lastIntervalAt || observedAt.toISOString();
-      dev.totalWh = dev.counter.update(dev.reading, observedAt, this.config.timeZone);
+      dev.totalWh = dev.counter.update(dev.reading, observedAt, this.timeZone);
       if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(dev.id, dev.totalWh);
       this.store.recordInterval(dev.id, intervalStart, observedAt, dev.counter.lastDeltaWh, dev.totalWh);
       dev.counter.lastIntervalAt = observedAt.toISOString();
