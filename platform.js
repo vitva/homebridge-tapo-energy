@@ -87,7 +87,9 @@ class TapoEnergyPlatform {
         totalWh: Number.isFinite(dev.totalWh) ? dev.totalWh : (this.store.counters.get(dev.id)?.totalWh ?? null),
       }));
       const counters = [...this.store.counters.values()];
-      const totalWh = counters.reduce((sum, counter) => sum + (counter.started && Number.isFinite(counter.totalWh) ? counter.totalWh : 0), 0);
+      const totalWh = this.store.accountMeter.initialized
+        ? this.store.accountMeter.totalWh
+        : counters.reduce((sum, counter) => sum + (counter.started && Number.isFinite(counter.totalWh) ? counter.totalWh : 0), 0);
       const powerDevices = devices.filter(dev => dev.powerCapable);
       const powerComplete = powerDevices.length > 0 && powerDevices.every(dev => dev.online && Number.isFinite(dev.watts));
       const energyDevices = devices.filter(dev => this.store.counters.get(dev.id)?.started);
@@ -134,7 +136,8 @@ class TapoEnergyPlatform {
       this.saveDeviceCache();
       // Persist readings before Matter publication. A bridge/API error must not
       // prevent the local cumulative counters from reaching disk.
-      this.store.save();
+      this.store.updateAccountMeter();
+      this.store.save(true);
       this.writeDashboardSnapshot();
       try {
         await this.syncMatter();
