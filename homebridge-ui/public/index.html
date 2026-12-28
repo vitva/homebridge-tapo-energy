@@ -76,8 +76,11 @@
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
 #chart{position:relative}
 #chart svg{display:block;height:300px;max-width:none}
-:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529}
-body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff}
+:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc}
+/* Apply readable theme-aware secondary text throughout the entire plugin card,
+   including dashboard captions, table helpers, maintenance messages and settings. */
+.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}
 /* The summary cards use Bootstrap's muted utility, whose fixed muted color
    can lose contrast in Homebridge's dark theme. Keep labels theme-aware. */
 #dashboard>.row.g-3.mb-4 .card-body>.text-muted,
@@ -88,7 +91,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .axis{stroke:var(--tapo-chart-text);stroke-opacity:.22;stroke-width:1}
 #chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}
 #chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:11px}
-#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:7px}
+#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:9px}
 #chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
 #chart .bar.is-empty{opacity:.22}
 #chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}

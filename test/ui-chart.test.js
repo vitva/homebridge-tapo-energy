@@ -11,7 +11,7 @@ test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   assert.equal(x.bucketCount, 24);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 7);
+  assert.equal(x.labelFontSize, 9);
   assert.equal(x.tickEvery, 1);
   assert.equal(x.left, 64.5); // measured Y-axis lane only; no added value-label gutter
   assert.equal(x.right, 8);
@@ -37,7 +37,7 @@ test('30-day chart uses uniform compact bars and daily labels', () => {
   assert.equal(x.bucketCount, 30);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 7);
+  assert.equal(x.labelFontSize, 9);
   assert.equal(x.tickEvery, 1);
   assert.ok(x.width >= 650);
   assert.ok(x.visiblePoints >= 20);
@@ -141,11 +141,12 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:11px}'));
   assert.match(html, /measureContext\.font = '11px ' \+ labelFontFamily;/);
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
-  assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529}'));
-  assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff}'));
+  assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a}'));
+  assert.ok(html.includes('body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc}'));
+  assert.ok(html.includes('.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}'));
-  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.9;font-size:7px}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:9px}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
   assert.ok(html.includes("const labelY = height - bottom + 10;"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
