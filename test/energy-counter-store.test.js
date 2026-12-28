@@ -182,8 +182,8 @@ test('CSV tail recovery restores a missing second device row with the same times
     const csv = path.join(directory, 'energy-history.csv');
     const timestamp = '2026-12-28T10:00:00.000Z';
     fs.writeFileSync(csv,
-      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\\n' +
-      '"2026-12-28T10:00:00.000Z","plug-a","10","","1","10","10",""\\n');
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n' +
+      '"2026-12-28T10:00:00.000Z","plug-a","10","","1","10","10",""\n');
     fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
       devices: {},
       rows: [
@@ -192,7 +192,7 @@ test('CSV tail recovery restores a missing second device row with the same times
       ],
     }));
     new EnergyStore(directory);
-    const lines = fs.readFileSync(csv, 'utf8').trim().split('\\n');
+    const lines = fs.readFileSync(csv, 'utf8').trim().split('\n');
     assert.equal(lines.length, 3);
     assert.match(lines[2], /"plug-b"/);
   });
