@@ -68,7 +68,7 @@ test('CSV export supports 90-day, six-month and one-year periods', async () => {
       'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
       '"2026-09-01T10:00:00.000Z","dev-1","100","230","1","20","300","0.5"',
       '',
-    ].join('\\n'));
+    ].join('\n'));
     const quarter = await exportHistory({ directory, range: 'quarter', now });
     const halfyear = await exportHistory({ directory, range: 'halfyear', now });
     const year = await exportHistory({ directory, range: 'year', now });
