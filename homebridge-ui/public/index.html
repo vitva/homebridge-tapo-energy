@@ -39,7 +39,7 @@
           <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
         </div>
       </div>
-      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа — почасовое потребление; 7 и 30 дней — по дням; 60, 90 и 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
+      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа — почасовое потребление; 7 и 30 дней — по дням; 60 и 90 дней — по дням; 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
@@ -249,7 +249,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const date = new Date(point.at);
       const dateLabel = result.range === 'day'
         ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' + new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
-        : (['sixty', 'quarter', 'halfyear'].includes(result.range)
+        : (result.range === 'halfyear'
           ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions })
           : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', ...timeZoneOptions })
             : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions }));
@@ -313,7 +313,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       label.textContent = result.range === 'day'
         ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
         : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'short', ...timeZoneOptions })
-          : ['sixty', 'quarter', 'halfyear'].includes(result.range)
+          : result.range === 'halfyear'
             ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions })
             : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions });
       svg.appendChild(label);
@@ -343,7 +343,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const yy = height - bottom - value / max * plotHeight;
       const label = document.createElementNS(svg.namespaceURI, 'text');
       label.setAttribute('x', 8);
-      label.setAttribute('y', yy + 4);
+      label.setAttribute('y', yy - 3);
       label.setAttribute('text-anchor', 'start');
       label.setAttribute('class', 'chart-label');
       label.textContent = window.TapoChartLayout.formatYAxisTick(value);
