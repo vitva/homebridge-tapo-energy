@@ -145,6 +145,7 @@ test('does not send duplicate Matter cumulative updates when energy is unchanged
   const { platform, calls } = makePlatform();
   const counter = platform.store.counter('dev-unchanged');
   counter.update({ todayWh: 5, monthWh: 50 });
+  counter.lastIntervalAt = '2026-12-28T10:00:00.000Z';
   platform.devices.set('dev-unchanged', {
     id: 'dev-unchanged',
     powerCapable: true,
