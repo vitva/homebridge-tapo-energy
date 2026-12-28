@@ -160,3 +160,37 @@ test('initial month-to-date baseline is not assigned to daily or weekly chart bu
   assert.equal(day.energyWh, 0);
   assert.equal(week.energyWh, 0);
 });
+
+
+test('half-year total restores verified initial baseline without inflating weekly bars', () => {
+  const baselineAt = '2026-12-01T10:00:00.000Z';
+  const laterAt = '2026-12-25T11:59:00.000Z';
+  const rows = [
+    { timestamp: baselineAt, device_id: 'plug', lifetime_wh: '55000' },
+    { timestamp: laterAt, device_id: 'plug', lifetime_wh: '90000' },
+  ];
+  const result = mergeHistorySources(rows, [], {
+    range: 'halfyear', now,
+    baselines: [{
+      deviceId: 'plug', timestamp: baselineAt,
+      totalWh: 55000, monthWh: 55000, accountOffsetWh: 0,
+    }],
+  });
+  assert.equal(result.points.length, 26);
+  assert.equal(result.energyWh, 90000);
+  assert.equal(result.baselineWh, 55000);
+  assert.equal(result.points.reduce((sum, point) => sum + (point.energyWh || 0), 0), 35000);
+  assert.equal(result.deviceEnergyWh.plug, 90000);
+});
+
+test('half-year baseline excludes late-added devices and baselines before the selected period', () => {
+  const result = mergeHistorySources([], [], {
+    range: 'halfyear', now,
+    baselines: [
+      { deviceId: 'late', timestamp: '2026-12-01T10:00:00.000Z', totalWh: 50000, monthWh: 50000, accountOffsetWh: 50000 },
+      { deviceId: 'old', timestamp: '2026-01-01T10:00:00.000Z', totalWh: 40000, monthWh: 40000, accountOffsetWh: 0 },
+    ],
+  });
+  assert.equal(result.energyWh, 0);
+  assert.equal(result.baselineWh, 0);
+});
