@@ -144,6 +144,7 @@ test('updates the same virtual meter on subsequent polls', async () => {
     const { platform, registered, updates } = ctx;
     const counter = platform.store.counter('plug-a');
     counter.update({ todayWh: 10, monthWh: 1000 });
+    counter.lastIntervalAt = '2026-12-28T10:00:00.000Z';
     platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
     await platform.syncMatter();
     counter.update({ todayWh: 20, monthWh: 1010 });
@@ -247,7 +248,7 @@ test('can publish live power without an energy counter when energy publication i
     assert.equal(ctx.registered.length, 1);
     const accessory = ctx.registered[0][2][0];
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 125000);
-    assert.equal(accessory.clusters.electricalEnergyMeasurement, undefined);
+    assert.deepEqual(accessory.clusters.electricalEnergyMeasurement, {}, 'the mandatory EEM cluster remains present without cumulative-energy features');
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
@@ -272,20 +273,51 @@ test('keeps a power-only Matter meter registered while its known device is offli
   }
 });
 
-test('does not emit repeated Matter energy events when the cumulative value is unchanged', async () => {
+test('refreshes Matter energy endTimestamp when the cumulative value is unchanged', async () => {
   const ctx = makePlatform();
   try {
     const { platform, updates } = ctx;
+    const counter = platform.store.counter('plug-a');
+    counter.update({ todayWh: 10, monthWh: 1000 });
+    counter.lastIntervalAt = '2026-12-28T10:00:00.000Z';
+    platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
+    await platform.syncMatter();
+
+    const firstTimestamp = Math.floor(Date.parse(counter.lastIntervalAt) / 1000);
+    counter.lastIntervalAt = new Date((firstTimestamp + 60) * 1000).toISOString();
+    await platform.syncMatter();
+
+    const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
+    assert.equal(energyUpdates.length, 1);
+    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 1000000);
+    assert.equal(
+      energyUpdates[0][2].cumulativeEnergyImported.endTimestamp,
+      Math.floor(Date.parse(counter.lastIntervalAt) / 1000),
+    );
+
+    // A repeated poll with the same energy and same timestamp stays quiet.
+    await platform.syncMatter();
+    assert.equal(updates.filter(update => update[1] === 'electricalEnergyMeasurement').length, 1);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
+test('does not emit repeated Matter energy events when the cumulative value is unchanged', async () => {
+  const ctx = makePlatform();
+  try {
+    const { platform, updates, registered } = ctx;
     platform.store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
     platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
     await platform.syncMatter();
     await platform.syncMatter();
+    await platform.syncMatter();
     const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
     const powerUpdates = updates.filter(update => update[1] === 'electricalPowerMeasurement');
-    assert.equal(energyUpdates.length, 1);
-    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 1000000);
-    assert.ok(Number.isInteger(energyUpdates[0][2].cumulativeEnergyImported.endTimestamp));
-    assert.equal(powerUpdates.length, 1);
+    const accessory = registered[0][2][0];
+    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
+    assert.equal(energyUpdates.length, 0);
+    assert.equal(powerUpdates.length, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
@@ -301,6 +333,42 @@ test('can disable live power while retaining cumulative energy in the same meter
     const accessory = registered[0][2][0];
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, null);
     assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 50000);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
+
+test('late-discovered device contributes only consumption after its first baseline', async () => {
+  const ctx = makePlatform();
+  try {
+    const { platform } = ctx;
+    platform.store.counter('plug-a').update({ todayWh: 100, monthWh: 10000 });
+    platform.store.accountInitialized = true;
+    let monthWh = 5000;
+    const dev = {
+      id: 'plug-b', ip: '192.168.100.55', model: 'P110M',
+      transport: {
+        send: async ({ method }) => {
+          if (method === 'get_device_info') return { error_code: 0, result: { nickname: 'Late plug' } };
+          if (method === 'get_energy_usage') return { error_code: 0, result: {
+            today_energy_mwh: 1000, month_energy_mwh: monthWh * 1000, current_power: 12000,
+          } };
+          if (method === 'get_emeter_data') return { error_code: 1, result: {} };
+          throw new Error('unexpected method ' + method);
+        },
+      },
+    };
+    platform.devices.set('plug-b', dev);
+    await platform.readDevice(dev);
+    assert.equal(dev.counter.accountOffsetWh, 5000);
+    const totalBefore = [...platform.store.counters.values()].reduce((sum, counter) =>
+      sum + Math.max(0, counter.totalWh - counter.accountOffsetWh), 0);
+    monthWh = 5010;
+    await platform.readDevice(dev);
+    const totalAfter = [...platform.store.counters.values()].reduce((sum, counter) =>
+      sum + Math.max(0, counter.totalWh - counter.accountOffsetWh), 0);
+    assert.equal(totalAfter - totalBefore, 10);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }

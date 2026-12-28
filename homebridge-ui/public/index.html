@@ -10,7 +10,7 @@
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
     <div class="d-flex flex-wrap gap-2 mb-3 energy-actions">
-      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сброс накоплений</button>
+      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал учёта</button>
       <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
     </div>
     <div class="row g-3 mb-4">
@@ -57,10 +57,10 @@
 
   <hr class="my-4">
   <h5>Данные плагина</h5>
-  <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. Перед удалением плагина выбери, сохранять ли накопления и историю для последующей переустановки.</p>
+  <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.</p>
   <div class="d-flex flex-wrap gap-2 mb-2">
     <button id="keep-data" class="btn btn-outline-secondary btn-sm" type="button">Оставить данные для переустановки</button>
-    <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить все данные плагина</button>
+    <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить историю и кэш плагина</button>
   </div>
   <div class="small text-muted mb-3" id="data-management-note">По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.</div>
   <div id="maintenance-pending" class="small mb-3" aria-live="polite"></div>
@@ -174,6 +174,7 @@
   }
 
   function renderChart(result, jumpToLatest = false) {
+    const timeZoneOptions = result.timeZone ? { timeZone: result.timeZone } : {};
     const host = $('chart');
     const viewport = $('chart-viewport');
     const chartFrame = $('chart-frame');
@@ -245,9 +246,9 @@
       if (!point) return;
       const date = new Date(point.at);
       const dateLabel = result.range === 'day'
-        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit' }) + '–' +
-          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit' })
-        : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long' });
+        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' +
+          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
+        : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions });
       const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
       $('chart-detail-period').textContent = dateLabel;
       $('chart-detail-energy').textContent = amount;
@@ -279,7 +280,7 @@
       rect.setAttribute('tabindex', '0');
       rect.setAttribute('data-index', String(index));
       rect.setAttribute('aria-label', (value === null ? 'Нет данных' : kwh(value)) + ', ' +
-        new Date(point.at).toLocaleString('ru-RU'));
+        new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
       const title = document.createElementNS(svg.namespaceURI, 'title');
       title.textContent = new Date(point.at).toLocaleString('ru-RU') + ' · ' +
         (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' записей';
@@ -307,7 +308,7 @@
       const date = new Date(point.at);
       label.textContent = result.range === 'day'
         ? date.toLocaleTimeString('ru-RU', { hour: '2-digit' })
-        : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+        : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions });
       svg.appendChild(label);
     }
     const axisTitle = document.createElementNS(svg.namespaceURI, 'text');
@@ -478,8 +479,8 @@
 
   async function resetAccumulation() {
     return runMaintenanceAction('reset-accumulation', '/reset-accumulation',
-      'Обнулить накопленную энергию? История измерений останется. Текущие показания Tapo сохранятся как новая базовая точка.',
-      'Запрос на сброс накоплений принят.');
+      'Очистить локальный журнал интервалов? Накопленный Matter-счётчик не обнуляется и остаётся монотонным. Текущие показания Tapo продолжат учёт с новой точки.',
+      'Запрос на очистку интервалов принят. Накопленное значение счётчика Apple Home сохранится.');
   }
 
   async function clearHistory() {
@@ -490,7 +491,7 @@
 
   async function deleteAllData() {
     return runMaintenanceAction('delete-all-data', '/delete-all-data',
-      'Удалить ВСЕ сохранённые данные Tapo Energy: накопления, историю, архив CSV, снимок панели и кэш устройств? Плагин останется установленным. Отменить запрос можно до начала выполнения.',
+      'Удалить историю, CSV-архив, снимок панели и кэш устройств? Накопленное значение Matter-счётчика и его идентичность сохранятся, чтобы счётчик Apple Home не уменьшился. Плагин останется установленным.',
       'Запрос на удаление данных принят. После переустановки история не восстановится.');
   }
 

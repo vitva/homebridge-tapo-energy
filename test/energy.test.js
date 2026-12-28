@@ -173,3 +173,178 @@ test('preserves a previously accumulated counter across upgrade and continues fr
   assert.equal(counter.totalWh, 1234.5);
   assert.equal(counter.update({ todayWh: 41, monthWh: 501 }, new Date(2026, 11, 28)), 1235.5);
 });
+
+
+test('reset accumulation preserves the monotonic cumulative counter', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-reset-monotonic-'));
+  try {
+    const store = new EnergyStore(directory);
+    const counter = store.counter('plug-a');
+    counter.update({ todayWh: 50, monthWh: 500 }, new Date(2026, 11, 28));
+    const before = counter.totalWh;
+    store.resetAccumulation();
+    assert.equal(counter.totalWh, before);
+    counter.update({ todayWh: 60, monthWh: 510 }, new Date(2026, 11, 28));
+    assert.equal(counter.totalWh, before + 10);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('delete all history preserves cumulative counters and account identity state', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-delete-preserve-'));
+  try {
+    const store = new EnergyStore(directory);
+    const counter = store.counter('plug-a');
+    counter.update({ todayWh: 50, monthWh: 500 }, new Date(2026, 11, 28));
+    store.accountInitialized = true;
+    store.record('plug-a', { watts: 10, todayWh: 50, monthWh: 500 }, counter.totalWh);
+    store.save(true);
+    store.clearAllData();
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.counters.get('plug-a').totalWh, 500);
+    assert.equal(restored.accountInitialized, true);
+    assert.equal(restored.rows.length, 0);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('CSV recovery restores cumulative counters after energy.json corruption', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-corrupt-json-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy.json'), '{broken');
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-28T10:00:00.000Z","plug-a","12","230","50","500","1500","0.1"',
+    ].join('\n') + '\n');
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.counters.get('plug-a').totalWh, 1500);
+    assert.equal(restored.counters.get('plug-a').lastMonth, 500);
+    assert.equal(restored.accountInitialized, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('CSV recovery restores missing devices at the same latest timestamp', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-csv-same-time-'));
+  try {
+    const at = '2026-12-28T10:00:00.000Z';
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"' + at + '","plug-a","12","230","50","500","1500","0.1"',
+    ].join('\n') + '\n');
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
+      devices: {},
+      rows: [
+        { at, id: 'plug-a', watts: 12, voltage: 230, todayWh: 50, monthWh: 500, totalWh: 1500, current: 0.1 },
+        { at, id: 'plug-b', watts: 8, voltage: 229, todayWh: 40, monthWh: 400, totalWh: 900, current: 0.08 },
+      ],
+      intervals: [],
+    }));
+    new EnergyStore(directory);
+    const lines = fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8').trim().split('\n');
+    assert.equal(lines.length, 3);
+    assert.match(lines[2], /plug-b/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('CSV counter recovery preserves unavailable daily and monthly readings as null', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-recover-null-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-28T10:00:00.000Z","plug-a","12","230","","","1500","0.1"',
+    ].join('\n') + '\n');
+    const restored = new EnergyStore(directory);
+    const counter = restored.counters.get('plug-a');
+    assert.equal(counter.totalWh, 1500);
+    assert.equal(counter.lastToday, null);
+    assert.equal(counter.lastMonth, null);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('persists late-device account baseline offsets and migrates beta38 account state', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-account-offset-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
+      savedAt: '2026-12-28T10:00:00.000Z',
+      devices: {
+        'plug-a': {
+          totalWh: 5000, accountOffsetWh: 5000, started: true, baselineIncluded: true,
+          lastMonth: 5000, lastMonthKey: '2026-12', monthHighWatermark: 5000,
+        },
+      },
+      rows: [], intervals: [],
+    }));
+    const store = new EnergyStore(directory);
+    assert.equal(store.accountInitialized, true, 'existing beta38 counters migrate to an initialized account');
+    const counter = store.counters.get('plug-a');
+    assert.equal(counter.accountOffsetWh, 5000);
+    assert.equal(counter.update({ todayWh: 110, monthWh: 5010 }, new Date(2026, 11, 28)), 5010);
+    const aggregateWh = Math.max(0, counter.totalWh - counter.accountOffsetWh);
+    assert.equal(aggregateWh, 10);
+    store.save(true);
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.counters.get('plug-a').accountOffsetWh, 5000);
+    assert.equal(restored.accountInitialized, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('reconciles newer and missing per-device counters from CSV when JSON is only partially stale', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-partial-json-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
+      savedAt: '2026-12-28T09:00:00.000Z',
+      devices: {
+        'plug-a': { totalWh: 100, started: true, baselineIncluded: true, lastMonth: 100, lastMonthKey: '2026-12', monthHighWatermark: 100 },
+      },
+      rows: [], intervals: [],
+    }));
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-28T10:00:00.000Z","plug-a","12","230","20","120","120","0.1"',
+      '"2026-12-28T10:00:00.000Z","plug-b","8","229","30","230","230","0.08"',
+    ].join('\n') + '\n');
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.counters.get('plug-a').totalWh, 120);
+    assert.equal(restored.counters.get('plug-b').totalWh, 230);
+    assert.equal(restored.accountInitialized, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('CSV recovery keeps late-device offsets when energy.json is corrupted', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-recover-offset-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy.json'), 'broken');
+    fs.writeFileSync(path.join(directory, 'energy-account-state.json'), JSON.stringify({
+      accountInitialized: true,
+      offsets: { 'plug-late': 5000 },
+    }));
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-28T10:00:00.000Z","plug-late","12","230","20","5010","5010","0.1"',
+    ].join('\n') + '\n');
+    const restored = new EnergyStore(directory);
+    const counter = restored.counters.get('plug-late');
+    assert.equal(counter.totalWh, 5010);
+    assert.equal(counter.accountOffsetWh, 5000);
+    assert.equal(counter.totalWh - counter.accountOffsetWh, 10);
+    assert.equal(restored.accountInitialized, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

@@ -17,12 +17,13 @@ class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
     this.devices = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
+    this.lastMatterValues = new Map();
     this.stopped = false; this.busy = false;
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
     this.deviceCacheFile = path.join(this.directory, 'devices.json');
-    this.store = new EnergyStore(this.directory);
+    this.store = new EnergyStore(this.directory, { timeZone: this.config.timeZone });
     this.utilityAccount = createUtilityAccount(this.directory, this.config);
     this.meterIdentity = this.utilityAccount.meterIdentity;
     const legacyAccounts = (this.config.accounts || []).filter(a => a && a.email && a.password);
@@ -87,7 +88,8 @@ class TapoEnergyPlatform {
         totalWh: Number.isFinite(dev.totalWh) ? dev.totalWh : (this.store.counters.get(dev.id)?.totalWh ?? null),
       }));
       const counters = [...this.store.counters.values()];
-      const totalWh = counters.reduce((sum, counter) => sum + (counter.started && Number.isFinite(counter.totalWh) ? counter.totalWh : 0), 0);
+      const totalWh = counters.reduce((sum, counter) => sum + (counter.started && Number.isFinite(counter.totalWh)
+        ? Math.max(0, counter.totalWh - (Number.isFinite(counter.accountOffsetWh) ? counter.accountOffsetWh : 0)) : 0), 0);
       const powerDevices = devices.filter(dev => dev.powerCapable);
       const powerComplete = powerDevices.length > 0 && powerDevices.every(dev => dev.online && Number.isFinite(dev.watts));
       const energyDevices = devices.filter(dev => this.store.counters.get(dev.id)?.started);
@@ -97,6 +99,7 @@ class TapoEnergyPlatform {
       const monthWh = monthComplete ? energyDevices.reduce((sum, dev) => sum + dev.monthWh, 0) : null;
       const snapshot = {
         updatedAt: new Date().toISOString(),
+        timeZone: this.config.timeZone || null,
         devices,
         totals: {
           deviceCount: devices.length,
@@ -131,6 +134,10 @@ class TapoEnergyPlatform {
         } else { dev.ip = rec.ip; dev.transport.setHost(rec.ip); Object.assign(dev, rec); }
       }
       for (const dev of this.devices.values()) await this.readDevice(dev);
+      if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
+        this.store.accountInitialized = true;
+        this.store.dirty = true;
+      }
       this.saveDeviceCache();
       // Persist readings before Matter publication. A bridge/API error must not
       // prevent the local cumulative counters from reaching disk.
@@ -206,9 +213,12 @@ class TapoEnergyPlatform {
       if (Number.isFinite(watts) && watts >= 0) dev.powerCapable = true;
       dev.reading = { watts, voltage, current, todayWh, monthWh };
       dev.counter = this.store.counter(dev.id);
+      const wasStarted = dev.counter.started;
+      const excludeLateBaseline = !wasStarted && this.store.accountInitialized;
       const observedAt = new Date();
       const intervalStart = dev.counter.lastIntervalAt || observedAt.toISOString();
-      dev.totalWh = dev.counter.update(dev.reading, observedAt);
+      dev.totalWh = dev.counter.update(dev.reading, observedAt, this.config.timeZone);
+      if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(dev.id, dev.totalWh);
       this.store.recordInterval(dev.id, intervalStart, observedAt, dev.counter.lastDeltaWh, dev.totalWh);
       dev.counter.lastIntervalAt = observedAt.toISOString();
       this.store.record(dev.id, dev.reading, dev.totalWh);
@@ -238,7 +248,9 @@ class TapoEnergyPlatform {
     const counters = [...this.store.counters.values()];
     const hasEnergy = counters.some(counter => counter.started && Number.isFinite(counter.totalWh));
     const totalWh = counters.reduce((sum, counter) =>
-      sum + (counter.started && Number.isFinite(counter.totalWh) ? counter.totalWh : 0), 0);
+      sum + (counter.started && Number.isFinite(counter.totalWh)
+        ? Math.max(0, counter.totalWh - (Number.isFinite(counter.accountOffsetWh) ? counter.accountOffsetWh : 0))
+        : 0), 0);
     const observationTimes = counters
       .filter(counter => counter.started && Number.isFinite(counter.totalWh))
       .map(counter => Date.parse(counter.lastIntervalAt))
@@ -290,7 +302,10 @@ class TapoEnergyPlatform {
         activePower: canPublishPower ? Math.round(activePowerW * 1000) : null,
       };
       const clusters = {
-        ...(canPublishEnergy ? { electricalEnergyMeasurement: energy } : {}),
+        // ElectricalMeter requires both measurement clusters. When energy
+        // publication is disabled, keep the mandatory EEM cluster present
+        // but do not supply a cumulative reading or send energy updates.
+        electricalEnergyMeasurement: canPublishEnergy ? energy : {},
         electricalPowerMeasurement: power,
       };
 
@@ -331,19 +346,41 @@ class TapoEnergyPlatform {
           this.matterRestored.delete(uuid);
           if (canPublishEnergy) {
             await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
+            this.lastMatterValues.set(uuid, { energy: energy.cumulativeEnergyImported.energy, endTimestamp: energy.cumulativeEnergyImported.endTimestamp, power: power.activePower });
+          } else {
+            this.lastMatterValues.set(uuid, { energy: null, power: power.activePower });
           }
           await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
         } else {
+          this.lastMatterValues.set(uuid, {
+            energy: canPublishEnergy ? energy.cumulativeEnergyImported.energy : null,
+            endTimestamp: canPublishEnergy ? energy.cumulativeEnergyImported.endTimestamp : null,
+            power: power.activePower,
+          });
           this.log.info(`Registered virtual Matter electricity account: ${accessory.displayName}`);
         }
       } else {
-        // Refresh measurements on every successful poll. Do not send a null
-        // cumulative reading merely because the local counter is unavailable:
-        // retain the last valid value, as Evergy does when no read is present.
-        if (canPublishEnergy) {
+        // Avoid emitting duplicate cumulative-energy events when the value is
+        // unchanged. Power updates are likewise sent only when their value changes.
+        const previous = this.lastMatterValues.get(uuid) || {};
+        // Evergy refreshes the full energy measurement on every successful read.
+        // Suppress duplicate reports only when BOTH the value and observation
+        // timestamp are unchanged. A newer endTimestamp is meaningful even if
+        // the cumulative total did not move during this polling interval.
+        if (canPublishEnergy && (
+          previous.energy !== energy.cumulativeEnergyImported.energy ||
+          previous.endTimestamp !== energy.cumulativeEnergyImported.endTimestamp
+        )) {
           await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
         }
-        await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
+        if (previous.power !== power.activePower) {
+          await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
+        }
+        this.lastMatterValues.set(uuid, {
+          energy: canPublishEnergy ? energy.cumulativeEnergyImported.energy : previous.energy ?? null,
+          endTimestamp: canPublishEnergy ? energy.cumulativeEnergyImported.endTimestamp : previous.endTimestamp ?? null,
+          power: power.activePower,
+        });
       }
     }
 
@@ -380,7 +417,7 @@ class TapoEnergyPlatform {
         activePower: canPublishPower ? Math.round(activePowerW * 1000) : null,
       };
       const sensorClusters = {
-        ...(canPublishEnergy ? { electricalEnergyMeasurement: sensorEnergy } : {}),
+        electricalEnergyMeasurement: canPublishEnergy ? sensorEnergy : {},
         electricalPowerMeasurement: sensorPower,
       };
 

@@ -141,10 +141,11 @@ test('refreshes cumulative Matter energy on each poll without an app-side delay'
   assert.equal(powerUpdate[2].activePower, 12000);
 });
 
-test('refreshes Matter cumulative measurement timestamp even when energy is unchanged', async () => {
+test('does not send duplicate Matter cumulative updates when energy is unchanged', async () => {
   const { platform, calls } = makePlatform();
   const counter = platform.store.counter('dev-unchanged');
   counter.update({ todayWh: 5, monthWh: 50 });
+  counter.lastIntervalAt = '2026-12-28T10:00:00.000Z';
   platform.devices.set('dev-unchanged', {
     id: 'dev-unchanged',
     powerCapable: true,
@@ -158,15 +159,14 @@ test('refreshes Matter cumulative measurement timestamp even when energy is unch
     await platform.syncMatter();
     const initialTimestamp = calls.registered[0][2][0]
       .clusters.electricalEnergyMeasurement.cumulativeEnergyImported.endTimestamp;
+    counter.lastIntervalAt = new Date(initialTimestamp * 1000).toISOString();
 
     clock += 10_000;
     await platform.syncMatter();
 
-    const energyUpdate = calls.updated.find(call => call[1] === 'electricalEnergyMeasurement');
-    assert.ok(energyUpdate, 'the latest observation must be published even when energy is unchanged');
-    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 50000);
-    assert.equal(energyUpdate[2].cumulativeEnergyImported.endTimestamp, initialTimestamp + 10);
-    assert.equal(calls.updated.filter(call => call[1] === 'electricalPowerMeasurement').length, 1);
+    assert.equal(calls.updated.filter(call => call[1] === 'electricalEnergyMeasurement').length, 0);
+    assert.equal(calls.updated.filter(call => call[1] === 'electricalPowerMeasurement').length, 0);
+    assert.equal(initialTimestamp, calls.registered[0][2][0].clusters.electricalEnergyMeasurement.cumulativeEnergyImported.endTimestamp);
   } finally {
     Date.now = realNow;
   }
@@ -208,7 +208,7 @@ test('registers the experimental ElectricalSensor when enabled, even before ener
   assert.ok(sensor, 'ElectricalSensor must be registered for the beta comparison');
   assert.equal(sensor.displayName, 'Electricity (ElectricalSensor test)');
   assert.equal(sensor.clusters.electricalPowerMeasurement.activePower, 42000);
-  assert.equal(sensor.clusters.electricalEnergyMeasurement, undefined);
+  assert.deepEqual(sensor.clusters.electricalEnergyMeasurement, {});
 });
 
 test('updates ElectricalSensor with cumulative energy after its baseline becomes available', async () => {

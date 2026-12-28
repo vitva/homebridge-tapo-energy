@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
-const { buildHistory } = require('../lib/history-chart');
+const { buildHistory, buildHistoryFromIntervals, getRangeStartAt } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 
 function parseCsvLine(line) {
@@ -54,7 +54,7 @@ function parseCsvLine(line) {
 
     requestAccumulationReset() {
       queueMaintenanceRequest(this.directory, 'resetAccumulation');
-      return { success: true, message: 'Сброс накоплений будет применён при следующем успешном опросе устройства.' };
+      return { success: true, message: 'Локальный журнал интервалов будет очищен при следующем успешном опросе; накопленный Matter-счётчик сохранится.' };
     }
 
     requestHistoryClear() {
@@ -64,7 +64,7 @@ function parseCsvLine(line) {
 
     requestDeleteAllData() {
       queueMaintenanceRequest(this.directory, 'deleteAllData');
-      return { success: true, message: 'Удаление сохранённых данных будет применено при следующем успешном опросе устройства.' };
+      return { success: true, message: 'История и кэш будут удалены при следующем успешном опросе; накопленный Matter-счётчик сохранится.' };
     }
 
     getMaintenanceStatus() {
@@ -99,8 +99,16 @@ function parseCsvLine(line) {
     async getHistory(payload = {}) {
       const range = ['day', 'week', 'month'].includes(payload.range) ? payload.range : 'day';
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
+      const now = Date.now();
+      const timeZone = this.readJson('dashboard.json')?.timeZone || null;
+      const saved = this.readJson('energy.json');
+      if (Array.isArray(saved?.intervals) && saved.intervals.length) {
+        return buildHistoryFromIntervals(saved.intervals, { range, deviceId, now, timeZone });
+      }
+      const startAt = getRangeStartAt(now, range, timeZone);
       const file = path.join(this.directory, 'energy-history.csv');
       const rows = [];
+      const priorByDevice = new Map();
 
       if (fs.existsSync(file)) {
         const stream = fs.createReadStream(file, { encoding: 'utf8' });
@@ -114,11 +122,21 @@ function parseCsvLine(line) {
           }
           const fields = parseCsvLine(line);
           const row = Object.fromEntries(header.map((key, index) => [key, fields[index] ?? '']));
-          rows.push(row);
+          const timestamp = Date.parse(row.timestamp);
+          const id = String(row.device_id || '');
+          if (!Number.isFinite(timestamp) || (deviceId && id !== deviceId)) continue;
+          if (timestamp < startAt) {
+            const previous = priorByDevice.get(id);
+            if (!previous || Date.parse(previous.timestamp) < timestamp) priorByDevice.set(id, row);
+          } else if (timestamp <= now) {
+            rows.push(row);
+          }
         }
       }
 
-      return buildHistory(rows, { range, deviceId, now: Date.now() });
+      // Keep only the last pre-window reading per device as the baseline.
+      // This bounds memory to the selected period rather than the full archive.
+      return buildHistory([...priorByDevice.values(), ...rows], { range, deviceId, now, timeZone });
     }
 
     async exportHistory(payload = {}) {
