@@ -41,12 +41,40 @@
   function formatYearMonthLabel(date, timeZoneOptions = {}) {
     return date.toLocaleDateString('ru-RU', { month: 'short', ...timeZoneOptions });
   }
+  function formatAxisLabel(date, range, timeZoneOptions = {}) {
+    const timeLabel = date.toLocaleTimeString('ru-RU', {
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
+    });
+    if (range === 'day') return timeLabel;
+    if (range === 'week') {
+      const hour = date.toLocaleTimeString('ru-RU', {
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
+      });
+      return hour === '00:00'
+        ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions })
+        : timeLabel;
+    }
+    if (range === 'year') return formatYearMonthLabel(date, timeZoneOptions);
+    return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions });
+  }
+  function isPeriodBoundary(date, range, timeZoneOptions = {}) {
+    // Every half-year bar represents a new weekly interval; every annual bar
+    // represents a new calendar month. Make those interval starts explicit.
+    if (range === 'halfyear' || range === 'year') return true;
+    if (range === 'day') return false;
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      weekday: 'short', day: '2-digit', ...timeZoneOptions,
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    if (range === 'week' && values.hour !== undefined && values.hour !== '00') return false;
+    return values.day === '01' || values.weekday === 'Mon';
+  }
   function formatYAxisTick(value) {
     const amount = value >= 1000 ? value / 1000 : value;
     const suffix = value >= 1000 ? ' kWh' : ' Wh';
     return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(amount) + suffix;
   }
-  const api = { getChartLayout, getYAxisScale, formatYAxisTick, formatYearMonthLabel };
+  const api = { getChartLayout, getYAxisScale, formatYAxisTick, formatYearMonthLabel, formatAxisLabel, isPeriodBoundary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TapoChartLayout = api;
 })(typeof window !== 'undefined' ? window : globalThis);
