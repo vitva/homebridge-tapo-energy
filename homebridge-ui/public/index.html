@@ -304,7 +304,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       rect.setAttribute('aria-label', (value === null ? 'Нет данных' : kwh(value)) + ', ' +
         new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
       const title = document.createElementNS(svg.namespaceURI, 'title');
-      title.textContent = new Date(point.at).toLocaleString('ru-RU') + ' · ' +
+      title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions) + ' · ' +
         (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' записей';
       rect.appendChild(title);
       rect.addEventListener('click', () => describePoint(index));
@@ -331,8 +331,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       label.setAttribute('font-size', String(labelFontSize));
       label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');
       const date = new Date(point.at);
-      label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions);
-      if (window.TapoChartLayout.isPeriodBoundary(date, result.range, timeZoneOptions)) {
+      const previousDate = index > 0 ? new Date(points[index - 1].at) : null;
+      label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);
+      if (window.TapoChartLayout.isPeriodBoundary(date, result.range, timeZoneOptions, previousDate)) {
         label.classList.add('is-period-boundary');
       }
       svg.appendChild(label);
@@ -371,6 +372,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     axisOverlay.appendChild(axisSvg);
     chartFrame.appendChild(axisOverlay);
 
+    viewport.dataset.timeZone = chartTimeZone || '';
     viewport.dataset.pointCount = String(points.length);
     viewport.dataset.plotStart = String(chartOffset + left);
     viewport.dataset.plotWidth = String(plotWidth);
@@ -408,8 +410,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     const first = new Date(firstAt + (lastAt - firstAt) * firstRatio);
     const last = new Date(firstAt + (lastAt - firstAt) * lastRatio);
     const atLatest = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 3;
-    $('chart-position').textContent = first.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' – ' +
-      last.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) +
+    const timeZone = viewport.dataset.timeZone;
+    const timeZoneOptions = timeZone ? { timeZone } : {};
+    $('chart-position').textContent = first.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }) + ' – ' +
+      last.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }) +
       (atLatest ? ' · последние данные' : ' · прокрутите для продолжения');
   }
 
