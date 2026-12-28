@@ -162,9 +162,6 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754);stroke:var(--tapo-chart-accent);stroke-width:1.25}'));
   assert.ok(html.includes('stroke-width:2px;stroke-linejoin:round;pointer-events:none}'));
   assert.ok(html.includes('#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}\n#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}'));
-  assert.ok(html.includes('#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754);stroke:var(--tapo-chart-accent);stroke-width:1.25}'));
-  assert.ok(html.includes('stroke-width:2px;stroke-linejoin:round;pointer-events:none}'));
-  assert.ok(!html.includes('\\\\n#chart .axis-label.is-month-boundary'));
   assert.ok(html.includes("const labelY = height - bottom + 12;"));
   assert.ok(html.includes("return Math.max(12, barTop - 12);"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
