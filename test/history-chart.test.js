@@ -97,6 +97,19 @@ test('new interval journal replaces overlapping CSV device-hour bucket without d
   assert.equal(result.deviceEnergyWh.plug, 20);
 });
 
+test('multiple interval journal records in one device-hour are summed before replacing CSV backfill', () => {
+  const hour = Math.floor((now - 1000) / 3600000) * 3600000;
+  const rows = [row(hour - 60000, 'plug', 1000), row(hour + 60000, 'plug', 1020)];
+  const intervals = [
+    { deviceId: 'plug', start: iso(hour - 60000), end: iso(hour + 10000), wh: 4 },
+    { deviceId: 'plug', start: iso(hour + 10000), end: iso(hour + 30000), wh: 5 },
+    { deviceId: 'plug', start: iso(hour + 30000), end: iso(hour + 60000), wh: 6 },
+  ];
+  const result = mergeHistorySources(rows, intervals, { range: 'day', now });
+  assert.equal(result.energyWh, 15);
+  assert.equal(result.deviceEnergyWh.plug, 15);
+});
+
 test('CSV backfill and new interval journal both contribute in separate hours', () => {
   const oldAt = now - 2 * 3600000;
   const newAt = now - 1000;
