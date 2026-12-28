@@ -167,7 +167,7 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
   const { getChartLayout, formatYearMonthLabel } = require('../homebridge-ui/public/chart-layout');
   const year = getChartLayout('year', 900, 50);
   assert.equal(year.bucketCount, 12);
-  assert.equal(year.bottom, 104);
+  assert.equal(year.bottom, 116);
   const months = Array.from({ length: 12 }, (_, month) =>
     formatYearMonthLabel(new Date(Date.UTC(2026, month, 15)), { timeZone: 'UTC' }));
   assert.deepEqual(months, [
@@ -175,7 +175,7 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
     'июль', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.',
   ]);
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
-  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 14 : 16);"));
+  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 26 : 28);"));
   assert.ok(html.includes("rotate(' + (result.range === 'year' ? 90 : -90)"));
   assert.ok(html.includes("result.range === 'year'\n        ? window.TapoChartLayout.formatYearMonthLabel(date, timeZoneOptions)"));
 });
