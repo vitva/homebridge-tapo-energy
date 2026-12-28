@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EnergyCounter, EnergyStore } = require('../lib/energy');
-test('seeds lifetime total from month-to-date energy', () => {
+test('first Tapo reading establishes a baseline without counting pre-install energy', () => {
   const c = new EnergyCounter();
   assert.equal(c.update({ todayWh: 300, monthWh: 5300 }), 0);
 });
