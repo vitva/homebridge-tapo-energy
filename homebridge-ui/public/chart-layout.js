@@ -3,13 +3,13 @@
 (function (root) {
   function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
-      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 7 },
-      week: { bucketCount: 168, tickEvery: 1, labelFontSize: 7 },
-      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 7 },
-      sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 7 },
-      quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 7 },
-      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 7 },
-      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 7 },
+      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 9 },
+      week: { bucketCount: 168, tickEvery: 1, labelFontSize: 9 },
+      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 9 },
+      sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 9 },
+      quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 9 },
+      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 9 },
+      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 9 },
     };
     const selected = settings[range] || settings.day;
     const pointSpacing = 20, barWidth = 17;
