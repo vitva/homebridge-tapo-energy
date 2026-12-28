@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.40 guarded publish after Node 22/24/26 tests
+# beta.40 guarded publish after Node 22/24/26 tests; reconcile npm beta dist-tag
 
 on:
   workflow_dispatch:
