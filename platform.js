@@ -346,7 +346,7 @@ class TapoEnergyPlatform {
           this.matterRestored.delete(uuid);
           if (canPublishEnergy) {
             await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
-            this.lastMatterValues.set(uuid, { energy: energy.cumulativeEnergyImported.energy, power: power.activePower });
+            this.lastMatterValues.set(uuid, { energy: energy.cumulativeEnergyImported.energy, endTimestamp: energy.cumulativeEnergyImported.endTimestamp, power: power.activePower });
           } else {
             this.lastMatterValues.set(uuid, { energy: null, power: power.activePower });
           }
@@ -354,6 +354,7 @@ class TapoEnergyPlatform {
         } else {
           this.lastMatterValues.set(uuid, {
             energy: canPublishEnergy ? energy.cumulativeEnergyImported.energy : null,
+            endTimestamp: canPublishEnergy ? energy.cumulativeEnergyImported.endTimestamp : null,
             power: power.activePower,
           });
           this.log.info(`Registered virtual Matter electricity account: ${accessory.displayName}`);
@@ -362,7 +363,14 @@ class TapoEnergyPlatform {
         // Avoid emitting duplicate cumulative-energy events when the value is
         // unchanged. Power updates are likewise sent only when their value changes.
         const previous = this.lastMatterValues.get(uuid) || {};
-        if (canPublishEnergy && previous.energy !== energy.cumulativeEnergyImported.energy) {
+        // Evergy refreshes the full energy measurement on every successful read.
+        // Suppress duplicate reports only when BOTH the value and observation
+        // timestamp are unchanged. A newer endTimestamp is meaningful even if
+        // the cumulative total did not move during this polling interval.
+        if (canPublishEnergy && (
+          previous.energy !== energy.cumulativeEnergyImported.energy ||
+          previous.endTimestamp !== energy.cumulativeEnergyImported.endTimestamp
+        )) {
           await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
         }
         if (previous.power !== power.activePower) {
@@ -370,6 +378,7 @@ class TapoEnergyPlatform {
         }
         this.lastMatterValues.set(uuid, {
           energy: canPublishEnergy ? energy.cumulativeEnergyImported.energy : previous.energy ?? null,
+          endTimestamp: canPublishEnergy ? energy.cumulativeEnergyImported.endTimestamp : previous.endTimestamp ?? null,
           power: power.activePower,
         });
       }
