@@ -124,6 +124,64 @@ test('migrates the six-column archive header, preserves rows, and restores the m
   }
 });
 
+test('truncates an incomplete final CSV append and restores the sample from JSON', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-csv-truncated-tail-'));
+  const csvPath = path.join(directory, 'energy-history.csv');
+  const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a';
+  const complete = '"2026-12-28T10:00:00.000Z","plug-a","12","230","50","500","1500","0.1"';
+  const partial = '"2026-12-28T10:01:00.000Z","plug-a","13","230","51","501","150';
+  const restoredRow = {
+    at: '2026-12-28T10:01:00.000Z', id: 'plug-a', watts: 13, voltage: 230,
+    todayWh: 51, monthWh: 501, totalWh: 1501, current: 0.1,
+  };
+  try {
+    fs.writeFileSync(csvPath, [header, complete, partial].join('\n'));
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({ devices: {}, rows: [restoredRow], intervals: [] }));
+    const store = new EnergyStore(directory);
+    const lines = fs.readFileSync(csvPath, 'utf8').trim().split('\n');
+    assert.equal(store.csvReady, true);
+    assert.equal(lines.length, 3);
+    assert.match(lines[1], /2026-12-28T10:00:00.000Z/);
+    assert.deepEqual(store.parseCsvLine(lines[2]), [
+      restoredRow.at, 'plug-a', '13', '230', '51', '501', '1501', '0.1',
+    ]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('refreshes daily and monthly baselines from a newer CSV row when cumulative energy is unchanged', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-csv-equal-total-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
+      devices: {
+        'plug-a': {
+          totalWh: 1500, started: true, baselineIncluded: true,
+          lastIntervalAt: '2026-12-28T09:00:00.000Z',
+          lastToday: 10, todayHighWatermark: 10, lastTodayKey: '2026-12-28',
+          lastMonth: 500, monthHighWatermark: 500, lastMonthKey: '2026-12',
+        },
+      },
+      rows: [], intervals: [],
+    }));
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-28T10:00:00.000Z","plug-a","0","230","25","600","1500","0"',
+      '',
+    ].join('\n'));
+    const restored = new EnergyStore(directory);
+    const counter = restored.counters.get('plug-a');
+    assert.equal(counter.totalWh, 1500);
+    assert.equal(counter.lastToday, 25);
+    assert.equal(counter.todayHighWatermark, 25);
+    assert.equal(counter.lastMonth, 600);
+    assert.equal(counter.monthHighWatermark, 600);
+    assert.equal(counter.lastIntervalAt, '2026-12-28T10:00:00.000Z');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('recovers JSON samples missing in the middle of an existing CSV archive', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-csv-gap-recovery-'));
   const csvPath = path.join(directory, 'energy-history.csv');
