@@ -9,7 +9,7 @@
       sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 12 },
       quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 12 },
       halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 12 },
-      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 12, bottom: 116 },
+      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 12 },
     };
     const selected = settings[range] || settings.day;
     const baseSpacing = 20, baseBarWidth = 17;
