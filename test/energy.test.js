@@ -5,32 +5,32 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EnergyCounter, EnergyStore } = require('../lib/energy');
-test('first Tapo reading establishes a baseline without counting pre-install energy', () => {
+test('first Tapo reading seeds the account meter with month-to-date energy, like Evergy', () => {
   const c = new EnergyCounter();
-  assert.equal(c.update({ todayWh: 300, monthWh: 5300 }), 0);
+  assert.equal(c.update({ todayWh: 300, monthWh: 5300 }), 5300);
 });
 test('adds daily growth using monthly delta', () => {
   const c = new EnergyCounter();
   c.update({ todayWh: 300, monthWh: 5300 });
-  assert.equal(c.update({ todayWh: 350, monthWh: 5350 }), 50);
+  assert.equal(c.update({ todayWh: 350, monthWh: 5350 }), 5350);
 });
 test('recovers multiple missed days from monthly delta', () => {
   const c = new EnergyCounter();
   c.update({ todayWh: 300, monthWh: 5300 });
-  assert.equal(c.update({ todayWh: 90, monthWh: 5790 }), 490);
+  assert.equal(c.update({ todayWh: 90, monthWh: 5790 }), 5790);
 });
 test('handles a missed month rollover using the new month-to-date total', () => {
   const c = new EnergyCounter();
   c.update({ todayWh: 500, monthWh: 9500 }, new Date(2026, 0, 31));
-  assert.equal(c.update({ todayWh: 40, monthWh: 240 }, new Date(2026, 1, 3)), 240);
+  assert.equal(c.update({ todayWh: 40, monthWh: 240 }, new Date(2026, 1, 3)), 9740);
 });
 
 test('does not double-count a downward correction within the same month', () => {
   const c = new EnergyCounter();
   c.update({ todayWh: 300, monthWh: 9500 }, new Date(2026, 0, 20));
-  assert.equal(c.update({ todayWh: 250, monthWh: 9000 }, new Date(2026, 0, 21)), 0);
-  assert.equal(c.update({ todayWh: 270, monthWh: 9050 }, new Date(2026, 0, 22)), 0);
-  assert.equal(c.update({ todayWh: 280, monthWh: 9550 }, new Date(2026, 0, 23)), 50);
+  assert.equal(c.update({ todayWh: 250, monthWh: 9000 }, new Date(2026, 0, 21)), 9500);
+  assert.equal(c.update({ todayWh: 270, monthWh: 9050 }, new Date(2026, 0, 22)), 9500);
+  assert.equal(c.update({ todayWh: 280, monthWh: 9550 }, new Date(2026, 0, 23)), 9550);
 });
 test('falls back to daily counter when monthly data is absent', () => {
   const c = new EnergyCounter();
@@ -40,13 +40,13 @@ test('falls back to daily counter when monthly data is absent', () => {
 });
 test('tracks monthly-only energy when daily field is absent', () => {
   const c = new EnergyCounter();
-  assert.equal(c.update({ todayWh: null, monthWh: 1200 }), 0);
+  assert.equal(c.update({ todayWh: null, monthWh: 1200 }), 1200);
   assert.equal(c.update({ todayWh: null, monthWh: 1250 }), 50);
 });
 
 test('preserves fractional Wh from Tapo mWh counters', () => {
   const c = new EnergyCounter();
-  assert.equal(c.update({ todayWh: 10.125, monthWh: 100.456 }), 0);
+  assert.equal(c.update({ todayWh: 10.125, monthWh: 100.456 }), 100.456);
   assert.ok(Math.abs(c.update({ todayWh: 10.5, monthWh: 100.789 }) - 0.333) < 1e-9);
 });
 
@@ -144,9 +144,9 @@ test('creates a persistent hourly interval ledger and restores it after restart'
 
 test('first Tapo reading establishes a baseline and later monthly deltas become new consumption', () => {
   const c = new EnergyCounter();
-  assert.equal(c.update({ todayWh: 120, monthWh: 61200 }, new Date(2026, 11, 28)), 0);
+  assert.equal(c.update({ todayWh: 120, monthWh: 61200 }, new Date(2026, 11, 28)), 61200);
   assert.equal(c.lastDeltaWh, 0);
-  assert.equal(c.update({ todayWh: 121.5, monthWh: 61201.5 }, new Date(2026, 11, 28)), 1.5);
+  assert.equal(c.update({ todayWh: 121.5, monthWh: 61201.5 }, new Date(2026, 11, 28)), 61201.5);
   assert.equal(c.lastDeltaWh, 1.5);
 });
 
