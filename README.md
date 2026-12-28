@@ -107,3 +107,8 @@ Version `0.1.10-beta.39-energy-hardening` hardens the aggregate account counter 
 ## Beta 0.1.10-beta.41-history-backfill
 
 Restores dashboard history across upgrades by rebuilding hourly buckets from the existing cumulative CSV archive and merging the newer interval journal with per-device/hour precedence to avoid double counting. The persistent aggregate Matter counter, account identity and device baselines are unchanged.
+
+
+## Beta 0.1.10-beta.42-reset-label
+
+Changes only the dashboard button caption from «Сбросить интервал учёта» to «Сбросить интервал». The reset endpoint, confirmation text, maintenance behavior and interval/history logic are unchanged.
