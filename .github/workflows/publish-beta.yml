@@ -2,6 +2,9 @@ name: Publish beta to npm
 # beta.70: visible timezone selector, blue month starts, blue selection outline, full-width annual chart
 
 on:
+  pull_request:
+    branches:
+      - beta/chart-label-alignment-csv-beta63
   workflow_dispatch:
   push:
     branches:
