@@ -79,7 +79,7 @@ If Matter is disabled, local Tapo polling and history continue, but no meter is 
 
 ## Configuration
 
-Add a Tapo account email/password. These credentials are used by the local KLAP handshake on the LAN. `hosts` can contain known Tapo IPs if broadcast discovery is blocked. `sweep` enables a bounded /24 scan. The optional `timeZone` setting accepts an IANA timezone (for example `Europe/Berlin`) and should match the timezone configured on the Tapo devices; it is used consistently for daily/monthly rollover, chart buckets and CSV timestamps. If omitted, the Homebridge host's local timezone is used.
+Add a Tapo account email/password. These credentials are used by the local KLAP handshake on the LAN. `hosts` can contain known Tapo IPs if broadcast discovery is blocked. `sweep` enables a bounded /24 scan. The optional `timeZone` setting accepts an IANA timezone (for example `Europe/Moscow` or `Europe/Berlin`). If omitted, the plugin automatically resolves the Homebridge host's local timezone. The resolved zone is shared by daily/monthly counter rollover, chart bucket boundaries, every chart label and CSV timestamps, so the display does not switch to the phone or browser timezone. Set an explicit value only when you want a zone different from the Homebridge host.
 
 ## Important limits
 
@@ -123,6 +123,10 @@ Unifies chart axis label typography at 12 px across all periods and aligns CSV e
 
 Corrects daily and weekly chart bucket boundaries to follow calendar midnights in the configured time zone across daylight-saving transitions. The 24-hour and 7-day views remain exact rolling elapsed-hour windows. Extends the hourly interval recovery ledger to 400 days and reconstructs missing hourly cumulative checkpoints into the CSV archive after interrupted CSV writes. The Matter cumulative counter, KLAP polling, account identity and accessory pairing are unchanged.
 
+
+## Beta 0.1.10-beta.67-timezone-dashboard-layout
+
+Uses one resolved IANA timezone across Homebridge counter rollovers, dashboard snapshots, history aggregation and chart labels. An empty setting automatically follows the Homebridge host; an explicit value such as `Europe/Moscow` overrides it. The chart keeps a stable vertical footprint while history is loading or temporarily unavailable, and the selected-period summary panel retains a fixed minimum height. Matter counters, accessory identity and pairing are unchanged.
 
 ## Beta 0.1.10-beta.66-chart-time-labels
 
