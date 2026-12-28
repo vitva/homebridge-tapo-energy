@@ -251,3 +251,21 @@ test('CSV recovery restores missing devices at the same latest timestamp', () =>
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('CSV counter recovery preserves unavailable daily and monthly readings as null', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-recover-null-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-28T10:00:00.000Z","plug-a","12","230","","","1500","0.1"',
+    ].join('\n') + '\n');
+    const restored = new EnergyStore(directory);
+    const counter = restored.counters.get('plug-a');
+    assert.equal(counter.totalWh, 1500);
+    assert.equal(counter.lastToday, null);
+    assert.equal(counter.lastMonth, null);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
