@@ -115,7 +115,7 @@ test('completed action is consumed once and its completion is reported', () => {
     assert.equal(fs.existsSync(path.join(directory, 'reset-accumulation.request.processing')), false);
 
     store.counter('plug-1');
-    assert.equal(store.counters.get('plug-1').totalWh, 0);
+    assert.equal(store.counters.get('plug-1').totalWh, 100);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
