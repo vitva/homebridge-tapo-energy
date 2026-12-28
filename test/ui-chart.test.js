@@ -182,7 +182,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("const barCenterX = index => left + index * pointSpacing + pointSpacing / 2;"));
   assert.ok(html.includes("const labelX = barCenterX(index);"));
   assert.ok(html.includes("const center = barCenterX(index);"));
-  assert.ok(html.includes("const labelY = height - bottom + 20;"));
+  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 14 : 20);"));
   assert.ok(html.includes("label.setAttribute('x', '0');"));
   assert.ok(html.includes("label.setAttribute('y', '0');"));
   assert.ok(html.includes("const labelAnchor = result.range === 'year' ? 'end' : 'middle';"));
