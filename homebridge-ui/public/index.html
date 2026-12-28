@@ -331,7 +331,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       label.setAttribute('font-size', String(labelFontSize));
       label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');
       const date = new Date(point.at);
-      const previousDate = index > 0 ? new Date(points[index - 1].at) : null;
+      const previousDate = index > 0
+        ? new Date(points[index - 1].at)
+        : new Date(date.getTime() - 60 * 60 * 1000);
       label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);
       if (window.TapoChartLayout.isPeriodBoundary(date, result.range, timeZoneOptions, previousDate)) {
         label.classList.add('is-period-boundary');
