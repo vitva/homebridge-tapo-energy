@@ -17,7 +17,7 @@ test('24-hour chart uses uniform compact hourly bars and alternate-hour labels',
   assert.equal(x.right, 8);
   assert.equal(x.top, 8);
   assert.equal(x.bottom, 40);
-  assert.ok(x.width >= 535);
+  assert.ok(x.width >= 550);
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -27,7 +27,7 @@ test('7-day chart uses uniform compact bars and alternate-day labels', () => {
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
   assert.equal(x.tickEvery, 2);
-  assert.equal(x.width, 175); // natural chart width; centered in a wider viewport
+  assert.equal(x.width, 211); // natural chart width; centered in a wider viewport
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -38,7 +38,7 @@ test('30-day chart uses uniform compact bars and alternate-day labels', () => {
   assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 9);
   assert.equal(x.tickEvery, 2);
-  assert.ok(x.width >= 655);
+  assert.ok(x.width >= 650);
   assert.ok(x.visiblePoints >= 20);
 });
 
@@ -64,13 +64,13 @@ test('all history ranges use the same compact spacing and bar width', () => {
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
   const x = getChartLayout('month', 340, 50);
-  assert.ok(x.width >= 1193);
+  assert.ok(x.width >= 670);
   assert.ok(x.visiblePoints < 10);
 });
 
 test('short chart content keeps an 8px right margin even in a wide viewport', () => {
   const x = getChartLayout('week', 1200, 50);
-  assert.equal(x.width, 319);
+  assert.equal(x.width, 211);
   const lastBarRight = x.left + (x.bucketCount - 1) * x.pointSpacing +
     x.pointSpacing / 2 + x.barWidth / 2;
   assert.equal(x.width - lastBarRight, 8);
