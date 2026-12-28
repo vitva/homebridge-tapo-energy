@@ -239,33 +239,30 @@ test('does not publish a partial live power total while a known meter is offline
   }
 });
 
-test('can publish live power without an energy counter when energy publication is disabled', async () => {
+test('does not commission a non-conformant power-only ElectricalMeter when energy is disabled', async () => {
   const ctx = makePlatform({ publishEnergy: false, publishPower: true });
   try {
     ctx.platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 125 } });
     await ctx.platform.syncMatter();
-    assert.equal(ctx.registered.length, 1);
-    const accessory = ctx.registered[0][2][0];
-    assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 125000);
-    assert.equal(accessory.clusters.electricalEnergyMeasurement, undefined);
+    assert.equal(ctx.registered.length, 0);
+    assert.equal(ctx.updates.length, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
 });
 
-test('keeps a power-only Matter meter registered while its known device is offline', async () => {
+test('preserves an already commissioned meter when energy publication is disabled, without altering its energy value', async () => {
   const ctx = makePlatform({ publishEnergy: false, publishPower: true });
   try {
-    const { platform, registered, updates, unregistered } = ctx;
+    const { platform, updates, unregistered } = ctx;
+    const uuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+    platform.configureMatterAccessory({ UUID: uuid });
     platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 125 } });
     await platform.syncMatter();
-    platform.devices.get('plug-a').reading = null;
-    await platform.syncMatter();
-    assert.equal(registered.length, 1);
     assert.equal(updates.length, 1);
-    const powerUpdate = updates.find(update => update[1] === 'electricalPowerMeasurement');
-    assert.equal(powerUpdate[2].activePower, null);
-    assert.equal(updates.some(update => update[1] === 'electricalEnergyMeasurement'), false);
+    assert.equal(updates[0][0], uuid);
+    assert.equal(updates[0][1], 'electricalPowerMeasurement');
+    assert.equal(updates[0][2].activePower, 125000);
     assert.equal(unregistered.length, 0);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
@@ -301,6 +298,33 @@ test('can disable live power while retaining cumulative energy in the same meter
     const accessory = registered[0][2][0];
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, null);
     assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 50000);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
+
+test('aggregate Matter energy does not jump when a new Tapo device is first discovered', async () => {
+  const ctx = makePlatform();
+  try {
+    const { platform, registered, updates } = ctx;
+    platform.store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
+    platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 10 } });
+    await platform.syncMatter();
+    const uuid = registered[0][2][0].UUID;
+    assert.equal(registered[0][2][0].clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
+
+    platform.store.counter('plug-b').update({ todayWh: 7, monthWh: 700 });
+    platform.devices.set('plug-b', { powerCapable: true, reading: { watts: 20 } });
+    await platform.syncMatter();
+    const energyAfterOnboarding = updates.filter(call => call[1] === 'electricalEnergyMeasurement').at(-1);
+    assert.equal(energyAfterOnboarding[0], uuid);
+    assert.equal(energyAfterOnboarding[2].cumulativeEnergyImported.energy, 1000000);
+
+    platform.store.counter('plug-b').update({ todayWh: 8, monthWh: 710 });
+    await platform.syncMatter();
+    const energyAfterUsage = updates.filter(call => call[1] === 'electricalEnergyMeasurement').at(-1);
+    assert.equal(energyAfterUsage[2].cumulativeEnergyImported.energy, 1010000);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
