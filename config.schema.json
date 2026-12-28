@@ -59,8 +59,8 @@
       "publishElectricalSensorTest": {
         "title": "Experimental: publish ElectricalSensor comparison",
         "type": "boolean",
-        "default": true,
-        "description": "Enabled by default in the beta comparison build. Publishes a second test-only Matter ElectricalSensor with the same aggregate power and energy as the existing ElectricalMeter. Set false to disable."
+        "default": false,
+        "description": "Optional comparison accessory. When enabled, publishes a separate Matter ElectricalSensor alongside the production ElectricalMeter. Disabled by default."
       },
       "companyName": {
         "title": "Virtual electricity company",
@@ -71,8 +71,8 @@
       "meterName": {
         "title": "Virtual electricity meter name",
         "type": "string",
-        "default": "Electricity",
-        "description": "Name of the single aggregate electricity meter shown in Apple Home."
+        "default": "Tapo Energy Meter",
+        "description": "Name shown for the aggregate Tapo electricity meter in Apple Home. Defaults to the company name followed by Meter."
       }
     }
   }

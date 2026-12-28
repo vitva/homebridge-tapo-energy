@@ -275,7 +275,9 @@ class TapoEnergyPlatform {
       if (!this.matterRegistered.has(uuid)) {
         const accessory = {
           UUID: uuid,
-          displayName: this.config.meterName || 'Electricity',
+          displayName: !this.config.meterName || this.config.meterName === 'Electricity'
+            ? `${this.config.companyName || 'Tapo Energy'} Meter`
+            : this.config.meterName,
           deviceType: type,
           manufacturer: this.config.companyName || 'Tapo Energy',
           model: 'Electric account',
@@ -316,7 +318,7 @@ class TapoEnergyPlatform {
     // Explicit false disables it. Keep it registered while either energy or
     // power publication is enabled, even if its first energy baseline is not
     // ready yet; the power cluster can be commissioned independently.
-    const sensorTestEnabled = this.config.publishElectricalSensorTest !== false;
+    const sensorTestEnabled = this.config.publishElectricalSensorTest === true;
     const shouldPublishSensor = sensorTestEnabled &&
       ((publishEnergy && hasEnergy) || keepPowerMeter ||
         (hasExistingSensor && (publishEnergy || publishPower)));
