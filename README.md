@@ -117,4 +117,8 @@ Changes only the dashboard button caption from «Сбросить интерва
 ## Beta 0.1.10-beta.64-chart-font-csv
 
 Unifies chart axis label typography at 12 px across all periods and aligns CSV export date windows with the selected chart range, including calendar-based annual history. No changes to KLAP polling, cumulative energy counters, utility/account identity, Matter accessory UUID, or pairing behavior.
-\n\n## Beta 0.1.10-beta.65-calendar-archive\n\nCorrects daily and weekly chart bucket boundaries to follow calendar midnights in the configured time zone across daylight-saving transitions. The 24-hour and 7-day views remain exact rolling elapsed-hour windows. Extends the hourly interval recovery ledger to 400 days and reconstructs missing hourly cumulative checkpoints into the CSV archive after interrupted CSV writes. The Matter cumulative counter, KLAP polling, account identity and accessory pairing are unchanged.\n
+
+
+## Beta 0.1.10-beta.65-calendar-archive
+
+Corrects daily and weekly chart bucket boundaries to follow calendar midnights in the configured time zone across daylight-saving transitions. The 24-hour and 7-day views remain exact rolling elapsed-hour windows. Extends the hourly interval recovery ledger to 400 days and reconstructs missing hourly cumulative checkpoints into the CSV archive after interrupted CSV writes. The Matter cumulative counter, KLAP polling, account identity and accessory pairing are unchanged.
