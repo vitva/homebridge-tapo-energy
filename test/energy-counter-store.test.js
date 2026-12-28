@@ -123,3 +123,77 @@ test('retains the newest 5000 JSON samples while CSV remains a full append-only 
     assert.equal(csv.length, 5003); // header plus every sample
   });
 });
+
+
+test('account meter seeds once, ignores a late device baseline, then adds only its new deltas', () => {
+  withDirectory(directory => {
+    const store = new EnergyStore(directory);
+    store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
+    assert.equal(store.updateAccountMeter(), 1000);
+    store.save(true);
+
+    store.counter('plug-b').update({ todayWh: 7, monthWh: 700 });
+    assert.equal(store.updateAccountMeter(), 1000, 'late device month-to-date baseline is not new account usage');
+    store.counter('plug-b').update({ todayWh: 8, monthWh: 710 });
+    assert.equal(store.updateAccountMeter(), 1010, 'only consumption after onboarding is added');
+  });
+});
+
+test('account meter remains monotonic through per-device resets and persists across restart', () => {
+  withDirectory(directory => {
+    const first = new EnergyStore(directory);
+    const counter = first.counter('plug-a');
+    counter.update({ todayWh: 10, monthWh: 1000 });
+    assert.equal(first.updateAccountMeter(), 1000);
+    first.save(true);
+
+    counter.totalWh = 0;
+    assert.equal(first.updateAccountMeter(), 1000, 'local reset must not reduce the account meter');
+    counter.totalWh = 5;
+    assert.equal(first.updateAccountMeter(), 1005);
+    first.save(true);
+
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.updateAccountMeter(), 1005);
+    restored.counter('plug-b').update({ todayWh: 3, monthWh: 300 });
+    assert.equal(restored.updateAccountMeter(), 1005, 'new device baseline after restart is ignored');
+    restored.counter('plug-b').update({ todayWh: 4, monthWh: 305 });
+    assert.equal(restored.updateAccountMeter(), 1010);
+  });
+});
+
+test('full local-data clear preserves the Matter account total and re-baselines current devices', () => {
+  withDirectory(directory => {
+    const store = new EnergyStore(directory);
+    store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
+    assert.equal(store.updateAccountMeter(), 1000);
+    store.save(true);
+
+    store.clearAllData();
+    store.counter('plug-a').update({ todayWh: 12, monthWh: 1200 });
+    assert.equal(store.updateAccountMeter(), 1000);
+    store.counter('plug-a').update({ todayWh: 13, monthWh: 1205 });
+    assert.equal(store.updateAccountMeter(), 1005);
+  });
+});
+
+test('CSV tail recovery restores a missing second device row with the same timestamp', () => {
+  withDirectory(directory => {
+    const csv = path.join(directory, 'energy-history.csv');
+    const timestamp = '2026-12-28T10:00:00.000Z';
+    fs.writeFileSync(csv,
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\\n' +
+      '"2026-12-28T10:00:00.000Z","plug-a","10","","1","10","10",""\\n');
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
+      devices: {},
+      rows: [
+        { at: timestamp, id: 'plug-a', watts: 10, todayWh: 1, monthWh: 10, totalWh: 10 },
+        { at: timestamp, id: 'plug-b', watts: 20, todayWh: 2, monthWh: 20, totalWh: 20 },
+      ],
+    }));
+    new EnergyStore(directory);
+    const lines = fs.readFileSync(csv, 'utf8').trim().split('\\n');
+    assert.equal(lines.length, 3);
+    assert.match(lines[2], /"plug-b"/);
+  });
+});
