@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
-const { buildHistory } = require('../lib/history-chart');
+const { buildHistory, getRangeStartAt } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 
 function parseCsvLine(line) {
@@ -100,12 +100,8 @@ function parseCsvLine(line) {
       const range = ['day', 'week', 'month'].includes(payload.range) ? payload.range : 'day';
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
       const now = Date.now();
-      const bucketMs = range === 'day' ? 3600000 : 86400000;
-      const bucketCount = range === 'day' ? 24 : range === 'week' ? 7 : 30;
-      const boundary = new Date(now);
-      if (range === 'day') boundary.setMinutes(0, 0, 0);
-      else boundary.setHours(0, 0, 0, 0);
-      const startAt = boundary.getTime() - (bucketCount - 1) * bucketMs;
+      const timeZone = this.readJson('dashboard.json')?.timeZone || null;
+      const startAt = getRangeStartAt(now, range, timeZone);
       const file = path.join(this.directory, 'energy-history.csv');
       const rows = [];
       const priorByDevice = new Map();
@@ -136,7 +132,7 @@ function parseCsvLine(line) {
 
       // Keep only the last pre-window reading per device as the baseline.
       // This bounds memory to the selected period rather than the full archive.
-      return buildHistory([...priorByDevice.values(), ...rows], { range, deviceId, now });
+      return buildHistory([...priorByDevice.values(), ...rows], { range, deviceId, now, timeZone });
     }
 
     async exportHistory(payload = {}) {
