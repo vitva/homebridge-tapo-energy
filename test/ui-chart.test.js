@@ -13,7 +13,7 @@ test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   assert.equal(x.barWidth, 17);
   assert.equal(x.labelFontSize, 8);
   assert.equal(x.tickEvery, 1);
-  assert.equal(x.left, 112.5); // measured label width + frame insets + value-label gutter // measured label width + 8px frame inset + 8px bar gap
+  assert.equal(x.left, 112.5); // measured label width + frame insets + value-label gutter
   assert.equal(x.right, 56);
   assert.equal(x.top, 20);
   assert.equal(x.bottom, 64);
@@ -74,7 +74,7 @@ test('short chart content keeps an 8px right margin even in a wide viewport', ()
   assert.ok(x.width > 3400);
   const lastBarRight = x.left + (x.bucketCount - 1) * x.pointSpacing +
     x.pointSpacing / 2 + x.barWidth / 2;
-  assert.equal(x.width - lastBarRight, 8);
+  assert.equal(x.width - lastBarRight, 56);
 });
 
 

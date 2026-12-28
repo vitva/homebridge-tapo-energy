@@ -3,24 +3,23 @@
 (function (root) {
   function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
-      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 8 },
-      week: { bucketCount: 168, tickEvery: 1, labelFontSize: 8 },
-      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 8 },
-      sixty: { bucketCount: 60, tickEvery: 1, labelFontSize: 8 },
-      quarter: { bucketCount: 90, tickEvery: 1, labelFontSize: 8 },
-      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 8 },
-      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 8 },
+      day: { bucketCount: 24, tickEvery: 2, labelFontSize: 9 },
+      week: { bucketCount: 168, tickEvery: 6, labelFontSize: 9 },
+      month: { bucketCount: 30, tickEvery: 2, labelFontSize: 9 },
+      sixty: { bucketCount: 60, tickEvery: 2, labelFontSize: 9 },
+      quarter: { bucketCount: 90, tickEvery: 2, labelFontSize: 9 },
+      halfyear: { bucketCount: 26, tickEvery: 2, labelFontSize: 9 },
+      year: { bucketCount: 12, tickEvery: 2, labelFontSize: 9 },
     };
     const selected = settings[range] || settings.day;
     const pointSpacing = 20, barWidth = 17;
     const barInset = (pointSpacing - barWidth) / 2;
-    const valueLabelGutter = 48;
-    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset) + valueLabelGutter;
-    const right = 8 + valueLabelGutter, top = 20, bottom = 64;
+    const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
+    const right = 8, top = 8, bottom = 40;
     const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing + pointSpacing / 2 + barWidth / 2;
     const width = lastBarRight + right;
     return {
-      width, height: 330, left, right, top, bottom,
+      width, height: 300, left, right, top, bottom,
       tickEvery: selected.tickEvery, pointSpacing, barWidth,
       labelFontSize: selected.labelFontSize, bucketCount: selected.bucketCount,
       visiblePoints: Math.max(1, Math.floor((viewportWidth - left - right) / pointSpacing)),
