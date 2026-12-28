@@ -299,3 +299,28 @@ test('persists late-device account baseline offsets and migrates beta38 account 
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('reconciles newer and missing per-device counters from CSV when JSON is only partially stale', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-partial-json-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy.json'), JSON.stringify({
+      savedAt: '2026-12-28T09:00:00.000Z',
+      devices: {
+        'plug-a': { totalWh: 100, started: true, baselineIncluded: true, lastMonth: 100, lastMonthKey: '2026-12', monthHighWatermark: 100 },
+      },
+      rows: [], intervals: [],
+    }));
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-28T10:00:00.000Z","plug-a","12","230","20","120","120","0.1"',
+      '"2026-12-28T10:00:00.000Z","plug-b","8","229","30","230","230","0.08"',
+    ].join('\n') + '\n');
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.counters.get('plug-a').totalWh, 120);
+    assert.equal(restored.counters.get('plug-b').totalWh, 230);
+    assert.equal(restored.accountInitialized, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
