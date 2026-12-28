@@ -76,8 +76,8 @@
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
 #chart{position:relative}
 #chart svg{display:block;height:300px;max-width:none}
-:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a}
-body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc}
+:root{--tapo-chart-text:#000;--tapo-chart-label-outline:#fff;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-chart-text:#fff;--tapo-chart-label-outline:#242424;--tapo-dashboard-label:#fff;--tapo-muted-text:#c1c6cc;--tapo-chart-boundary:#ffb74d}
 /* Apply readable theme-aware secondary text throughout the entire plugin card,
    including dashboard captions, table helpers, maintenance messages and settings. */
 .container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}
@@ -92,6 +92,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}
 #chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
 #chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
+#chart .axis-label.is-period-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}
 #chart .bar{fill:var(--tapo-chart-bar,#72b58f);cursor:pointer;transition:fill .12s ease,opacity .12s ease}
 #chart .bar.is-empty{opacity:.22}
 #chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}
@@ -329,15 +330,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       label.setAttribute('font-size', String(labelFontSize));
       label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');
       const date = new Date(point.at);
-      const hourLabel = date.toLocaleTimeString('ru-RU', {
-        hour: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
-      });
-      const isWeekDayBoundary = result.range === 'week' && hourLabel === '00';
-      label.textContent = result.range === 'year'
-        ? window.TapoChartLayout.formatYearMonthLabel(date, timeZoneOptions)
-        : (result.range === 'day' || (result.range === 'week' && !isWeekDayBoundary)
-          ? hourLabel
-          : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }));
+      label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions);
+      if (window.TapoChartLayout.isPeriodBoundary(date, result.range, timeZoneOptions)) {
+        label.classList.add('is-period-boundary');
+      }
       svg.appendChild(label);
     }
     const axisTitle = document.createElementNS(svg.namespaceURI, 'text');

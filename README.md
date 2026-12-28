@@ -57,7 +57,7 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.65-calendar-archive](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.66-chart-time-labels](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
@@ -122,3 +122,8 @@ Unifies chart axis label typography at 12 px across all periods and aligns CSV e
 ## Beta 0.1.10-beta.65-calendar-archive
 
 Corrects daily and weekly chart bucket boundaries to follow calendar midnights in the configured time zone across daylight-saving transitions. The 24-hour and 7-day views remain exact rolling elapsed-hour windows. Extends the hourly interval recovery ledger to 400 days and reconstructs missing hourly cumulative checkpoints into the CSV archive after interrupted CSV writes. The Matter cumulative counter, KLAP polling, account identity and accessory pairing are unchanged.
+
+
+## Beta 0.1.10-beta.66-chart-time-labels
+
+Adds minute precision to hourly labels in the 24-hour and 7-day charts (for example, 17:00). Highlights the starts of new calendar weeks and months in orange across daily and hourly views, and highlights each weekly or monthly period label in the six-month and annual views. Chart data, bucket boundaries, energy calculations, Matter counters and pairing are unchanged.
