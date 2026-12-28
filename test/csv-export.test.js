@@ -103,6 +103,7 @@ test('CSV export keeps devices distinguishable when dashboard metadata is missin
 test('CSV export uses the same calendar boundaries as the 30-day and annual charts', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-chart-boundaries-'));
   try {
+    fs.writeFileSync(path.join(directory, 'dashboard.json'), JSON.stringify({ timeZone: 'UTC', devices: [] }));
     fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
       'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
       '"2026-11-28T23:59:59.000Z","dev-1","100","230","1","20","300","0.5"',
