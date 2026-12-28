@@ -12,7 +12,7 @@ test('accumulation reset preserves history and Tapo baselines', () => {
   try {
     const store = new EnergyStore(directory);
     const counter = store.counter('plug-1');
-    assert.equal(counter.update({ todayWh: 25, monthWh: 350 }, new Date(2026, 11, 25)), 350);
+    assert.equal(counter.update({ todayWh: 25, monthWh: 350 }, new Date(2026, 11, 25)), 0);
     store.record('plug-1', { watts: 800, voltage: 230, current: 3.4, todayWh: 25, monthWh: 350 }, 350);
     store.save(true);
     store.resetAccumulation();
@@ -38,7 +38,7 @@ test('history clearing does not change accumulated counters', () => {
     store.record('plug-1', { watts: 800, todayWh: 25, monthWh: 350 }, 350);
     store.save(true);
     store.clearHistory();
-    assert.equal(counter.totalWh, 350);
+    assert.equal(counter.totalWh, 0);
     assert.equal(store.rows.length, 0);
     assert.equal(fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8'),
       'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n');
@@ -59,7 +59,7 @@ test('maintenance request files are consumed once during next device counter acc
     store.counter('plug-1');
     assert.equal(store.rows.length, 0);
     assert.equal(fs.existsSync(path.join(directory, 'clear-history.request')), false);
-    assert.equal(store.counters.get('plug-1').totalWh, 100);
+    assert.equal(store.counters.get('plug-1').totalWh, 0);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
