@@ -148,7 +148,10 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}'));
   assert.match(html, /measureContext\.font = '12px ' \+ labelFontFamily;/);
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
-  assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-energy-value:#000;--tapo-selection-outline:#000}'));
+  assert.ok(html.includes(':root{--tapo-chart-text:#000;--tapo-dashboard-label:#212529;--tapo-muted-text:#5c636a;--tapo-chart-boundary:#d97706;--tapo-chart-month-boundary:#0d6efd;--tapo-chart-accent:#0d6efd;--tapo-energy-value:#000}'));
+  assert.ok(!html.includes('--tapo-selection-outline'));
+  assert.ok(html.includes('#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}'));
+  assert.ok(html.includes('#chart .bar:focus{outline:none}'));
   assert.ok(!html.includes('--tapo-value-outline'));
   assert.ok(!html.includes('--tapo-value-orange'));
   assert.ok(!html.includes('color:var(--tapo-value-orange)'));
@@ -171,7 +174,9 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-energy-value);'));
   assert.ok(html.includes('#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-energy-value)!important}'));
   assert.ok(html.includes('date, result.range, timeZoneOptions, previousDate, new Date(point.endAt)'));
-  assert.ok(html.includes('#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754);stroke:var(--tapo-selection-outline);stroke-width:1.25}'));
+  assert.ok(!html.includes('stroke:var(--tapo-selection-outline)'));
+  assert.ok(!html.includes('#chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754);stroke'));
+  assert.ok(html.includes("label.classList.toggle('is-selected', selected)"));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-energy-value);font-size:12px;font-weight:700;pointer-events:none}'));
   assert.ok(html.includes('#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}\n#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}'));
   assert.ok(html.includes("const barCenterX = index => left + index * pointSpacing + pointSpacing / 2;"));
@@ -184,6 +189,8 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("label.setAttribute('dominant-baseline', 'middle');"));
   assert.ok(html.includes("return Math.max(12, barTop - 12);"));
   assert.ok(html.includes("label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');"));
+  assert.ok(html.includes("const labelX = barCenterX(index);"));
+  assert.ok(html.includes("const labelY = height - bottom + 20;"));
   assert.ok(html.includes("#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}"));
   assert.ok(html.includes("label.setAttribute('role', 'button');"));
   assert.ok(html.includes("label.setAttribute('tabindex', '0');"));
