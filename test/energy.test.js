@@ -456,3 +456,18 @@ test('CSV recovery keeps late-device offsets when energy.json is corrupted', () 
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('history clearing suppresses legacy initial-baseline reconstruction after reset', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-history-baseline-reset-'));
+  try {
+    const store = new EnergyStore(directory);
+    store.clearHistory();
+    const saved = JSON.parse(fs.readFileSync(path.join(directory, 'energy.json'), 'utf8'));
+    assert.equal(saved.historyBaselineSuppressed, true);
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.historyBaselineSuppressed, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
