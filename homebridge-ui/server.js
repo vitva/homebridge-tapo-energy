@@ -75,7 +75,7 @@ function parseCsvLine(line) {
       };
     }
     async getHistory(payload = {}) {
-      const range = ['day', 'week', 'month', 'quarter', 'halfyear', 'year'].includes(payload.range) ? payload.range : 'day';
+      const range = ['day', 'week', 'month', 'sixty', 'quarter', 'halfyear', 'year'].includes(payload.range) ? payload.range : 'day';
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
       const now = Date.now();
       const timeZone = this.readJson('dashboard.json')?.timeZone || null;
