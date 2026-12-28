@@ -28,7 +28,7 @@ test('supports daily 60-day and 90-day ranges, weekly 180-day and monthly yearly
     assert.equal(result.points.at(-1).energyWh, 1.25);
     assert.equal(result.points.at(-1).endAt > result.points.at(-1).at, true);
     if (range === 'sixty' || range === 'quarter') assert.equal(result.bucketMs, 86400000);
-    if (range === 'halfyear') assert.equal(result.points[1].at - result.points[0].at, 7 * 86400000);
+    if (range === 'halfyear') assert.equal(result.points[2].at - result.points[1].at, 7 * 86400000);
   }
 });
 
