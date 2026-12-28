@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.37 utility-account registration; publish only after the full test matrix passes
+# beta.37 utility-account registration; guarded publish after Node 22/24/26 tests
 
 on:
   workflow_dispatch:
