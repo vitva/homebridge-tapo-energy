@@ -159,7 +159,11 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}'));
-  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label:focus{font-weight:700;text-decoration:underline}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label.is-selected{fill:var(--tapo-chart-accent)!important;font-weight:700}#chart .axis-label:focus{font-weight:700;text-decoration:none}'));
+  assert.ok(html.includes("for (const label of svg.querySelectorAll('.axis-label'))"));
+  assert.ok(html.includes("label.classList.toggle('is-selected', selected)"));
+  assert.ok(!html.includes('text-decoration:underline'));
+  assert.ok(html.includes("label.setAttribute('aria-pressed', selected ? 'true' : 'false')"));
   assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-energy-value)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart-viewport{width:100%;max-width:100%;min-height:300px;'));
   assert.ok(html.includes('#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}'));
