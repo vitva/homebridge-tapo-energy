@@ -90,7 +90,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart{color:var(--tapo-chart-text)}
 #chart .axis{stroke:var(--tapo-chart-text);stroke-opacity:.22;stroke-width:1}
 #chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}
-#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}
+#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:10px}
 #chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}#chart .axis-label.is-selected,#chart .axis-label.is-selected.is-week-boundary,#chart .axis-label.is-selected.is-month-boundary{fill:var(--tapo-energy-value)!important;font-weight:700}#chart .axis-label:focus{font-weight:700;text-decoration:none}
 #chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}
 #chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}
@@ -208,7 +208,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     const measureCanvas = document.createElement('canvas');
     const measureContext = measureCanvas.getContext('2d');
     const labelFontFamily = getComputedStyle(host).fontFamily || 'sans-serif';
-    measureContext.font = '12px ' + labelFontFamily;
+    measureContext.font = '10px ' + labelFontFamily;
     const maxYAxisLabelWidth = Math.max(0, ...yScale.ticks.map(value =>
       measureContext.measureText(window.TapoChartLayout.formatYAxisTick(value)).width));
     const layout = window.TapoChartLayout.getChartLayout(
@@ -339,7 +339,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const labelY = height - bottom + 20;
       label.setAttribute('x', '0');
       label.setAttribute('y', '0');
-      label.setAttribute('text-anchor', 'middle');
+      const labelAnchor = result.range === 'year' ? 'end' : 'middle';
+      label.setAttribute('text-anchor', labelAnchor);
       label.setAttribute('dominant-baseline', 'middle');
       label.setAttribute('class', 'axis-label');
       label.setAttribute('font-size', String(labelFontSize));
