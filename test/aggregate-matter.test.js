@@ -24,9 +24,33 @@ function makePlatform(config = {}) {
     user: { storagePath: () => directory },
     on() {},
   };
-  const platform = new TapoEnergyPlatform({ info() {}, warn() {}, error() {}, debug() {} }, { publishElectricalSensorTest: false, ...config }, api);
+  const platform = new TapoEnergyPlatform({ info() {}, warn() {}, error() {}, debug() {} }, config, api);
   return { platform, directory, registered, updates, unregistered };
 }
+
+test('uses the electricity-company meter identity by default and keeps the sensor experiment off', async () => {
+  const ctx = makePlatform();
+  try {
+    const { platform, registered } = ctx;
+    platform.store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
+    platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 125 } });
+
+    await platform.syncMatter();
+
+    assert.equal(registered.length, 1);
+    const accessory = registered[0][2][0];
+    assert.equal(accessory.displayName, 'Tapo Energy Meter');
+    assert.equal(accessory.manufacturer, 'Tapo Energy');
+    assert.equal(accessory.model, 'Electric account');
+    assert.equal(accessory.serialNumber, 'TAPO-ENERGY-ACCOUNT');
+    assert.equal(accessory.deviceType, 'ElectricalMeterType');
+    assert.match(accessory.UUID, /matter:ElectricalMeter$/);
+    assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
+    assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 125000);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
 
 test('publishes one virtual electricity-company meter with aggregate power and energy', async () => {
   const ctx = makePlatform({ companyName: 'My Electricity', meterName: 'Home electricity' });
