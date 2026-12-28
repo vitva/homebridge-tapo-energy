@@ -150,7 +150,7 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:13px}'));
   assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:9px}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
-  assert.ok(html.includes("const labelY = height - bottom + 10;"));
+  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 14 : 16);"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
