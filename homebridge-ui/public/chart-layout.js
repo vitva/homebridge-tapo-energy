@@ -1,18 +1,18 @@
 'use strict';
-// Preserve the same 38px bucket spacing and 17px bars for every range.
+// Use the same compact 20px spacing and 17px bars for every history range.
 (function (root) {
   function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
-      day: { bucketCount: 24, tickEvery: 1, labelFontSize: 10 },
-      week: { bucketCount: 7, tickEvery: 1, labelFontSize: 10 },
-      month: { bucketCount: 30, tickEvery: 1, labelFontSize: 10 },
-      sixty: { bucketCount: 60, pointSpacing: 20, tickEvery: 2, labelFontSize: 9 },
-      quarter: { bucketCount: 90, pointSpacing: 20, tickEvery: 2, labelFontSize: 9 },
-      halfyear: { bucketCount: 26, tickEvery: 1, labelFontSize: 9 },
-      year: { bucketCount: 12, tickEvery: 1, labelFontSize: 10 },
+      day: { bucketCount: 24, tickEvery: 2, labelFontSize: 9 },
+      week: { bucketCount: 7, tickEvery: 2, labelFontSize: 9 },
+      month: { bucketCount: 30, tickEvery: 2, labelFontSize: 9 },
+      sixty: { bucketCount: 60, tickEvery: 2, labelFontSize: 9 },
+      quarter: { bucketCount: 90, tickEvery: 2, labelFontSize: 9 },
+      halfyear: { bucketCount: 26, tickEvery: 2, labelFontSize: 9 },
+      year: { bucketCount: 12, tickEvery: 2, labelFontSize: 9 },
     };
     const selected = settings[range] || settings.day;
-    const pointSpacing = selected.pointSpacing || 38, barWidth = 17;
+    const pointSpacing = 20, barWidth = 17;
     const barInset = (pointSpacing - barWidth) / 2;
     const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset);
     const right = 8, top = 8, bottom = 40;
