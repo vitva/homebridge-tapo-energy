@@ -21,11 +21,11 @@ test('7-day chart shows dates at local day boundaries, including non-UTC midnigh
 });
 
 test('hourly and daily views mark month starts blue, never month ends', () => {
-  const monthStart = at('2027-01-01T00:00:00.000Z'); // 01:00 in Berlin
-  const previousHour = at('2026-12-31T23:00:00.000Z');
+  const monthStart = at('2026-12-31T23:00:00.000Z'); // 00:00 on January 1 in Berlin
+  const previousHour = at('2026-12-31T22:00:00.000Z');
   assert.equal(getAxisLabelClass(monthStart, 'day', zone, previousHour), 'is-month-boundary');
   assert.equal(getAxisLabelClass(monthStart, 'week', zone, previousHour), 'is-month-boundary');
-  assert.equal(getAxisLabelClass(at('2026-12-31T23:00:00.000Z'), 'month', zone), '');
+  assert.equal(getAxisLabelClass(at('2026-12-31T22:00:00.000Z'), 'month', zone), '');
   assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'month', zone), 'is-month-boundary');
   assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'sixty', zone), 'is-month-boundary');
   assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'quarter', zone), 'is-month-boundary');
