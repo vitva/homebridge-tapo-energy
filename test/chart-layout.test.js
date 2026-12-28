@@ -43,8 +43,8 @@ test('six-month weekly labels mark the interval containing the first local day o
   assert.equal(getAxisLabelClass(at('2027-01-01T00:00:00.000Z'), 'halfyear', zone, null, at('2027-01-08T00:00:00.000Z')), 'is-month-boundary');
   // A bucket ending exactly at local midnight on the first must not steal
   // the marker; the following bucket beginning on the first owns it.
-  assert.equal(getAxisLabelClass(at('2026-11-24T00:00:00.000Z'), 'halfyear', zone, null, at('2026-12-01T00:00:00.000Z')), '');
-  assert.equal(getAxisLabelClass(at('2026-12-01T00:00:00.000Z'), 'halfyear', zone, null, at('2026-12-08T00:00:00.000Z')), 'is-month-boundary');
+  assert.equal(getAxisLabelClass(at('2026-11-23T23:00:00.000Z'), 'halfyear', zone, null, at('2026-11-30T23:00:00.000Z')), '');
+  assert.equal(getAxisLabelClass(at('2026-11-30T23:00:00.000Z'), 'halfyear', zone, null, at('2026-12-07T23:00:00.000Z')), 'is-month-boundary');
   assert.equal(formatAxisLabel(at('2026-12-01T00:00:00.000Z'), 'halfyear', zone, null, at('2026-12-08T00:00:00.000Z')), '01.12');
   // The month transition is evaluated in the selected timezone, not UTC.
   assert.equal(getAxisLabelClass(at('2026-12-31T23:00:00.000Z'), 'halfyear', zone, null, at('2027-01-07T23:00:00.000Z')), 'is-month-boundary');
