@@ -111,7 +111,7 @@ test('CSV export uses the same calendar boundaries as the 30-day and annual char
       '"2025-12-31T23:59:59.000Z","dev-1","100","230","1","20","302","0.5"',
       '"2026-01-01T00:00:00.000Z","dev-1","100","230","1","20","303","0.5"',
       '',
-    ].join('\\n'));
+    ].join('\n'));
     const now = Date.parse('2026-12-28T12:00:00.000Z');
     const month = await exportHistory({ directory, range: 'month', now });
     assert.doesNotMatch(month.csv, /"300"/);
