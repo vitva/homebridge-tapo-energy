@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
-const { buildHistory, buildHistoryFromIntervals, getRangeStartAt } = require('../lib/history-chart');
+const { mergeHistorySources, getRangeStartAt } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 
 function parseCsvLine(line) {
@@ -27,7 +27,6 @@ function parseCsvLine(line) {
 
 (async () => {
   const { HomebridgePluginUiServer } = await import('@homebridge/plugin-ui-utils');
-
   class TapoEnergyUiServer extends HomebridgePluginUiServer {
     constructor() {
       super();
@@ -41,85 +40,57 @@ function parseCsvLine(line) {
       this.onRequest('/cancel-maintenance', this.cancelMaintenanceRequest.bind(this));
       this.ready();
     }
-
-    get directory() {
-      return path.join(this.homebridgeStoragePath, 'tapo-energy');
-    }
-
+    get directory() { return path.join(this.homebridgeStoragePath, 'tapo-energy'); }
     readJson(file) {
       try { return JSON.parse(fs.readFileSync(path.join(this.directory, file), 'utf8')); }
       catch { return null; }
     }
-
-
     requestAccumulationReset() {
       queueMaintenanceRequest(this.directory, 'resetAccumulation');
       return { success: true, message: 'Локальный журнал интервалов будет очищен при следующем успешном опросе; накопленный Matter-счётчик сохранится.' };
     }
-
     requestHistoryClear() {
       queueMaintenanceRequest(this.directory, 'clearHistory');
       return { success: true, message: 'Очистка истории будет применена при следующем успешном опросе устройства.' };
     }
-
     requestDeleteAllData() {
       queueMaintenanceRequest(this.directory, 'deleteAllData');
       return { success: true, message: 'История и кэш будут удалены при следующем успешном опросе; накопленный Matter-счётчик сохранится.' };
     }
-
-    getMaintenanceStatus() {
-      return readMaintenanceStatus(this.directory);
-    }
-
-    cancelMaintenanceRequest(payload = {}) {
-      return cancelQueuedMaintenanceRequest(this.directory, payload.action);
-    }
-
+    getMaintenanceStatus() { return readMaintenanceStatus(this.directory); }
+    cancelMaintenanceRequest(payload = {}) { return cancelQueuedMaintenanceRequest(this.directory, payload.action); }
     getDashboard() {
       const snapshot = this.readJson('dashboard.json');
       if (snapshot) return snapshot;
       const saved = this.readJson('energy.json');
       const counters = Object.values(saved?.devices || {});
       return {
-        updatedAt: saved?.savedAt || null,
-        devices: [],
+        updatedAt: saved?.savedAt || null, devices: [],
         totals: {
-          deviceCount: 0,
-          onlineCount: 0,
+          deviceCount: 0, onlineCount: 0,
           totalWh: counters.reduce((sum, item) => sum + (Number.isFinite(item.totalWh) ? item.totalWh : 0), 0),
-          todayWh: null,
-          monthWh: null,
-          activePowerW: null,
-          powerComplete: false,
+          todayWh: null, monthWh: null, activePowerW: null, powerComplete: false,
         },
         waitingForFirstPoll: true,
       };
     }
-
     async getHistory(payload = {}) {
       const range = ['day', 'week', 'month'].includes(payload.range) ? payload.range : 'day';
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
       const now = Date.now();
       const timeZone = this.readJson('dashboard.json')?.timeZone || null;
       const saved = this.readJson('energy.json');
-      if (Array.isArray(saved?.intervals) && saved.intervals.length) {
-        return buildHistoryFromIntervals(saved.intervals, { range, deviceId, now, timeZone });
-      }
       const startAt = getRangeStartAt(now, range, timeZone);
       const file = path.join(this.directory, 'energy-history.csv');
       const rows = [];
       const priorByDevice = new Map();
-
       if (fs.existsSync(file)) {
         const stream = fs.createReadStream(file, { encoding: 'utf8' });
         const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
         let header = null;
         for await (const line of lines) {
           if (!line) continue;
-          if (!header) {
-            header = parseCsvLine(line).map(value => value.trim());
-            continue;
-          }
+          if (!header) { header = parseCsvLine(line).map(value => value.trim()); continue; }
           const fields = parseCsvLine(line);
           const row = Object.fromEntries(header.map((key, index) => [key, fields[index] ?? '']));
           const timestamp = Date.parse(row.timestamp);
@@ -128,26 +99,20 @@ function parseCsvLine(line) {
           if (timestamp < startAt) {
             const previous = priorByDevice.get(id);
             if (!previous || Date.parse(previous.timestamp) < timestamp) priorByDevice.set(id, row);
-          } else if (timestamp <= now) {
-            rows.push(row);
-          }
+          } else if (timestamp <= now) rows.push(row);
         }
       }
-
-      // Keep only the last pre-window reading per device as the baseline.
-      // This bounds memory to the selected period rather than the full archive.
-      return buildHistory([...priorByDevice.values(), ...rows], { range, deviceId, now, timeZone });
+      // CSV provides the pre-interval-ledger archive; matching hourly buckets
+      // from energy.json take precedence so overlapping readings are not counted twice.
+      return mergeHistorySources([...priorByDevice.values(), ...rows], saved?.intervals || [], { range, deviceId, now, timeZone });
     }
-
     async exportHistory(payload = {}) {
       return buildCsvExport({
-        directory: this.directory,
-        range: payload.range,
+        directory: this.directory, range: payload.range,
         deviceId: typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null,
       });
     }
   }
-
   new TapoEnergyUiServer();
 })().catch(error => {
   process.stderr.write('Tapo Energy UI server failed: ' + error.message + '\n');
