@@ -61,8 +61,30 @@ module.exports = (api) => {
           throw new Error(`Matter power update did not persist: ${JSON.stringify(updatedPower)}`);
         }
 
+        // Verify that Matter accepts an ElectricalMeter with the mandatory
+        // EEM cluster present but without the optional cumulative-energy feature.
+        // This is the valid shape used when publishEnergy is disabled.
+        const powerOnlyUuid = api.hap.uuid.generate('homebridge-tapo-energy:runtime:power-only-meter');
+        await api.matter.registerPlatformAccessories(PLUGIN, PLATFORM, [{
+          UUID: powerOnlyUuid,
+          displayName: 'Power-only ElectricalMeter conformance test',
+          deviceType: api.matter.deviceTypes.ElectricalMeter,
+          manufacturer: 'Tapo Energy CI',
+          model: 'Power-only test',
+          serialNumber: 'TAPO-CI-POWER-ONLY',
+          clusters: {
+            electricalEnergyMeasurement: {},
+            electricalPowerMeasurement: { activePower: 42000 },
+          },
+        }]);
+        const powerOnlyEnergyState = await api.matter.getAccessoryState(powerOnlyUuid, 'electricalEnergyMeasurement');
+        if (powerOnlyEnergyState === undefined || powerOnlyEnergyState === null) {
+          throw new Error('ElectricalMeter did not retain its mandatory EEM cluster without cumulative features');
+        }
+
         const result = {
           accessoryUuid: uuid,
+          powerOnlyEemClusterPresent: true,
           initialEnergyMWh: initialEnergy.cumulativeEnergyImported.energy,
           updatedEnergyMWh: updatedEnergy.cumulativeEnergyImported.energy,
           updatedPowerMilliwatts: updatedPower.activePower,
