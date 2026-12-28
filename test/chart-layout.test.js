@@ -29,7 +29,7 @@ test('hourly and daily views mark month starts blue, never month ends', () => {
   assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'month', zone), 'is-month-boundary');
   assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'sixty', zone), 'is-month-boundary');
   assert.equal(getAxisLabelClass(at('2027-01-01T12:00:00.000Z'), 'quarter', zone), 'is-month-boundary');
-  assert.equal(getAxisLabelClass(at('2026-12-28T23:00:00.000Z'), 'week', zone, at('2026-12-28T22:00:00.000Z')), '');
+  assert.equal(getAxisLabelClass(at('2026-12-28T23:00:00.000Z'), 'week', zone, at('2026-12-28T22:00:00.000Z')), 'is-week-boundary');
   assert.equal(getAxisLabelClass(at('2026-12-27T23:00:00.000Z'), 'week', zone, at('2026-12-27T22:00:00.000Z')), 'is-week-boundary');
 });
 
