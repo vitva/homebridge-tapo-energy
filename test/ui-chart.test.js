@@ -163,8 +163,11 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
   assert.ok(html.includes("result.range === 'halfyear'"));
-  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions);"));
+  assert.ok(html.includes("label.textContent = window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate);"));
+  assert.ok(html.includes("window.TapoChartLayout.isPeriodBoundary(date, result.range, timeZoneOptions, previousDate)"));
   assert.ok(html.includes("label.classList.add('is-period-boundary')"));
+  assert.ok(html.includes("viewport.dataset.timeZone = chartTimeZone || '';"));
+  assert.ok(html.includes("title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions)"));
   assert.ok(html.includes("window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions)"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
