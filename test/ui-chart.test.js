@@ -197,7 +197,9 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("label.addEventListener('click', () => describePoint(index));"));
   assert.ok(html.includes("label.addEventListener('keydown', event =>"));
   assert.ok(html.includes("#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px!important;font-family:inherit;cursor:pointer;pointer-events:all;outline:none}"));
-  assert.ok(html.includes("#chart .bar:focus{outline:none;stroke:var(--tapo-selection-outline);stroke-width:1.25}"));
+  assert.ok(html.includes("#chart .bar:focus{outline:none}"));
+  assert.ok(!html.includes("--tapo-selection-outline"));
+  assert.ok(!html.includes("stroke:var(--tapo-selection-outline)"));
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
   assert.ok(html.includes("result.range === 'halfyear'"));
