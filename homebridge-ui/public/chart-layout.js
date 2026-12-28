@@ -16,7 +16,7 @@
     const barInset = (pointSpacing - barWidth) / 2;
     const valueLabelGutter = 48;
     const left = Math.max(0, 8 + Math.max(0, yAxisLabelWidth) + 8 - barInset) + valueLabelGutter;
-    const right = 56, top = 20, bottom = 64, height = 330;
+    const right = 56, top = 20, bottom = 64, height = 300;
     const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing + pointSpacing / 2 + barWidth / 2;
     const width = lastBarRight + right;
     return {
