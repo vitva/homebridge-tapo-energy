@@ -61,13 +61,13 @@ test('six-month and annual labels keep their natural cadence without orange boun
 });
 
 test('seven-day view marks every local day boundary, while month boundaries are blue', () => {
-  const monday = at('2026-12-28T00:00:00.000Z');
-  const tuesday = at('2026-12-29T00:00:00.000Z');
-  const wednesday = at('2026-12-30T00:00:00.000Z');
-  assert.equal(getAxisLabelClass(monday, 'week', zone, at('2026-12-27T23:00:00.000Z')), 'is-week-boundary');
-  assert.equal(getAxisLabelClass(tuesday, 'week', zone, at('2026-12-28T23:00:00.000Z')), 'is-week-boundary');
-  assert.equal(getAxisLabelClass(wednesday, 'week', zone, at('2026-12-29T23:00:00.000Z')), 'is-week-boundary');
-  assert.equal(getAxisLabelClass(at('2027-01-01T00:00:00.000Z'), 'week', zone, at('2026-12-31T23:00:00.000Z')), 'is-month-boundary');
+  const monday = at('2026-12-27T23:00:00.000Z');
+  const tuesday = at('2026-12-28T23:00:00.000Z');
+  const wednesday = at('2026-12-29T23:00:00.000Z');
+  assert.equal(getAxisLabelClass(monday, 'week', zone, at('2026-12-27T22:00:00.000Z')), 'is-week-boundary');
+  assert.equal(getAxisLabelClass(tuesday, 'week', zone, at('2026-12-28T22:00:00.000Z')), 'is-week-boundary');
+  assert.equal(getAxisLabelClass(wednesday, 'week', zone, at('2026-12-29T22:00:00.000Z')), 'is-week-boundary');
+  assert.equal(getAxisLabelClass(at('2027-01-01T00:00:00.000Z'), 'week', zone, at('2026-12-31T22:00:00.000Z')), 'is-month-boundary');
 });
 
 test('month start and month end are blue in daily ranges, but not in six-month or annual views', () => {
