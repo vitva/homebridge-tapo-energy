@@ -62,8 +62,8 @@ module.exports = (api) => {
         }
 
         // Verify that Matter accepts an ElectricalMeter with the mandatory
-        // EEM cluster present but without the optional cumulative-energy feature.
-        // This is the valid shape used when publishEnergy is disabled.
+        // EEM cluster present but without a plugin-supplied cumulative reading.
+        // This verifies the mandatory-cluster shape used when publishEnergy is disabled.
         const powerOnlyUuid = api.hap.uuid.generate('homebridge-tapo-energy:runtime:power-only-meter');
         await api.matter.registerPlatformAccessories(PLUGIN, PLATFORM, [{
           UUID: powerOnlyUuid,
