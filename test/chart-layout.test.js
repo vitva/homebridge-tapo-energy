@@ -7,8 +7,9 @@ const { formatAxisLabel, isPeriodBoundary } = require('../homebridge-ui/public/c
 const zone = { timeZone: 'Europe/Berlin' };
 const at = value => new Date(value);
 
-test('24-hour chart axis labels include minutes', () => {
-  assert.equal(formatAxisLabel(at('2026-12-28T16:00:00.000Z'), 'day', zone), '17:00');
+test('24-hour chart starts with its date and then shows hourly minutes', () => {
+  assert.equal(formatAxisLabel(at('2026-12-28T16:00:00.000Z'), 'day', zone), '28.12');
+  assert.equal(formatAxisLabel(at('2026-12-28T17:00:00.000Z'), 'day', zone, at('2026-12-28T16:00:00.000Z')), '18:00');
 });
 
 test('24-hour chart shows the date at the first bar and at a local day transition', () => {
