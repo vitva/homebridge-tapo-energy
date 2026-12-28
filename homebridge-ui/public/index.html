@@ -125,6 +125,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   const kwh = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : fmt(Number(value) / 1000, 3) + ' kWh';
   let dashboard = null;
   let lastMaintenanceResultKey = null;
+  let exportDownloadCleanup = null;
 
   function message(text, type = 'secondary') {
     const node = $('status');
@@ -529,16 +530,26 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   }
 
   async function exportCsv() {
-    $('export').disabled = true;
+    const button = $('export');
+    const downloadHost = $('export-download');
+    button.disabled = true;
+    button.textContent = 'Подготовка…';
     try {
       const result = await homebridge.request('/export', { range: $('period').value, deviceId: $('device-filter').value });
-      if (!result || typeof result.csv !== 'string' || !result.csv.trim()) throw new Error('Архив не содержит записей для выбранного периода');
-      await window.TapoCsvDownload.download(result.csv, result.filename || 'tapo-energy-history.csv');
-      homebridge.toast.success('CSV-файл подготовлен к сохранению.');
+      if (!result || typeof result.csv !== 'string' || !result.csv.trim()) {
+        throw new Error('Архив не содержит записей для выбранного периода');
+      }
+      const prepared = await window.TapoCsvDownload.createLink(
+        result.csv, result.filename || 'tapo-energy-history.csv');
+      if (exportDownloadCleanup) exportDownloadCleanup();
+      exportDownloadCleanup = prepared.cleanup;
+      downloadHost.replaceChildren(prepared.link);
+      homebridge.toast.success('Архив подготовлен. Нажмите «Скачать CSV-архив» под кнопкой экспорта.');
     } catch (error) {
-      homebridge.toast.error('Не удалось экспортировать историю: ' + error.message);
+      homebridge.toast.error('Не удалось подготовить CSV-архив: ' + error.message);
     } finally {
-      $('export').disabled = false;
+      button.disabled = false;
+      button.textContent = 'Подготовить CSV';
     }
   }
 
