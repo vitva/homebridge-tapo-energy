@@ -54,7 +54,7 @@
         "title": "Publish cumulative energy in Apple Home",
         "type": "boolean",
         "default": true,
-        "description": "Publish the sum of persistent cumulative energy counters from all Tapo devices."
+        "description": "Publish the sum of persistent cumulative energy counters from all Tapo devices. When disabled, the Matter ElectricalMeter still retains its mandatory energy-measurement cluster, but the plugin does not supply or update cumulative readings."
       },
       "publishElectricalSensorTest": {
         "title": "Experimental: publish ElectricalSensor comparison",
