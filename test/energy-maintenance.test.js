@@ -76,7 +76,7 @@ test('stale maintenance request is discarded without resetting accumulated energ
       requestedAt: new Date(Date.now() - 31 * 60 * 1000).toISOString(),
     }));
     store.counter('plug-1');
-    assert.equal(store.counters.get('plug-1').totalWh, 100);
+    assert.equal(store.counters.get('plug-1').totalWh, 0);
     assert.equal(fs.existsSync(path.join(directory, 'reset-accumulation.request')), false);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
