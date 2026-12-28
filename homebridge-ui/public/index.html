@@ -174,6 +174,7 @@
   }
 
   function renderChart(result, jumpToLatest = false) {
+    const timeZoneOptions = result.timeZone ? { timeZone: result.timeZone } : {};
     const host = $('chart');
     const viewport = $('chart-viewport');
     const chartFrame = $('chart-frame');
@@ -245,9 +246,9 @@
       if (!point) return;
       const date = new Date(point.at);
       const dateLabel = result.range === 'day'
-        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit' }) + '–' +
-          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit' })
-        : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long' });
+        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' +
+          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
+        : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions });
       const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
       $('chart-detail-period').textContent = dateLabel;
       $('chart-detail-energy').textContent = amount;
@@ -279,7 +280,7 @@
       rect.setAttribute('tabindex', '0');
       rect.setAttribute('data-index', String(index));
       rect.setAttribute('aria-label', (value === null ? 'Нет данных' : kwh(value)) + ', ' +
-        new Date(point.at).toLocaleString('ru-RU'));
+        new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
       const title = document.createElementNS(svg.namespaceURI, 'title');
       title.textContent = new Date(point.at).toLocaleString('ru-RU') + ' · ' +
         (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' записей';
@@ -307,7 +308,7 @@
       const date = new Date(point.at);
       label.textContent = result.range === 'day'
         ? date.toLocaleTimeString('ru-RU', { hour: '2-digit' })
-        : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+        : date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions });
       svg.appendChild(label);
     }
     const axisTitle = document.createElementNS(svg.namespaceURI, 'text');
