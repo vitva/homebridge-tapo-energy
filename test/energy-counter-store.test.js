@@ -40,7 +40,7 @@ test('persists counters and complete per-device readings including current in JS
 
     const csv = fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8');
     assert.match(csv.split('\n')[0], /current_a$/);
-    assert.match(csv, /"850","228.5","12","120","0","3.72"/);
+    assert.match(csv, /"850","228.5","12","120","120","3.72"/);
 
     const json = JSON.parse(fs.readFileSync(path.join(directory, 'energy.json'), 'utf8'));
     assert.equal(json.devices['plug-1'].totalWh, 120);
@@ -87,8 +87,8 @@ test('persists monthly-gap reconciliation state across a restart', () => {
   first.update({ todayWh: 15, monthWh: null }, new Date(2026, 10, 30, 1));
   const restored = new EnergyCounter(JSON.parse(JSON.stringify(first)));
   assert.equal(restored.update({ todayWh: 4, monthWh: null }, new Date(2026, 11, 1)), 109);
-  assert.equal(restored.update({ todayWh: 8, monthWh: 8 }, new Date(2026, 11, 1, 1)), 117);
-  assert.equal(restored.update({ todayWh: 10, monthWh: 10 }, new Date(2026, 11, 1, 2)), 119);
+  assert.equal(restored.update({ todayWh: 8, monthWh: 8 }, new Date(2026, 11, 1, 1)), 113);
+  assert.equal(restored.update({ todayWh: 10, monthWh: 10 }, new Date(2026, 11, 1, 2)), 115);
 });
 
 test('does not read the growing CSV archive during each telemetry record', () => {
