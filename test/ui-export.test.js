@@ -46,7 +46,7 @@ test('maintenance controls remain present and chart navigation is wired', () => 
   assert.match(html, /id="keep-data"/);
   assert.match(html, /id="delete-all-data"/);
   assert.match(html, /id="export"/);
-  assert.match(html, /Экспорт накоплений CSV/);
+  assert.match(html, /Подготовить CSV/);
   assert.match(html, /function resetAccumulation\(\)/);
   assert.match(html, /function clearHistory\(\)/);
   assert.match(html, /function deleteAllData\(\)/);
@@ -74,6 +74,9 @@ test('export UI delegates the actual save to the platform-compatible downloader'
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
   assert.ok(html.includes('<script src="csv-download.js"></script>'));
   assert.ok(html.includes('await window.TapoCsvDownload.createLink('));
+  assert.ok(html.includes('id="export-download"'));
+  assert.ok(html.includes('prepared.link'));
+  assert.ok(html.includes('Нажмите «Скачать CSV-архив»'));
 });
 
 test('CSV downloader prepares an iOS data link and waits for a real user tap', async () => {
