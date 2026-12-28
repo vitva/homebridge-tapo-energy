@@ -47,7 +47,7 @@ test('tracks monthly-only energy when daily field is absent', () => {
 test('preserves fractional Wh from Tapo mWh counters', () => {
   const c = new EnergyCounter();
   assert.equal(c.update({ todayWh: 10.125, monthWh: 100.456 }), 0);
-  assert.equal(c.update({ todayWh: 10.5, monthWh: 100.789 }), 0.333);
+  assert.ok(Math.abs(c.update({ todayWh: 10.5, monthWh: 100.789 }) - 0.333) < 1e-9);
 });
 
 test('does not double-count daily usage while the monthly field is temporarily missing', () => {
