@@ -79,6 +79,11 @@
         "type": "string",
         "default": "Home electricity account",
         "description": "Local label for the persistent virtual electricity account represented by the aggregate Tapo meter."
+      },
+      "timeZone": {
+        "title": "Tapo device timezone",
+        "type": "string",
+        "description": "Optional IANA timezone used for daily/monthly counter boundaries and history display (for example Europe/Berlin). Set this to the timezone configured on the Tapo devices; if omitted, Homebridge host local time is used."
       }
     }
   }
