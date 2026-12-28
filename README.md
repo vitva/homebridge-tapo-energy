@@ -79,7 +79,7 @@ If Matter is disabled, local Tapo polling and history continue, but no meter is 
 
 ## Configuration
 
-Add a Tapo account email/password. These credentials are used by the local KLAP handshake on the LAN. `hosts` can contain known Tapo IPs if broadcast discovery is blocked. `sweep` enables a bounded /24 scan.
+Add a Tapo account email/password. These credentials are used by the local KLAP handshake on the LAN. `hosts` can contain known Tapo IPs if broadcast discovery is blocked. `sweep` enables a bounded /24 scan. The optional `timeZone` setting accepts an IANA timezone (for example `Europe/Berlin`) and should match the timezone configured on the Tapo devices; it is used consistently for daily/monthly rollover, chart buckets and CSV timestamps. If omitted, the Homebridge host's local timezone is used.
 
 ## Important limits
 
