@@ -71,7 +71,7 @@
 
 <style>
 #chart-frame{position:relative;width:100%;max-width:100%}
-#chart-viewport{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;cursor:grab;scrollbar-width:thin}
+#chart-viewport{width:100%;max-width:100%;min-height:300px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;cursor:grab;scrollbar-width:thin}
 #chart-viewport:active{cursor:grabbing}
 #chart-viewport:focus-visible{outline:2px solid var(--bs-primary);outline-offset:2px}
 #chart{position:relative}
@@ -98,7 +98,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}
 #chart .bar:focus{outline:none;stroke:var(--tapo-chart-text);stroke-width:2}
 #chart .bar-hit{fill:transparent;cursor:pointer}
-#chart-detail{min-height:1.4rem}
+#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
 :root{--tapo-selection-bg:#f8f9fa;--tapo-selection-border:#dee2e6;--tapo-selection-text:#212529}
 body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-selection-bg:#2b2b2b;--tapo-selection-border:#50545a;--tapo-selection-text:#f1f3f5}
 .chart-selection{padding:.75rem 1rem;border:1px solid var(--tapo-selection-border);border-left:4px solid var(--bs-primary);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
@@ -187,7 +187,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   }
 
   function renderChart(result, jumpToLatest = false) {
-    const timeZoneOptions = result.timeZone ? { timeZone: result.timeZone } : {};
+    const chartTimeZone = result.timeZone || dashboard?.timeZone || undefined;
+    const timeZoneOptions = chartTimeZone ? { timeZone: chartTimeZone } : {};
     const host = $('chart');
     const viewport = $('chart-viewport');
     const chartFrame = $('chart-frame');
