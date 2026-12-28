@@ -64,7 +64,7 @@
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
     });
     if (range === 'day') {
-      return !previousDate || !sameCalendarDay(date, previousDate, timeZoneOptions)
+      return previousDate && !sameCalendarDay(date, previousDate, timeZoneOptions)
         ? formatShortDate(date, timeZoneOptions) : timeLabel;
     }
     if (range === 'week') {
