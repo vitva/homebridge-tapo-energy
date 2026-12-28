@@ -31,7 +31,8 @@
     const bottom = 84;
     const lastBarRight = left + (selected.bucketCount - 1) * pointSpacing +
       pointSpacing / 2 + barWidth / 2;
-    const width = Math.max(viewportWidth, lastBarRight + right);
+    const contentWidth = lastBarRight + right;
+    const width = range === 'year' ? Math.max(viewportWidth, contentWidth) : contentWidth;
     return {
       width, height, left, right, top, bottom,
       tickEvery: selected.tickEvery, pointSpacing, barWidth,
