@@ -324,3 +324,27 @@ test('reconciles newer and missing per-device counters from CSV when JSON is onl
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test('CSV recovery keeps late-device offsets when energy.json is corrupted', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-recover-offset-'));
+  try {
+    fs.writeFileSync(path.join(directory, 'energy.json'), 'broken');
+    fs.writeFileSync(path.join(directory, 'energy-account-state.json'), JSON.stringify({
+      accountInitialized: true,
+      offsets: { 'plug-late': 5000 },
+    }));
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-12-28T10:00:00.000Z","plug-late","12","230","20","5010","5010","0.1"',
+    ].join('\n') + '\n');
+    const restored = new EnergyStore(directory);
+    const counter = restored.counters.get('plug-late');
+    assert.equal(counter.totalWh, 5010);
+    assert.equal(counter.accountOffsetWh, 5000);
+    assert.equal(counter.totalWh - counter.accountOffsetWh, 10);
+    assert.equal(restored.accountInitialized, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
