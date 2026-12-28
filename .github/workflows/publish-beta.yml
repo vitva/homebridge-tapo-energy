@@ -1,6 +1,7 @@
 name: Publish beta to npm
 # beta.61: include verified initial baseline in half-year total, not weekly bars
 # Trigger release validation after chart-label spacing adjustment.
+# Retest after synchronizing chart-layout assertions.
 
 on:
   workflow_dispatch:
