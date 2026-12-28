@@ -57,10 +57,10 @@
 
   <hr class="my-4">
   <h5>Данные плагина</h5>
-  <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. Перед удалением плагина выбери, сохранять ли накопления и историю для последующей переустановки.</p>
+  <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.</p>
   <div class="d-flex flex-wrap gap-2 mb-2">
     <button id="keep-data" class="btn btn-outline-secondary btn-sm" type="button">Оставить данные для переустановки</button>
-    <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить все данные плагина</button>
+    <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить историю и кэш плагина</button>
   </div>
   <div class="small text-muted mb-3" id="data-management-note">По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.</div>
   <div id="maintenance-pending" class="small mb-3" aria-live="polite"></div>
