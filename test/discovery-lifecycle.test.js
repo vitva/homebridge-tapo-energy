@@ -36,6 +36,7 @@ test('newly discovered KLAP devices enter the shared registry and persistent dev
   await platform.poll();
 
   assert.equal(platform.devices.size, 1);
+  assert.equal(platform.store.accountInitialized, true, 'the first successful poll closes the initial account-baseline window');
   assert.equal(platform.devices.get('device-001').ip, '192.168.1.20');
   const saved = JSON.parse(fs.readFileSync(platform.deviceCacheFile, 'utf8'));
   assert.equal(saved.length, 1);
