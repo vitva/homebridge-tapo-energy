@@ -9,17 +9,35 @@ A standalone Homebridge platform plugin that reads Tapo energy data locally over
 - Newly discovered devices with valid energy telemetry are automatically included in the same aggregate account meter; unsupported devices are retained in the discovery registry but are not assigned invented energy readings.
 - Authenticates locally using the configured Tapo account credentials; there is no cloud login or cloud API.
 - Calls `get_device_info` and `get_energy_usage`, validating the KLAP response envelope and reading its `result`. It separately attempts `get_emeter_data` for live voltage/current; devices that do not support this method continue using the existing energy path.
-- Publishes one virtual Matter `ElectricalMeter` for the whole Tapo installation, following the account-level model used by homebridge-evergy. The company and meter names are configurable. The default display name is `Tapo Energy Meter`, with `Tapo Energy` as manufacturer.
-- The production Matter accessory is one aggregate `ElectricalMeter`, identified in Apple Home as an electricity-company meter: its display name defaults to `Tapo Energy Meter`, its manufacturer defaults to `Tapo Energy`, and its model is `Electric account`. This follows the identity fields used by Evergy/Opower. The experimental `ElectricalSensor` comparison is disabled by default and can only be enabled explicitly with `publishElectricalSensorTest: true`.
+- Models the installation as a virtual utility → residential electricity account → electricity meter, then publishes one aggregate Matter `ElectricalMeter` for that account. The experimental `ElectricalSensor` comparison is disabled by default and can only be enabled explicitly with `publishElectricalSensorTest: true`.
 - Aggregates instantaneous active power and persistent cumulative energy across Tapo devices. Individual per-device readings and counters remain stored locally; separate Matter accessories are not published by default.
 - Live account power is published only when every previously power-capable device is currently responding. If a known meter is offline, active power is reported as unavailable rather than presenting an incomplete sum. The stored cumulative energy remains available.
-- Live power and cumulative energy measurements are refreshed in Matter on every successful Tapo poll. The cumulative energy value remains monotonic; its `endTimestamp` is the latest successful Tapo observation time, not an arbitrary publish-time clock. Per-device deltas are also retained in a 90-day hourly interval ledger in `energy.json`; individual KLAP polls within an hour are merged into one interval bucket. The Matter stack handles subscription reporting.
+- Live power and cumulative energy measurements are refreshed in Matter on every successful Tapo poll. The cumulative energy value remains monotonic; its `endTimestamp` is derived from the oldest latest observation among contributing devices, so it does not claim the aggregate is newer than its stalest input. Per-device deltas are also retained in a 90-day hourly interval ledger in `energy.json`; individual KLAP polls within an hour are merged into one interval bucket. The Matter stack handles subscription reporting.
 - Does not sum voltage or current into the account meter because those are per-circuit values, not additive quantities.
-- Converts aggregate active power to Matter mW and cumulative energy from Wh to Matter mWh. Voltage/current are retained per device in local readings and history, but are not published as misleading account-level values.
+- Matches the Evergy meter's published measurement shape: `electricalPowerMeasurement.activePower` and `electricalEnergyMeasurement.cumulativeEnergyImported`. Aggregate active power is converted to Matter mW and cumulative energy from Wh to Matter mWh. Voltage/current remain in per-device local readings and history; they are not declared on the aggregate Matter meter because they are not additive.
 - Stores per-sample power, voltage, current, Tapo daily/monthly counters and cumulative Wh in an append-only CSV archive; the JSON state file preserves per-device monotonic counters and the latest 5,000 samples. Existing seven-column CSV files are upgraded in place with an empty `current_a` field for older rows.
-- Saves persistent cumulative counters and CSV reading history in Homebridge's `persist/tapo-energy/` directory.
+- Saves persistent cumulative counters and CSV reading history in Homebridge's `persist/tapo-energy/` directory. The virtual account and meter registry is stored separately in `persist/tapo-energy/utility-account.json` with restrictive file permissions; it contains only generated identifiers, utility ID and creation time, never Tapo credentials.
 - `publishPower` and `publishEnergy` affect the virtual account meter in Apple Home only; collection and per-device history continue.
 - Legacy per-device Matter meters from earlier plugin builds are unregistered when the aggregate account meter is synchronized; stored device counters and CSV history are preserved.
+
+
+## Utility account and Matter registration
+
+The production accessory deliberately follows the same Matter registration shape as Evergy:
+
+- Matter device type: `ElectricalMeter`.
+- Display name: `Tapo Energy Meter` by default (or the configured meter name).
+- Manufacturer: `Tapo Energy` by default (or the configured company name).
+- Model: `Electric account`.
+- Serial number: a stable account number derived from the installation UUID. The beta36 installation identity is migrated so an upgrade does not change this serial or the existing Matter accessory UUID.
+- `electricalEnergyMeasurement`: `cumulativeEnergyImported`, expressed in mWh, with an observation `endTimestamp`.
+- `electricalPowerMeasurement`: `activePower`, expressed in mW.
+
+The aggregate meter does not declare `voltage` or `activeCurrent`, and does not add a separate `ElectricalUtilityMeter` device type or `meterIdentification` cluster: Evergy itself registers `ElectricalMeter` with the two measurement clusters above. The account and meter objects are also saved in Homebridge accessory context for local restoration and diagnostics; that context is not a Matter cluster and is not exposed to Apple Home as utility-account data.
+
+Tapo authentication remains a real local KLAP handshake against each device using the configured Tapo credentials. There is no imitation of Evergy's PingOne/Opower remote sign-in, and no credentials or credential fingerprints are written into the account registry. One virtual residential account represents the whole Tapo installation; individual plug counters remain separate in the local ledger and are summed for that account's meter.
+
+A new meter is not commissioned until a valid cumulative-energy baseline exists, matching Evergy's practice of registering a meter only when it has an account read. On restart, a restored Matter meter is left intact if its local baseline is temporarily unavailable; once the baseline is available, the plugin refreshes its measurements through the normal Matter update path.
 
 ## Homebridge statistics dashboard
 
@@ -81,6 +99,4 @@ The local KLAP and UDP discovery implementation is adapted from `pirates-killer/
 
 ## Latest beta
 
-Version `0.1.10-beta.36-utility-identity` models Tapo Energy as a virtual utility identity (id, name and short name) and gives each Homebridge installation a persistent, unique meter serial number. The Matter device type remains `ElectricalMeter`, the model remains `Electric account`, and the existing accessory UUID is deliberately unchanged so the meter keeps its Matter identity and pairing.
-
-The identity file is stored in the plugin's `persist/tapo-energy/meter-identity.json` directory. It contains only a random installation identifier; it does not store Tapo credentials or device MAC addresses. Existing cumulative energy, the interval ledger, KLAP polling, CSV history and dashboard are not changed. The serial number and manufacturer are refreshed through Homebridge's normal Matter accessory registration/update path without unregistering the meter. Automated tests still cannot establish that Apple Home will display the exact Energy Meter card or usage-history UI; that requires physical verification in Apple Home.
+Version `0.1.10-beta.37-utility-account` adds a persistent utility, residential electricity account and electricity-meter registry. It migrates the beta36 installation UUID, preserving the existing serial number and Matter accessory UUID. The Matter payload is aligned with Evergy's `ElectricalMeter` identity and measurement-cluster shape; the interval ledger, local KLAP data collection, CSV history and dashboard remain in place. Automated CI tests exercise Homebridge's Matter server and commission an independent Matter controller to read cumulative energy and active power. They do not prove how Apple Home will render the Energy card or its history UI; that still requires physical verification in Apple Home.
