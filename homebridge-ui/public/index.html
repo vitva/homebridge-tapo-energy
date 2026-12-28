@@ -319,7 +319,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!point) continue;
       const label = document.createElementNS(svg.namespaceURI, 'text');
       const labelX = left + index * pointSpacing + pointSpacing / 2;
-      const labelY = height - bottom + (result.range === 'year' ? 14 : 16);
+      const labelY = height - bottom + (result.range === 'year' ? 26 : 28);
       label.setAttribute('x', labelX);
       label.setAttribute('y', labelY);
       label.setAttribute('text-anchor', result.range === 'year' ? 'end' : 'start');
