@@ -60,6 +60,27 @@ test('CSV export filters by selected device and period', async () => {
   }
 });
 
+test('CSV export supports 90-day, six-month and one-year periods', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-long-range-'));
+  try {
+    const now = Date.parse('2026-12-28T12:00:00.000Z');
+    fs.writeFileSync(path.join(directory, 'energy-history.csv'), [
+      'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a',
+      '"2026-09-01T10:00:00.000Z","dev-1","100","230","1","20","300","0.5"',
+      '',
+    ].join('\\n'));
+    const quarter = await exportHistory({ directory, range: 'quarter', now });
+    const halfyear = await exportHistory({ directory, range: 'halfyear', now });
+    const year = await exportHistory({ directory, range: 'year', now });
+    assert.doesNotMatch(quarter.csv, /dev-1/);
+    assert.match(halfyear.csv, /dev-1/);
+    assert.match(year.csv, /dev-1/);
+    assert.equal(year.filename, 'tapo-energy-year.csv');
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('CSV export keeps devices distinguishable when dashboard metadata is missing', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-no-dashboard-'));
   try {
