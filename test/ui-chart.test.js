@@ -178,6 +178,6 @@ test('year chart labels show abbreviated Russian month names at the shared axis 
   ]);
   const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
   assert.ok(html.includes("const labelY = height - bottom + 12;"));
-  assert.ok(html.includes("rotate(-90 ' + labelX + ' ' + labelY + ')'));
+  assert.ok(html.includes("label.setAttribute('transform', 'rotate(-90 ' + labelX + ' ' + labelY + ')');"));
   assert.ok(html.includes("result.range === 'year'\n        ? window.TapoChartLayout.formatYearMonthLabel(date, timeZoneOptions)"));
 });
