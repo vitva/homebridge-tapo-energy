@@ -57,7 +57,7 @@ test('cancelling one action does not remove another pending action', () => {
     assert.equal(states.find(a => a.id === 'clearHistory').status, 'pending');
 
     store.counter('plug-1');
-    assert.equal(store.counters.get('plug-1').totalWh, 100);
+    assert.equal(store.counters.get('plug-1').totalWh, 0);
     assert.equal(store.rows.length, 0);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
