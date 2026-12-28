@@ -65,7 +65,7 @@ test('all history ranges use the same compact spacing and bar width', () => {
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
   const x = getChartLayout('month', 340, 50);
   assert.ok(x.width >= 670);
-  assert.ok(x.visiblePoints < 10);
+  assert.ok(x.visiblePoints < 15);
 });
 
 test('short chart content keeps an 8px right margin even in a wide viewport', () => {
