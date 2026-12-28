@@ -16,7 +16,7 @@ test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   assert.equal(x.left, 64.5); // measured Y-axis lane only; no added value-label gutter
   assert.equal(x.right, 8);
   assert.equal(x.top, 20);
-  assert.equal(x.bottom, 64);
+  assert.equal(x.bottom, 76);
   assert.ok(x.width >= 540);
   assert.ok(x.visiblePoints >= 20);
 });
@@ -62,7 +62,7 @@ test('all history ranges use the same compact spacing and bar width', () => {
     assert.equal(x.barWidth, 17);
   }
   const year = getChartLayout('year', 900, 50);
-  assert.equal(year.bottom, 104);
+  assert.equal(year.bottom, 116);
   assert.equal(year.labelFontSize, 9);
 });
 
@@ -152,7 +152,7 @@ test('Y-axis tick labels use 11px for both rendering and width measurement', () 
   assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:9px}'));
   assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
-  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 14 : 16);"));
+  assert.ok(html.includes("const labelY = height - bottom + (result.range === 'year' ? 26 : 28);"));
   assert.ok(html.includes("label.setAttribute('transform', 'rotate(' + (result.range === 'year' ? 90 : -90) + ' ' + labelX + ' ' + labelY + ')');"));
   assert.ok(html.includes("for (let index = 0; index < bucketCount; index += tickEvery)"));
   assert.ok(html.includes("label.setAttribute('y', yy - 3);"));
