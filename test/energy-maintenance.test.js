@@ -19,13 +19,13 @@ test('accumulation reset preserves history and Tapo baselines', () => {
     store.resetAccumulation();
     assert.equal(store.intervals.length, 0);
     const reset = store.counters.get('plug-1');
-    assert.equal(reset.totalWh, 0);
+    assert.equal(reset.totalWh, 350, 'Matter cumulative energy must remain monotonic');
     assert.equal(reset.started, true);
     assert.equal(reset.lastToday, 25);
     assert.equal(reset.lastMonth, 350);
     assert.equal(store.rows.length, 1);
-    assert.equal(reset.update({ todayWh: 25, monthWh: 350 }, new Date(2026, 11, 25, 1)), 0);
-    assert.equal(reset.update({ todayWh: 30, monthWh: 355 }, new Date(2026, 11, 25, 2)), 5);
+    assert.equal(reset.update({ todayWh: 25, monthWh: 350 }, new Date(2026, 11, 25, 1)), 350);
+    assert.equal(reset.update({ todayWh: 30, monthWh: 355 }, new Date(2026, 11, 25, 2)), 355);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
