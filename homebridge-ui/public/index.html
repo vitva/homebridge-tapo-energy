@@ -336,7 +336,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const labelX = barCenterX(index);
       // Position each rotated label in its own local coordinate system.
       // Its origin is exactly the bar centerline for every chart range.
-      const labelY = height - bottom + 20;
+      // Year labels are right-anchored, so lift their origin by half a font
+      // height to keep the visible gap from the bars equal to centered date/time labels.
+      const labelY = height - bottom + (result.range === 'year' ? 14 : 20);
       label.setAttribute('x', '0');
       label.setAttribute('y', '0');
       const labelAnchor = result.range === 'year' ? 'end' : 'middle';
