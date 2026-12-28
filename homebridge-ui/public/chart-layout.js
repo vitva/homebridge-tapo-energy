@@ -31,7 +31,9 @@
     const safeMax = Number.isFinite(maxValue) && maxValue > 0 ? maxValue : 1;
     const rawStep = safeMax / 4, magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
     const normalized = rawStep / magnitude;
-    const nice = [1, 2, 2.5, 5, 10].find(candidate => candidate >= normalized) || 10;
+    // More granular 1-2-2.5-3-4-5-6-8-10 steps prevent long-range charts
+    // from wasting nearly half their plot height on avoidable headroom.
+    const nice = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(candidate => candidate >= normalized) || 10;
     const step = nice * magnitude, max = step * 4;
     return { min: 0, max, step, ticks: [0, 1, 2, 3, 4].map(index => index * step) };
   }

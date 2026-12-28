@@ -91,6 +91,27 @@ test('Y-axis uses clean equal intervals that cover the largest real bucket value
   assert.equal(scale.barWidth, 17);
 });
 
+test('Y-axis adapts tightly across every history range, including long periods', () => {
+  const { getYAxisScale } = require('../homebridge-ui/public/chart-layout');
+  const cases = [
+    ['day', 80, 80],
+    ['week', 220, 240],
+    ['month', 2200, 2400],
+    ['sixty', 2200, 2400],
+    ['quarter', 2200, 2400],
+    ['halfyear', 11000, 12000],
+    ['year', 38000, 40000],
+  ];
+  for (const [range, maxBucketValue, expectedAxisMax] of cases) {
+    const axis = getYAxisScale(maxBucketValue);
+    assert.equal(axis.max, expectedAxisMax, range + ' axis upper bound');
+    assert.equal(axis.ticks.length, 5, range + ' tick count');
+    assert.equal(axis.ticks[0], 0, range + ' zero baseline');
+    assert.equal(axis.ticks[4], axis.max, range + ' top tick');
+    assert.ok(maxBucketValue / axis.max >= 0.9, range + ' should use at least 90% of plot height');
+  }
+});
+
 test('Y-axis scale remains valid for empty and fractional readings', () => {
   const { getYAxisScale, formatYAxisTick } = require('../homebridge-ui/public/chart-layout');
   const empty = getYAxisScale(0);
