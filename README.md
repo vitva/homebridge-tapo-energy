@@ -44,7 +44,7 @@ A new meter is not commissioned until a valid cumulative-energy baseline exists,
 The plugin includes a custom Homebridge UI in the Tapo Energy settings view. It shows:
 - whole-installation live power (only when all known power-capable devices are online), accumulated energy, today's and current month's usage;
 - per-device online state, power, voltage, current, daily/monthly counters and persistent cumulative counter;
-- selectable 24-hour, 7-day and 30-day power history, with per-device filtering;
+- selectable 24-hour, 7-day, 30-day, 60-day, 90-day, 180-day and 12-month power history, with per-device filtering;
 - CSV export for the selected period and device.
 
 The dashboard reads a small atomic snapshot written by the polling process and the append-only local CSV archive. It does not depend on Matter being enabled or paired with Apple Home. The schema-based plugin settings remain available below the dashboard. Historical graph data is streamed from CSV rather than loading the full archive into memory.
@@ -57,7 +57,7 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest release:** [Tapo Energy Local Edition v0.1.9](https://github.com/vitva/homebridge-tapo-energy/releases/tag/v0.1.9).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.64-chart-font-csv](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
@@ -112,3 +112,8 @@ Restores dashboard history across upgrades by rebuilding hourly buckets from the
 ## Beta 0.1.10-beta.42-reset-label
 
 Changes only the dashboard button caption from «Сбросить интервал учёта» to «Сбросить интервал». The reset endpoint, confirmation text, maintenance behavior and interval/history logic are unchanged.
+
+
+## Beta 0.1.10-beta.64-chart-font-csv
+
+Unifies chart axis label typography at 12 px across all periods and aligns CSV export date windows with the selected chart range, including calendar-based annual history. No changes to KLAP polling, cumulative energy counters, utility/account identity, Matter accessory UUID, or pairing behavior.

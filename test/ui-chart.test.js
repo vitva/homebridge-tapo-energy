@@ -11,7 +11,7 @@ test('24-hour chart uses uniform compact hourly bars and hourly labels', () => {
   assert.equal(x.bucketCount, 24);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 11);
+  assert.equal(x.labelFontSize, 12);
   assert.equal(x.tickEvery, 1);
   assert.equal(x.left, 64.5); // measured Y-axis lane only; no added value-label gutter
   assert.equal(x.right, 8);
@@ -38,7 +38,7 @@ test('30-day chart uses uniform compact bars and daily labels', () => {
   assert.equal(x.bucketCount, 30);
   assert.equal(x.pointSpacing, 20);
   assert.equal(x.barWidth, 17);
-  assert.equal(x.labelFontSize, 11);
+  assert.equal(x.labelFontSize, 12);
   assert.equal(x.tickEvery, 1);
   assert.ok(x.width >= 650);
   assert.ok(x.visiblePoints >= 20);
@@ -51,6 +51,7 @@ test('60- and 90-day charts show daily bars with compact non-overlapping labels'
     assert.equal(x.pointSpacing, 20);
     assert.equal(x.barWidth, 17);
     assert.equal(x.tickEvery, 1);
+    assert.equal(x.labelFontSize, 12);
     assert.equal(x.pointSpacing * x.tickEvery, 20);
   }
 });
@@ -64,7 +65,7 @@ test('all history ranges use the same compact spacing and bar width', () => {
   }
   const year = getChartLayout('year', 900, 50);
   assert.equal(year.bottom, 116);
-  assert.equal(year.labelFontSize, 11);
+  assert.equal(year.labelFontSize, 12);
 });
 
 test('narrow mobile viewport keeps the full 30-day chart horizontally scrollable', () => {
@@ -150,7 +151,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('.container-fluid .text-muted,.container-fluid .form-text{color:var(--tapo-muted-text)!important}'));
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card-body>.text-muted,\n#dashboard>.row.g-3.mb-4 .card-body>.small.text-muted{color:var(--tapo-dashboard-label)!important}'));
   assert.ok(html.includes('#chart .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:14px}'));
-  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:11px}'));
+  assert.ok(html.includes('#chart .axis-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:12px}'));
   assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-selection-text)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-chart-text);'));
   assert.ok(html.includes("const labelY = height - bottom + 12;"));
