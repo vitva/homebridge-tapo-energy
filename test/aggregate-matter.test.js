@@ -144,6 +144,7 @@ test('updates the same virtual meter on subsequent polls', async () => {
     const { platform, registered, updates } = ctx;
     const counter = platform.store.counter('plug-a');
     counter.update({ todayWh: 10, monthWh: 1000 });
+    counter.lastIntervalAt = '2026-12-28T10:00:00.000Z';
     platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
     await platform.syncMatter();
     counter.update({ todayWh: 20, monthWh: 1010 });
@@ -267,6 +268,36 @@ test('keeps a power-only Matter meter registered while its known device is offli
     assert.equal(powerUpdate[2].activePower, null);
     assert.equal(updates.some(update => update[1] === 'electricalEnergyMeasurement'), false);
     assert.equal(unregistered.length, 0);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
+test('refreshes Matter energy endTimestamp when the cumulative value is unchanged', async () => {
+  const ctx = makePlatform();
+  try {
+    const { platform, updates } = ctx;
+    const counter = platform.store.counter('plug-a');
+    counter.update({ todayWh: 10, monthWh: 1000 });
+    counter.lastIntervalAt = '2026-12-28T10:00:00.000Z';
+    platform.devices.set('plug-a', { powerCapable: true, reading: { watts: 50 } });
+    await platform.syncMatter();
+
+    const firstTimestamp = Math.floor(Date.parse(counter.lastIntervalAt) / 1000);
+    counter.lastIntervalAt = new Date((firstTimestamp + 60) * 1000).toISOString();
+    await platform.syncMatter();
+
+    const energyUpdates = updates.filter(update => update[1] === 'electricalEnergyMeasurement');
+    assert.equal(energyUpdates.length, 1);
+    assert.equal(energyUpdates[0][2].cumulativeEnergyImported.energy, 1000000);
+    assert.equal(
+      energyUpdates[0][2].cumulativeEnergyImported.endTimestamp,
+      Math.floor(Date.parse(counter.lastIntervalAt) / 1000),
+    );
+
+    // A repeated poll with the same energy and same timestamp stays quiet.
+    await platform.syncMatter();
+    assert.equal(updates.filter(update => update[1] === 'electricalEnergyMeasurement').length, 1);
   } finally {
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
