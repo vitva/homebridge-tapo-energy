@@ -41,34 +41,45 @@
   function formatYearMonthLabel(date, timeZoneOptions = {}) {
     return date.toLocaleDateString('ru-RU', { month: 'short', ...timeZoneOptions });
   }
-  function formatAxisLabel(date, range, timeZoneOptions = {}) {
+  function getCalendarParts(date, timeZoneOptions = {}) {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit',
+      ...timeZoneOptions,
+    }).formatToParts(date);
+    return Object.fromEntries(parts.map(part => [part.type, part.value]));
+  }
+  function sameCalendarDay(date, previousDate, timeZoneOptions = {}) {
+    if (!previousDate) return false;
+    const current = getCalendarParts(date, timeZoneOptions);
+    const previous = getCalendarParts(previousDate, timeZoneOptions);
+    return current.year === previous.year && current.month === previous.month && current.day === previous.day;
+  }
+  function formatShortDate(date, timeZoneOptions = {}) {
+    return date.toLocaleDateString('ru-RU', {
+      day: '2-digit', month: '2-digit', ...timeZoneOptions,
+    });
+  }
+  function formatAxisLabel(date, range, timeZoneOptions = {}, previousDate = null) {
     const timeLabel = date.toLocaleTimeString('ru-RU', {
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
     });
-    if (range === 'day') return timeLabel;
+    if (range === 'day') {
+      return !previousDate || !sameCalendarDay(date, previousDate, timeZoneOptions)
+        ? formatShortDate(date, timeZoneOptions) : timeLabel;
+    }
     if (range === 'week') {
-      const hour = date.toLocaleTimeString('ru-RU', {
-        hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
-      });
-      return hour === '00:00'
-        ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions })
-        : timeLabel;
+      return previousDate && !sameCalendarDay(date, previousDate, timeZoneOptions)
+        ? formatShortDate(date, timeZoneOptions) : timeLabel;
     }
     if (range === 'year') return formatYearMonthLabel(date, timeZoneOptions);
-    return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions });
+    return formatShortDate(date, timeZoneOptions);
   }
-  function isPeriodBoundary(date, range, timeZoneOptions = {}) {
-    // Every half-year bar represents a new weekly interval; every annual bar
-    // represents a new calendar month. Make those interval starts explicit.
-    if (range === 'halfyear' || range === 'year') return true;
-    if (range === 'day') return false;
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      weekday: 'short', day: '2-digit', ...timeZoneOptions,
-    }).formatToParts(date);
-    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    if (range === 'week' && date.toLocaleTimeString('ru-RU', {
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
-    }) !== '00:00') return false;
+  function isPeriodBoundary(date, range, timeZoneOptions = {}, previousDate = null) {
+    if (range === 'halfyear' || range === 'year') return false;
+    if (range === 'day' || range === 'week') {
+      if (!previousDate || sameCalendarDay(date, previousDate, timeZoneOptions)) return false;
+    }
+    const values = getCalendarParts(date, timeZoneOptions);
     return values.day === '01' || values.weekday === 'Mon';
   }
   function formatYAxisTick(value) {
