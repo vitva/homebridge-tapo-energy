@@ -149,3 +149,19 @@ test('first Tapo reading establishes a baseline and later monthly deltas become 
   assert.equal(c.update({ todayWh: 121.5, monthWh: 61201.5 }, new Date(2026, 11, 28)), 1.5);
   assert.equal(c.lastDeltaWh, 1.5);
 });
+
+test('preserves a previously accumulated counter across upgrade and continues from its saved high-watermark', () => {
+  const saved = {
+    totalWh: 1234.5,
+    lastToday: 40,
+    lastTodayKey: '2026-12-28',
+    todayHighWatermark: 40,
+    lastMonth: 500,
+    lastMonthKey: '2026-12',
+    monthHighWatermark: 500,
+    started: true,
+  };
+  const counter = new EnergyCounter(saved);
+  assert.equal(counter.totalWh, 1234.5);
+  assert.equal(counter.update({ todayWh: 41, monthWh: 501 }, new Date(2026, 11, 28)), 1235.5);
+});
