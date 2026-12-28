@@ -17,15 +17,16 @@ test('builds a 24-hour chart from hourly interval deltas without reading CSV sam
   assert.equal(result.points.length, 24);
 });
 
-test('supports 90-day, 180-day and 365-day daily history ranges', () => {
+test('supports weekly 60-day, 90-day and 180-day ranges and monthly yearly history', () => {
   const now = Date.parse('2026-12-28T12:30:00.000Z');
-  for (const [range, count] of [['quarter', 90], ['halfyear', 180], ['year', 365]]) {
+  for (const [range, count] of [['sixty', 9], ['quarter', 13], ['halfyear', 26], ['year', 12]]) {
     const result = buildHistoryFromIntervals([
       { deviceId: 'plug-a', end: new Date(now - 1000).toISOString(), wh: 1.25 },
     ], { range, now });
     assert.equal(result.points.length, count);
     assert.equal(result.energyWh, 1.25);
     assert.equal(result.points.at(-1).energyWh, 1.25);
+    assert.equal(result.points.at(-1).endAt > result.points.at(-1).at, true);
   }
 });
 
