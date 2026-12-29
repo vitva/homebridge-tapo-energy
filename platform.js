@@ -299,7 +299,7 @@ class TapoEnergyPlatform {
     if (kind === 'plug' || kind === 'outlet') {
       handler = new PlugAccessory(this, this.accessoryFor(hkId, name, Categories.OUTLET), dev);
     } else if (kind === 'switch' || kind === 'fan' || kind === 'valve') {
-      const category = kind === 'fan' ? Categories.FAN : (kind === 'valve' ? Categories.VALVE : Categories.SWITCH);
+      const category = kind === 'fan' ? Categories.FAN : (kind === 'valve' ? Categories.SPRINKLER : Categories.SWITCH);
       handler = new SimpleAccessory(this, this.accessoryFor(hkId, name, category), dev, kind);
     } else if (kind === 'bulb' || kind === 'lightbulb') {
       handler = new BulbAccessory(this, this.accessoryFor(hkId, name, Categories.LIGHTBULB), dev, info);
