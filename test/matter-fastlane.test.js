@@ -166,7 +166,7 @@ test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation',
   const hub = {
     state: { commissioning: { peerAddress: { nodeId: 123 } } },
     lifecycle: {
-      isOnline: false,
+      isConnected: false,
       isSeeded: false,
       connectionStateChanged: { on: callback => { listener = callback; } },
     },
@@ -182,7 +182,7 @@ test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation',
 
   listener();
   assert.equal(setups, 0, 'offline peers are ignored');
-  hub.lifecycle.isOnline = true;
+  hub.lifecycle.isConnected = true;
   listener();
   assert.equal(setups, 0, 'unseeded peers are ignored');
   hub.lifecycle.isSeeded = true;
