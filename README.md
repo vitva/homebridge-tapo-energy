@@ -2,7 +2,15 @@
 
 A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
 
-## Beta 0.1.10-beta.98 — Tapo hub filtering
+## Beta 0.1.10-beta.98 — storage recovery audit
+
+Adds regression coverage for recovery of cumulative counters from the append-only CSV archive, recovery after an interrupted JSON save, and repair of a truncated CSV tail from persisted JSON samples. The Matter meter identity, energy calculations and existing data format are unchanged.
+
+## Beta 0.1.10-beta.97 — dashboard locale fix
+
+Fixes a JavaScript variable collision that prevented the dashboard statistics request from completing. The device table row variable no longer shadows the locale translation helper. Adds a regression assertion. No energy calculations, archive format, Matter measurement or accessory identity changes.
+
+## Beta 0.1.10-beta.80 — Tapo hub filtering
 
 Tapo H100/H200 hubs and devices identified by Tapo as hubs are excluded during UDP discovery. Previously cached hubs are removed from the device registry before polling, so the plugin no longer attempts energy requests against devices that do not provide energy telemetry. Supported plugs, cumulative counters, Matter meter identity, history and chart behavior are unchanged.
 
