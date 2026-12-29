@@ -488,3 +488,18 @@ test('S112 relay switch reports No Response when a full child reading omits devi
   handler.update({ device_id: 's112-relay-a', nickname: 'missing state' });
   assert.throws(() => on.get(), error => error.status === -70402);
 });
+
+
+test('S112 relay failed command preserves its last confirmed HomeKit state', async t => {
+  const { platform, hap } = makePlatform(t);
+  const { parent } = s112Parent();
+  await platform.setupHomeAccessory(parent, parent.info);
+  const handler = platform.homeHandlers.get('s112-relay-a');
+  assert.equal(handler.state.on, false);
+  parent.childCall = async (_id, requests) => {
+    if (requests[0].method === 'set_device_info') throw new Error('relay offline');
+    return [];
+  };
+  await assert.rejects(handler.svc.getCharacteristic(hap.Characteristic.On).set(true), error => error.status === -70402);
+  assert.equal(handler.state.on, false);
+});
