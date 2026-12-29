@@ -60,13 +60,13 @@ function makeHarness(mode, { getInfo = async () => ({ in_alarm: false }), soundA
 test('HomeDevice uses H100 play_alarm and stop_alarm commands', async () => {
   const calls = [];
   const hub = new HomeDevice({ id: 'h100-1', model: 'H100' }, {
-    send: async request => { calls.push(request); return { error_code: 0, result: {} }; },
+    send: async (request, options) => { calls.push({ request, options }); return { error_code: 0, result: {} }; },
   });
   await hub.soundAlarm(true);
   await hub.soundAlarm(false);
   assert.deepEqual(calls, [
-    { method: 'play_alarm', params: {} },
-    { method: 'stop_alarm' },
+    { request: { method: 'play_alarm', params: {} }, options: { priority: 'control' } },
+    { request: { method: 'stop_alarm' }, options: { priority: 'control' } },
   ]);
 });
 
