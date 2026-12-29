@@ -177,6 +177,8 @@ class TapoEnergyPlatform {
         updatedAt: new Date().toISOString(),
         timeZone: this.timeZone,
         devices,
+        hubs: [...this.hubs.values()].map(hub => ({ id: hub.id, name: hub.name || hub.model, model: hub.model, ip: hub.ip, online: !hub.lastChildrenError, lastError: hub.lastChildrenError || null })),
+        hubChildren: [...this.hubChildren.values()],
         totals: {
           deviceCount: devices.length,
           onlineCount: devices.filter(dev => dev.online).length,
