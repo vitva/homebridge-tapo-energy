@@ -430,6 +430,16 @@ class TapoEnergyPlatform {
     }
     const garageId = hkId + ':garage';
     if (wantsGarage) {
+      if (dev.relayBox?.size) {
+        for (const id of dev.relayBox.keys()) {
+          this.homeHandlers.delete(id);
+          this.relayDevices.delete(id);
+          this.relayTelemetryAt.delete(id);
+          this.unregisterHomeAccessory(id);
+        }
+        dev.relayBox.clear();
+        dev.relayLayout = null;
+      }
       if (!dev.garageHandler || dev.garageSensorId !== pref.garageSensorId) {
         if (dev.garageSensorId) this.garages.delete(dev.garageSensorId);
         if (dev.garageAccessoryId) this.unregisterHomeAccessory(dev.garageAccessoryId);
