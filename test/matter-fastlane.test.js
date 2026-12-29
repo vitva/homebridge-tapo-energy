@@ -138,3 +138,49 @@ test('Fast Lane keeps startup failure visible while closing its Matter node', as
   assert.equal(lane.status.state, 'error');
   assert.equal(lane.status.error, 'hub setup failed');
 });
+
+
+test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-reconnect-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  let listener;
+  let setups = 0;
+  let finishSetup;
+  const hub = {
+    state: { commissioning: { peerAddress: { nodeId: 123 } } },
+    lifecycle: {
+      isOnline: false,
+      isSeeded: false,
+      connectionStateChanged: { on: callback => { listener = callback; } },
+    },
+  };
+  lane.setupHubInternal = async () => {
+    setups++;
+    await new Promise(resolve => { finishSetup = resolve; });
+  };
+
+  lane.watchHub(hub);
+  lane.watchHub(hub);
+  assert.equal(typeof listener, 'function', 'one connection listener is attached');
+
+  listener();
+  assert.equal(setups, 0, 'offline peers are ignored');
+  hub.lifecycle.isOnline = true;
+  listener();
+  assert.equal(setups, 0, 'unseeded peers are ignored');
+  hub.lifecycle.isSeeded = true;
+  listener();
+  listener();
+  await Promise.resolve();
+  assert.equal(setups, 1, 'reconnect notifications share one in-flight setup');
+
+  finishSetup();
+  await new Promise(resolve => setImmediate(resolve));
+  listener();
+  await Promise.resolve();
+  assert.equal(setups, 2, 'a later reconnect can reconcile the hub again');
+  finishSetup();
+  await new Promise(resolve => setImmediate(resolve));
+  await lane.stop();
+});
