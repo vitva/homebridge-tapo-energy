@@ -31,7 +31,7 @@ module.exports = (api) => {
         const accountFile = path.join(api.user.storagePath(), 'tapo-energy', 'utility-account.json');
         const accountState = JSON.parse(fs.readFileSync(accountFile, 'utf8'));
         if (!accountState.accountId) throw new Error('Persisted electricity account ID is missing');
-        const uuid = api.hap.uuid.generate(`${PLUGIN}:${accountState.accountId}:matter:ElectricalMeter`);
+        const uuid = api.hap.uuid.generate(`homebridge-tapo-energy:${accountState.accountId}:matter:ElectricalMeter`);
         const initialEnergy = await api.matter.getAccessoryState(uuid, 'electricalEnergyMeasurement');
         if (!initialEnergy?.cumulativeEnergyImported) return;
 
