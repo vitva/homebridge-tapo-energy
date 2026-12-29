@@ -14,7 +14,7 @@
       <div><h5 class="mb-1">История потребления</h5></div>
     </div>
     <div class="card mb-3"><div class="card-body">
-      <div id="chart-detail" class="chart-selection mb-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div></div>
+      <div id="chart-detail" class="chart-selection mb-3" aria-live="polite"><div class="chart-selection-heading"><span class="small text-muted">Выбранный интервал</span><strong id="chart-detail-energy">—</strong></div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span></div></div>
       <div id="chart-frame">
         <div id="chart-viewport" tabindex="0" role="region" aria-label="Прокручиваемый график истории потребления">
           <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
@@ -108,7 +108,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 .chart-selection{width:100%;margin-inline:auto;padding:.45rem .75rem;border:1px solid var(--tapo-selection-border);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
 #dashboard>.row.g-3.mb-4 .card{background:var(--tapo-selection-bg);border-color:var(--tapo-selection-border)}
 .chart-selection .text-muted{color:var(--tapo-muted-text)!important}
-.chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
+.chart-selection-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem .9rem;margin-bottom:.2rem}.chart-selection-main{display:block}
 #chart-detail-period{font-weight:600}
 #chart-detail-energy{font-size:1.15rem;color:var(--tapo-energy-value)!important;white-space:nowrap}
 #chart .selected-value{fill:var(--tapo-energy-value);font-size:12px;font-weight:700;pointer-events:none}
@@ -267,8 +267,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const date = new Date(point.at);
       const dateLabel = result.range === 'day' || result.range === 'week'
         ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' с ' +
-          date.toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions }) + ' по ' +
-          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions }) + ' часов'
+          date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' до ' +
+          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' часов'
         : (result.range === 'halfyear'
           ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions })
           : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', ...timeZoneOptions })

@@ -26,7 +26,7 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
   assert.ok(!html.includes('history-summary') && !html.includes('записей в архиве') &&
     !html.includes('chart-detail-samples'),
     'archive record count and its helper line are completely removed');
-  assert.ok(html.includes('.chart-selection{width:100%;') && html.includes('#chart-detail{min-height:0;') && html.includes('padding:.45rem .75rem;') && html.includes("' с ' +") && html.includes("' по '") && html.includes("' часов'") &&
+  assert.ok(html.includes('.chart-selection{width:100%;') && html.includes('#chart-detail{min-height:0;') && html.includes('padding:.45rem .75rem;') && html.includes("' с ' +") && html.includes("' до '") && html.includes("' часов'") && html.includes("minute: '2-digit'") && html.includes('chart-selection-heading') && html.indexOf('id="chart-detail-energy"') < html.indexOf('id="chart-detail-period"') &&
     !html.includes('border-left:4px solid var(--bs-primary)'),
     'selected interval card is wider, more compact vertically, and has no blue left stripe');
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card{background:var(--tapo-selection-bg)'),
