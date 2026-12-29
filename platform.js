@@ -224,8 +224,7 @@ class TapoEnergyPlatform {
   }
   stop() {
     this.stopped = true;
-    for (const handler of new Set(this.garages.values())) handler.stop?.();
-    for (const handler of new Set(this.homeHandlers.values())) handler.stop?.();
+    for (const handler of new Set([...this.garages.values(), ...this.homeHandlers.values()])) handler.stop?.();
     clearInterval(this.pollTimer);
     clearInterval(this.homeStateTimer);
     clearInterval(this.matterPowerTimer);
