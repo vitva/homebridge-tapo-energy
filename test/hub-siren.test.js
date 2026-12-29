@@ -49,7 +49,7 @@ function makeHarness(mode, { getInfo = async () => ({ in_alarm: false }), soundA
       },
       updatePlatformAccessories(items) { updates.push(items); },
     },
-    log: { warn() {}, debug() {} },
+    log: { warn() {}, debug() {}, info() {} },
     devicePolled() {},
   };
   const hub = { getInfo, soundAlarm };
