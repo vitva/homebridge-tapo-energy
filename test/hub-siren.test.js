@@ -1,0 +1,128 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { HomeDevice } = require('../lib/home-device');
+const { HubAlarmAccessory } = require('../accessories/hub-devices');
+
+function characteristic() {
+  return {
+    value: undefined, getHandler: null, setHandler: null,
+    onGet(fn) { this.getHandler = fn; return this; },
+    onSet(fn) { this.setHandler = fn; return this; },
+    setProps() { return this; },
+    updateValue(value) { this.value = value; return this; },
+  };
+}
+
+function service() {
+  const chars = new Map();
+  return {
+    chars,
+    getCharacteristic(key) {
+      if (!chars.has(key)) chars.set(key, characteristic());
+      return chars.get(key);
+    },
+    updateCharacteristic(key, value) { this.getCharacteristic(key).updateValue(value); },
+  };
+}
+
+function makeHarness(mode, { getInfo = async () => ({ in_alarm: false }), soundAlarm = async () => ({}) } = {}) {
+  const services = new Map();
+  const updates = [];
+  const accessory = {
+    displayName: 'H100 Siren',
+    context: {},
+    getService(type) { return services.get(type); },
+    getServiceById(type) { return services.get(type); },
+    addService(type) { const svc = service(); services.set(type, svc); return svc; },
+    removeService(type) { services.delete(type); },
+  };
+  const platform = {
+    api: {
+      hap: {
+        Service: { Switch: 'Switch', SecuritySystem: 'SecuritySystem', AccessoryInformation: 'AccessoryInformation' },
+        Characteristic: {
+          On: 'On',
+          SecuritySystemCurrentState: { AWAY_ARM: 1, ALARM_TRIGGERED: 4 },
+          SecuritySystemTargetState: { DISARM: 3 },
+        },
+      },
+      updatePlatformAccessories(items) { updates.push(items); },
+    },
+    log: { warn() {}, debug() {} },
+    devicePolled() {},
+  };
+  const hub = { getInfo, soundAlarm };
+  const handler = new HubAlarmAccessory(platform, accessory, hub, mode);
+  return { handler, accessory, services, updates, platform };
+}
+
+test('HomeDevice uses H100 play_alarm and stop_alarm commands', async () => {
+  const calls = [];
+  const hub = new HomeDevice({ id: 'h100-1', model: 'H100' }, {
+    send: async request => { calls.push(request); return { error_code: 0, result: {} }; },
+  });
+  await hub.soundAlarm(true);
+  await hub.soundAlarm(false);
+  assert.deepEqual(calls, [
+    { method: 'play_alarm', params: {} },
+    { method: 'stop_alarm' },
+  ]);
+});
+
+test('H100 Switch mirrors external siren state and controls it in both directions', async () => {
+  const calls = [];
+  const { handler, services } = makeHarness('switch', {
+    soundAlarm: async on => { calls.push(on); return {}; },
+  });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    const on = services.get('Switch').getCharacteristic('On');
+    handler.update({ in_alarm: true });
+    assert.equal(on.value, true);
+    await on.setHandler(true);
+    assert.deepEqual(calls, [true]);
+    assert.equal(on.value, true);
+    await on.setHandler(false);
+    assert.deepEqual(calls, [true, false]);
+    assert.equal(on.value, false);
+    handler.update({ in_alarm: true }); // stale telemetry must not undo the local stop
+    assert.equal(on.value, false);
+    handler.update({ in_alarm: false }); // confirmed clear releases the acknowledgement
+    handler.update({ in_alarm: true }); // the next alarm is visible again
+    assert.equal(on.value, true);
+  } finally {
+    handler.stop();
+  }
+});
+
+test('H100 SecuritySystem reports ALARM_TRIGGERED and DISARM stops siren with persistent acknowledgement', async () => {
+  const calls = [];
+  const { handler, accessory, services, updates } = makeHarness('alarm', {
+    getInfo: async () => ({ in_alarm: true }),
+    soundAlarm: async on => { calls.push(on); return {}; },
+  });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    const svc = services.get('SecuritySystem');
+    const current = svc.getCharacteristic({ AWAY_ARM: 1, ALARM_TRIGGERED: 4 });
+    // The test retrieves characteristics by the exact key passed to getCharacteristic.
+    const currentState = [...svc.chars.values()][0];
+    const targetState = [...svc.chars.values()][1];
+    assert.equal(current.value, undefined); // no duplicate characteristic was created
+    assert.equal(currentState.value, 4);
+    await targetState.setHandler(3);
+    assert.deepEqual(calls, [false]);
+    assert.equal(accessory.context.alarmAcknowledged, true);
+    assert.equal(currentState.value, 1);
+    assert.ok(updates.length >= 1);
+    handler.update({ in_alarm: true }); // stale H100 state cannot re-trigger after acknowledgement
+    assert.equal(currentState.value, 1);
+    handler.update({ in_alarm: false }); // explicit clear releases acknowledgement
+    assert.equal(accessory.context.alarmAcknowledged, false);
+    handler.update({ in_alarm: true });
+    assert.equal(currentState.value, 4);
+  } finally {
+    handler.stop();
+  }
+});
