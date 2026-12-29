@@ -407,7 +407,9 @@ class TapoEnergyPlatform {
     this.hubAlarmHandlers.delete(hub.id);
     const Categories = this.api.hap.Categories;
     const Service = this.api.hap.Service;
-    const accessory = this.accessoryFor(hub.id, preference.name || `${hub.name || hub.model || 'Tapo H100'} Siren`, Categories.SWITCH);
+    const category = mode === 'alarm' ? (Categories.ALARM_SYSTEM || Categories.SWITCH) : Categories.SWITCH;
+    const accessory = this.accessoryFor(hub.id, preference.name || `${hub.name || hub.model || 'Tapo H100'} Siren`, category);
+    accessory.category = category;
     const staleType = mode === 'switch' ? Service.SecuritySystem : Service.Switch;
     if (staleType) {
       const stale = accessory.getService(staleType);
