@@ -579,6 +579,8 @@ test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabri
   const omitFabric = Symbol('OMIT_FABRIC');
   const foreignBinding = { node: 777, endpoint: 4, cluster: 6, fabricIndex: 2 };
   let bindingWrite;
+  let bindingWrites = 0;
+  let receiverCreates = 0;
   const endpoint = {
     number: 7,
     state: {
@@ -586,7 +588,7 @@ test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabri
       bridgedDeviceBasicInformation: { serialNumber: 'AA:BB-CC', nodeLabel: 'Living room button' },
       binding: { binding: [foreignBinding] },
     },
-    setStateOf: async (_behavior, patch) => { bindingWrite = patch.binding; },
+    setStateOf: async (_behavior, patch) => { bindingWrites++; bindingWrite = patch.binding; },
   };
   const hub = {
     fabricIndexOnPeer: 3,
@@ -620,10 +622,14 @@ test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabri
   };
   lane.receiver = async serial => {
     assert.equal(serial, 'AABBCC');
+    receiverCreates++;
     return { number: 12 };
   };
 
   await lane.setupHub(hub);
+  await lane.setupHub(hub);
+  assert.equal(bindingWrites, 1, 'reconciling an already configured hub does not rewrite identical bindings');
+  assert.equal(receiverCreates, 2, 'the receiver lookup is repeated without duplicate local button routes');
 
   assert.deepEqual(lane.node.state.accessControl.acl, [{
     privilege: 3, authMode: 2, subjects: [123], targets: null, fabricIndex: 1,
