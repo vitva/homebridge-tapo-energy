@@ -10,7 +10,7 @@ test('beta publishing workflow is pinned to the package version and merge target
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'publish-beta.yml'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.10-beta.101');
+  assert.equal(pkg.version, '0.1.10-beta.102');
   assert.ok(workflow.includes(`p.version !== '${pkg.version}'`));
   assert.ok(workflow.includes(`VERSION="${pkg.version}"`));
   assert.ok(workflow.includes('dist-tags.beta'));
@@ -34,6 +34,8 @@ test('beta publishing workflow is pinned to the package version and merge target
   assert.ok(workflow.includes('beta/account-scoped-matter-identity-beta99'));
   assert.ok(workflow.includes('beta/account-scoped-matter-identity-beta100'));
   assert.ok(workflow.includes('beta/archive-index-export-beta101'));
+  assert.ok(workflow.includes('feature/tapo-homekit-devices'));
+  assert.ok(workflow.includes("github.ref == 'refs/heads/feature/tapo-homekit-devices'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/device-filter-all-devices-label-beta95'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/account-scoped-matter-identity-beta100'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/archive-index-export-beta101'"));
