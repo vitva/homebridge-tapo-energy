@@ -94,8 +94,8 @@ function parseCsvLine(line) {
       // process start scans it once; later chart refreshes consume only bytes
       // appended since the previous request. The compact hourly map is bounded
       // to the longest chart window plus a recovery margin.
-      const history = mergeHistorySources([], [...archive.hours, ...(saved?.intervals || [])], {
-        range, deviceId, now, timeZone, baselines,
+      const history = mergeHistorySources([], saved?.intervals || [], {
+        range, deviceId, now, timeZone, baselines, archiveHours: archive.hours,
       });
       return { ...history, timeZone };
     }
