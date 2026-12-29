@@ -29,7 +29,7 @@
         <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option><option value="sixty">60 дней</option><option value="quarter">90 дней</option><option value="halfyear">6 месяцев</option><option value="year">1 год</option></select></div>
         <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Все устройства</option></select></div>
       </div>
-      <div class="small text-muted mt-3" id="chart-caption">24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
+      <div class="small text-muted mt-3" id="chart-caption">24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 6 месяцев — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
 
     <div class="d-flex flex-wrap align-items-end gap-2 mb-4">
@@ -126,7 +126,72 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const fmt = (value, digits = 2) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('ru-RU', { maximumFractionDigits: digits });
+  const UI_TEXT = {
+    en: {
+      'Общий счётчик электроэнергии':'Total electricity meter','Загружаем показания…':'Loading readings…','Текущая мощность':'Current power','Накопленная энергия':'Accumulated energy','По сохранённым счётчикам':'From saved meters','За сегодня':'Today','Сумма устройств':'Sum of devices','За месяц':'This month','История потребления':'Energy history','Выбранный интервал':'Selected interval','Выберите столбец, чтобы увидеть период.':'Select a bar to see the interval.','Потребление за выбранный период':'Consumption for selected period','Период':'Period','Устройство':'Device','Все устройства':'All devices','Скачать архив':'Download archive','Подготовить архив':'Prepare archive','Настройки плагина':'Plugin settings','Устройства':'Devices','Модель / IP':'Model / IP','Связь':'Connection','Мощность':'Power','Напряжение':'Voltage','Ток':'Current','Сегодня':'Today','Месяц':'Month','Всего':'Total','Данные плагина':'Plugin data','Сбросить интервал':'Reset interval','Очистить историю':'Clear history','Оставить данные для переустановки':'Keep data for reinstallation','Удалить историю и кэш плагина':'Delete plugin history and cache','В сети':'Online','Ошибка связи':'Connection error','Нет данных':'No data',tr('Недоступна'):'Unavailable',tr('Все измерители мощности на связи'):'All power meters are online',tr('Нет полного набора актуальных показаний'):'Not all current readings are available','Обновлено:':'Updated:',tr('Ожидаем первый опрос'):'Waiting for the first poll','Сбросить интервал':'Reset interval','Очистить историю':'Clear history','Сохранить настройки':'Save settings','Автоматически':'Automatic','Дата и время':'Date and time','Подготовить CSV':'Prepare CSV','Потребление энергии:':'Energy consumption:'
+    },
+    de: {
+      'Общий счётчик электроэнергии':'Gesamtstromzähler','Загружаем показания…':'Messwerte werden geladen…','Текущая мощность':'Aktuelle Leistung','Накопленная энергия':'Gesamte Energie','По сохранённым счётчикам':'Aus gespeicherten Zählern','За сегодня':'Heute','Сумма устройств':'Summe der Geräte','За месяц':'Diesen Monat','История потребления':'Verbrauchsverlauf','Выбранный интервал':'Ausgewählter Zeitraum','Выберите столбец, чтобы увидеть период.':'Wählen Sie einen Balken, um den Zeitraum anzuzeigen.','Потребление за выбранный период':'Verbrauch im ausgewählten Zeitraum','Период':'Zeitraum','Устройство':'Gerät','Все устройства':'Alle Geräte','Скачать архив':'Archiv herunterladen','Подготовить архив':'Archiv vorbereiten','Настройки плагина':'Plugineinstellungen','Устройства':'Geräte','Модель / IP':'Modell / IP','Связь':'Verbindung','Мощность':'Leistung','Напряжение':'Spannung','Ток':'Strom','Сегодня':'Heute','Месяц':'Monat','Всего':'Gesamt','Данные плагина':'Plugindaten','Сбросить интервал':'Intervall zurücksetzen','Очистить историю':'Verlauf löschen','Оставить данные для переустановки':'Daten für Neuinstallation behalten','Удалить историю и кэш плагина':'Pluginverlauf und Cache löschen','В сети':'Online','Ошибка связи':'Verbindungsfehler','Нет данных':'Keine Daten','Недоступна':'Nicht verfügbar','Все измерители мощности на связи':'Alle Leistungsmesser sind erreichbar','Нет полного набора актуальных показаний':'Nicht alle aktuellen Messwerte verfügbar','Обновлено:':'Aktualisiert:','Ожидаем первый опрос':'Warte auf die erste Abfrage','Сохранить настройки':'Einstellungen speichern','Автоматически':'Automatisch','Дата и время':'Datum und Uhrzeit','Подготовить CSV':'CSV vorbereiten','Потребление энергии:':'Energieverbrauch:'
+    },
+    fr: {
+      'Общий счётчик электроэнергии':'Compteur électrique global','Загружаем показания…':'Chargement des relevés…','Текущая мощность':'Puissance actuelle','Накопленная энергия':'Énergie cumulée','По сохранённым счётчикам':'D’après les compteurs enregistrés','За сегодня':'Aujourd’hui','Сумма устройств':'Total des appareils','За месяц':'Ce mois-ci','История потребления':'Historique de consommation','Выбранный интервал':'Intervalle sélectionné','Выберите столбец, чтобы увидеть период.':'Sélectionnez une barre pour voir la période.','Потребление за выбранный период':'Consommation sur la période sélectionnée','Период':'Période','Устройство':'Appareil','Все устройства':'Tous les appareils','Скачать архив':'Télécharger l’archive','Подготовить архив':'Préparer l’archive','Настройки плагина':'Paramètres du plugin','Устройства':'Appareils','Модель / IP':'Modèle / IP','Связь':'Connexion','Мощность':'Puissance','Напряжение':'Tension','Ток':'Courant','Сегодня':'Aujourd’hui','Месяц':'Mois','Всего':'Total','Данные плагина':'Données du plugin','Сбросить интервал':'Réinitialiser l’intervalle','Очистить историю':'Effacer l’historique','Оставить данные для переустановки':'Conserver les données pour réinstallation','Удалить историю и кэш плагина':'Supprimer l’historique et le cache','В сети':'En ligne','Ошибка связи':'Erreur de connexion','Нет данных':'Aucune donnée','Недоступна':'Indisponible','Обновлено:':'Mis à jour :','Ожидаем первый опрос':'En attente du premier relevé','Сохранить настройки':'Enregistrer les paramètres','Автоматически':'Automatique','Дата и время':'Date et heure'
+    },
+    es: {
+      'Общий счётчик электроэнергии':'Contador eléctrico general','Загружаем показания…':'Cargando lecturas…','Текущая мощность':'Potencia actual','Накопленная энергия':'Energía acumulada','По сохранённым счётчикам':'De los contadores guardados','За сегодня':'Hoy','Сумма устройств':'Suma de dispositivos','За месяц':'Este mes','История потребления':'Historial de consumo','Выбранный интервал':'Intervalo seleccionado','Выберите столбец, чтобы увидеть период.':'Seleccione una barra para ver el intervalo.','Потребление за выбранный период':'Consumo del periodo seleccionado','Период':'Periodo','Устройство':'Dispositivo','Все устройства':'Todos los dispositivos','Скачать архив':'Descargar archivo','Подготовить архив':'Preparar archivo','Настройки плагина':'Configuración del plugin','Устройства':'Dispositivos','Модель / IP':'Modelo / IP','Связь':'Conexión','Мощность':'Potencia','Напряжение':'Voltaje','Ток':'Corriente','Сегодня':'Hoy','Месяц':'Mes','Всего':'Total','Данные плагина':'Datos del plugin','Сбросить интервал':'Restablecer intervalo','Очистить историю':'Borrar historial','Оставить данные для переустановки':'Conservar datos para reinstalar','Удалить историю и кэш плагина':'Eliminar historial y caché','В сети':'En línea','Ошибка связи':'Error de conexión','Нет данных':'Sin datos','Недоступна':'No disponible','Обновлено:':'Actualizado:','Ожидаем первый опрос':'Esperando la primera consulta','Сохранить настройки':'Guardar configuración','Автоматически':'Automático','Дата и время':'Fecha y hora'
+    },
+    it: {
+      'Общий счётчик электроэнергии':'Contatore elettrico generale','Загружаем показания…':'Caricamento letture…','Текущая мощность':'Potenza attuale','Накопленная энергия':'Energia accumulata','По сохранённым счётчикам':'Dai contatori salvati','За сегодня':'Oggi','Сумма устройств':'Somma dispositivi','За месяц':'Questo mese','История потребления':'Cronologia consumi','Выбранный интервал':'Intervallo selezionato','Выберите столбец, чтобы увидеть период.':'Seleziona una barra per vedere l’intervallo.','Потребление за выбранный период':'Consumo nel periodo selezionato','Период':'Periodo','Устройство':'Dispositivo','Все устройства':'Tutti i dispositivi','Скачать архив':'Scarica archivio','Подготовить архив':'Prepara archivio','Настройки плагина':'Impostazioni plugin','Устройства':'Dispositivi','Модель / IP':'Modello / IP','Связь':'Connessione','Мощность':'Potenza','Напряжение':'Tensione','Ток':'Corrente','Сегодня':'Oggi','Месяц':'Mese','Всего':'Totale','Данные плагина':'Dati plugin','Сбросить интервал':'Reimposta intervallo','Очистить историю':'Cancella cronologia','В сети':'Online','Ошибка связи':'Errore di connessione','Нет данных':'Nessun dato','Недоступна':'Non disponibile','Сохранить настройки':'Salva impostazioni','Автоматически':'Automatico','Дата и время':'Data e ora'
+    },
+    pl: {
+      'Общий счётчик электроэнергии':'Główny licznik energii','Загружаем показания…':'Wczytywanie odczytów…','Текущая мощность':'Bieżąca moc','Накопленная энергия':'Zgromadzona energia','По сохранённым счётчикам':'Z zapisanych liczników','За сегодня':'Dzisiaj','Сумма устройств':'Suma urządzeń','За месяц':'W tym miesiącu','История потребления':'Historia zużycia','Выбранный интервал':'Wybrany przedział','Выберите столбец, чтобы увидеть период.':'Wybierz słupek, aby zobaczyć przedział.','Потребление за выбранный период':'Zużycie w wybranym okresie','Период':'Okres','Устройство':'Urządzenie','Все устройства':'Wszystkie urządzenia','Скачать архив':'Pobierz archiwum','Подготовить архив':'Przygotuj archiwum','Настройки плагина':'Ustawienia wtyczki','Устройства':'Urządzenia','Модель / IP':'Model / IP','Связь':'Połączenie','Мощность':'Moc','Напряжение':'Napięcie','Ток':'Prąd','Сегодня':'Dzisiaj','Месяц':'Miesiąc','Всего':'Łącznie','Данные плагина':'Dane wtyczki','Сбросить интервал':'Zresetuj przedział','Очистить историю':'Wyczyść historię','В сети':'Online','Ошибка связи':'Błąd połączenia','Нет данных':'Brak danych','Недоступна':'Niedostępna','Сохранить настройки':'Zapisz ustawienia','Автоматически':'Automatycznie','Дата и время':'Data i godzina'
+    },
+    uk: {
+      'Общий счётчик электроэнергии':'Загальний лічильник електроенергії','Загружаем показания…':'Завантаження показників…','Текущая мощность':'Поточна потужність','Накопленная энергия':'Накопичена енергія','По сохранённым счётчикам':'За збереженими лічильниками','За сегодня':'За сьогодні','Сумма устройств':'Сума пристроїв','За месяц':'За місяць','История потребления':'Історія споживання','Выбранный интервал':'Вибраний інтервал','Выберите столбец, чтобы увидеть период.':'Виберіть стовпчик, щоб побачити період.','Потребление за выбранный период':'Споживання за вибраний період','Период':'Період','Устройство':'Пристрій','Все устройства':'Усі пристрої','Скачать архив':'Завантажити архів','Подготовить архив':'Підготувати архів','Настройки плагина':'Налаштування плагіна','Устройства':'Пристрої','Модель / IP':'Модель / IP','Связь':'Зв’язок','Мощность':'Потужність','Напряжение':'Напруга','Ток':'Струм','Сегодня':'Сьогодні','Месяц':'Місяць','Всего':'Усього','Данные плагина':'Дані плагіна','Сбросить интервал':'Скинути інтервал','Очистить историю':'Очистити історію','В сети':'У мережі','Ошибка связи':'Помилка зв’язку','Нет данных':'Немає даних','Недоступна':'Недоступна','Сохранить настройки':'Зберегти налаштування','Автоматически':'Автоматично','Дата и время':'Дата й час'
+    }
+  };
+  let uiLanguage = 'ru';
+  let uiLocale = 'ru-RU';
+  function tr(value) {
+    if (typeof value !== 'string') return value;
+    if (uiLanguage === 'ru') return value;
+    return (UI_TEXT[uiLanguage] && UI_TEXT[uiLanguage][value]) || (UI_TEXT.en[value]) || value;
+  }
+  function translateStaticText(rootNode = document.body) {
+    const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const original = node.nodeValue.trim();
+      if (original && tr(original) !== original) node.nodeValue = node.nodeValue.replace(original, tr(original));
+    }
+    for (const element of rootNode.querySelectorAll ? rootNode.querySelectorAll('[aria-label],[title]') : []) {
+      for (const attr of ['aria-label','title']) if (element.hasAttribute(attr)) element.setAttribute(attr, tr(element.getAttribute(attr)));
+    }
+  }
+  async function initializeLanguage() {
+    try {
+      if (typeof homebridge.i18nCurrentLang === 'function') uiLanguage = (await homebridge.i18nCurrentLang() || 'en').split(/[-_]/)[0].toLowerCase();
+      else uiLanguage = 'en';
+    } catch { uiLanguage = 'en'; }
+    const supported = ['ru','en','de','fr','es','it','pl','uk'];
+    if (!supported.includes(uiLanguage)) uiLanguage = 'en';
+    uiLocale = ({ru:'ru-RU',en:'en',de:'de-DE',fr:'fr-FR',es:'es-ES',it:'it-IT',pl:'pl-PL',uk:'uk-UA'})[uiLanguage] || 'en';
+    window.TapoLocale = uiLocale;
+    translateStaticText();
+    if (!window.tapoTranslationObserver) {
+      window.tapoTranslationObserver = new MutationObserver(records => {
+        for (const record of records) for (const node of record.addedNodes) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const original = node.nodeValue.trim();
+            if (original && tr(original) !== original) node.nodeValue = node.nodeValue.replace(original, tr(original));
+          } else if (node.nodeType === Node.ELEMENT_NODE) translateStaticText(node);
+        }
+      });
+      window.tapoTranslationObserver.observe(document.body, {childList:true,subtree:true});
+    }
+  }
+
+  const fmt = (value, digits = 2) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString(uiLocale, { maximumFractionDigits: digits });
   const kwh = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : fmt(Number(value) / 1000, 3) + ' kWh';
   let dashboard = null;
   let lastMaintenanceResultKey = null;
@@ -149,13 +214,13 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   function renderDevices(data) {
     const body = $('devices');
     body.replaceChildren();
-    const devices = [...(data.devices || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ru'));
+    const devices = [...(data.devices || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), uiLocale));
     const selected = $('device-filter').value;
     const known = new Set(devices.map(d => d.id));
     if (selected && !known.has(selected)) $('device-filter').value = '';
     const filter = $('device-filter');
     const old = filter.value;
-    filter.replaceChildren(new Option('Все устройства', ''));
+    filter.replaceChildren(new Option(tr('Все устройства'), ''));
     for (const device of devices) filter.add(new Option(device.name + (device.ip ? ' · ' + device.ip : ''), device.id));
     filter.value = known.has(old) ? old : '';
 
@@ -164,7 +229,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       cell(tr, device.name || device.id);
       cell(tr, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
       const status = device.online ? 'В сети' : (device.lastError ? 'Ошибка связи' : 'Нет данных');
-      cell(tr, status, device.online ? 'text-success' : 'text-warning');
+      cell(tr, tr(status), device.online ? 'text-success' : 'text-warning');
       cell(tr, Number.isFinite(device.watts) ? fmt(device.watts, 1) + ' W' : '—', 'text-end');
       cell(tr, Number.isFinite(device.voltage) ? fmt(device.voltage, 1) + ' V' : '—', 'text-end');
       cell(tr, Number.isFinite(device.current) ? fmt(device.current, 3) + ' A' : '—', 'text-end');
@@ -173,7 +238,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       cell(tr, kwh(device.totalWh), 'text-end');
       body.appendChild(tr);
     }
-    $('device-count').textContent = devices.length + ' устройств · ' + (data.totals?.onlineCount || 0) + ' на связи';
+    $('device-count').textContent = devices.length + ' ' + tr('устройств ·') + ' ' + (data.totals?.onlineCount || 0) + ' ' + tr('на связи');
   }
 
   function renderDashboard(data) {
@@ -186,7 +251,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     $('total').textContent = kwh(totals.totalWh);
     $('today').textContent = kwh(totals.todayWh);
     $('month').textContent = kwh(totals.monthWh);
-    $('updated').textContent = data.updatedAt ? 'Обновлено: ' + new Date(data.updatedAt).toLocaleString('ru-RU') : 'Ожидаем первый опрос';
+    $('updated').textContent = data.updatedAt ? tr('Обновлено:') + ' ' + new Date(data.updatedAt).toLocaleString(uiLocale) : 'Ожидаем первый опрос';
     renderDevices(data);
   }
 
@@ -667,7 +732,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         if (definition.description) {
           const help = document.createElement('div');
           help.className = 'form-text';
-          help.textContent = definition.description;
+          help.textContent = tr(definition.description);
           group.appendChild(help);
         }
         controls.set(key, { input, definition });
@@ -679,10 +744,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const save = document.createElement('button');
       save.type = 'submit';
       save.className = 'btn btn-primary';
-      save.textContent = 'Сохранить настройки';
+      save.textContent = tr('Сохранить настройки');
       const note = document.createElement('span');
       note.className = 'small text-muted';
-      note.textContent = 'Авторизация Tapo сохраняется в конфигурации Homebridge.';
+      note.textContent = tr('Авторизация Tapo сохраняется в конфигурации Homebridge.');
       actions.append(save, note);
       form.appendChild(actions);
 
@@ -704,9 +769,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
           else nextBlocks.push(updated);
           await homebridge.updatePluginConfig(nextBlocks);
           await homebridge.savePluginConfig();
-          homebridge.toast.success('Настройки Tapo Energy сохранены');
+          homebridge.toast.success(tr('Настройки Tapo Energy сохранены'));
         } catch (error) {
-          homebridge.toast.error('Не удалось сохранить настройки: ' + error.message);
+          homebridge.toast.error(tr('Не удалось сохранить настройки:') + ' ' + error.message);
         } finally {
           save.disabled = false;
         }
