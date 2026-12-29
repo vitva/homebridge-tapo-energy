@@ -176,6 +176,15 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   Object.assign(UI_TEXT.en, {'24 часа':'24 hours','7 дней':'7 days','30 дней':'30 days','60 дней':'60 days','90 дней':'90 days','6 месяцев':'6 months','1 год':'1 year'});
   Object.assign(UI_TEXT.de, {'24 часа':'24 Stunden','7 дней':'7 Tage','30 дней':'30 Tage','60 дней':'60 Tage','90 дней':'90 Tage','6 месяцев':'6 Monate','1 год':'1 Jahr'});
 
+
+  Object.assign(UI_TEXT.en, {'с':'from','до':'to','часов':'hours','нет данных':'no data','Нет данных':'No data','записей':'records','последние данные':'latest data','прокрутите для продолжения':'scroll to continue','Выбрать интервал':'Select interval'});
+  Object.assign(UI_TEXT.de, {'с':'von','до':'bis','часов':'Uhr','нет данных':'keine Daten','Нет данных':'Keine Daten','записей':'Einträge','последние данные':'neueste Daten','прокрутите для продолжения':'zum Fortfahren scrollen','Выбрать интервал':'Zeitraum auswählen'});
+  Object.assign(UI_TEXT.fr, {'с':'de','до':'à','часов':'heures','нет данных':'aucune donnée','Нет данных':'Aucune donnée','записей':'enregistrements','последние данные':'dernières données','прокрутите для продолжения':'faire défiler pour continuer','Выбрать интервал':'Sélectionner l’intervalle'});
+  Object.assign(UI_TEXT.es, {'с':'de','до':'a','часов':'horas','нет данных':'sin datos','Нет данных':'Sin datos','записей':'registros','последние данные':'datos más recientes','прокрутите для продолжения':'desplácese para continuar','Выбрать интервал':'Seleccionar intervalo'});
+  Object.assign(UI_TEXT.it, {'с':'dalle','до':'alle','часов':'ore','нет данных':'nessun dato','Нет данных':'Nessun dato','записей':'registrazioni','последние данные':'dati più recenti','прокрутите для продолжения':'scorri per continuare','Выбрать интервал':'Seleziona intervallo'});
+  Object.assign(UI_TEXT.pl, {'с':'od','до':'do','часов':'godz.','нет данных':'brak danych','Нет данных':'Brak danych','записей':'wpisów','последние данные':'najnowsze dane','прокрутите для продолжения':'przewiń, aby kontynuować','Выбрать интервал':'Wybierz przedział'});
+  Object.assign(UI_TEXT.uk, {'с':'з','до':'до','часов':'годин','нет данных':'немає даних','Нет данных':'Немає даних','записей':'записів','последние данные':'останні дані','прокрутите для продолжения':'прокрутіть, щоб продовжити','Выбрать интервал':'Вибрати інтервал'});
+
   let uiLanguage = 'ru';
   let uiLocale = 'ru-RU';
   let detectedLocale = 'ru-RU';
@@ -360,14 +369,14 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!point) return;
       const date = new Date(point.at);
       const dateLabel = result.range === 'day' || result.range === 'week'
-        ? date.toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' с ' +
-          date.toLocaleTimeString(uiLocale, { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' до ' +
-          new Date(point.endAt).toLocaleTimeString(uiLocale, { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' часов'
+        ? date.toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' ' + tr('с') + ' ' +
+          date.toLocaleTimeString(uiLocale, { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' ' + tr('до') + ' ' +
+          new Date(point.endAt).toLocaleTimeString(uiLocale, { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' ' + tr('часов')
         : (result.range === 'halfyear'
           ? date.toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions })
           : result.range === 'year' ? date.toLocaleDateString(uiLocale, { month: 'long', year: 'numeric', ...timeZoneOptions })
             : date.toLocaleDateString(uiLocale, { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions }));
-      const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
+      const amount = point.energyWh === null ? tr('нет данных') : kwh(point.energyWh);
       $('chart-detail-period').textContent = dateLabel;
       $('chart-detail-energy').textContent = amount;
       selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
@@ -408,11 +417,11 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       rect.setAttribute('role', 'button');
       rect.setAttribute('tabindex', '0');
       rect.setAttribute('data-index', String(index));
-      rect.setAttribute('aria-label', (value === null ? 'Нет данных' : kwh(value)) + ', ' +
+      rect.setAttribute('aria-label', (value === null ? tr('Нет данных') : kwh(value)) + ', ' +
         new Date(point.at).toLocaleString(uiLocale, timeZoneOptions));
       const title = document.createElementNS(svg.namespaceURI, 'title');
       title.textContent = new Date(point.at).toLocaleString(uiLocale, timeZoneOptions) + ' · ' +
-        (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' записей';
+        (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' ' + tr('записей');
       rect.appendChild(title);
       rect.addEventListener('click', () => describePoint(index));
       rect.addEventListener('keydown', event => {
@@ -445,7 +454,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       label.setAttribute('role', 'button');
       label.setAttribute('tabindex', '0');
       label.setAttribute('data-index', String(index));
-      label.setAttribute('aria-label', 'Выбрать интервал ' + new Date(point.at).toLocaleString(uiLocale, timeZoneOptions));
+      label.setAttribute('aria-label', tr('Выбрать интервал') + ' ' + new Date(point.at).toLocaleString(uiLocale, timeZoneOptions));
       label.setAttribute('focusable', 'true');
       label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');
       const date = new Date(point.at);
@@ -533,7 +542,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     const timeZoneOptions = timeZone ? { timeZone } : {};
     $('chart-position').textContent = first.toLocaleDateString(uiLocale, { day: '2-digit', month: '2-digit', ...timeZoneOptions }) + ' – ' +
       last.toLocaleDateString(uiLocale, { day: '2-digit', month: '2-digit', ...timeZoneOptions }) +
-      (atLatest ? ' · последние данные' : ' · прокрутите для продолжения');
+      (atLatest ? ' · ' + tr('последние данные') : ' · ' + tr('прокрутите для продолжения'));
   }
 
   async function refreshDashboard(loadHistory = false) {
