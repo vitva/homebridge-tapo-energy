@@ -421,14 +421,15 @@ class TapoEnergyPlatform {
     }
     const detected = dev.kind || kindOf(dev.rec || dev);
     const name = pref.name || dev.name || dev.model || 'Tapo device';
+    const wantsGarage = Boolean(pref.garageSensorId && detected === 'switch' && Number(info.is_pulse_mode) === 1);
     const hadRelayBox = Boolean(dev.relayBox);
-    if (mayHaveRelays(dev.rec || dev, info) || dev.relayBox) {
+    if (!wantsGarage && (mayHaveRelays(dev.rec || dev, info) || dev.relayBox)) {
       const handled = await this.setupRelayBox(dev, info);
       if (handled) { dev.homeReady = true; return; }
       if (hadRelayBox) dev.homeReady = false;
     }
     const garageId = hkId + ':garage';
-    if (pref.garageSensorId && detected === 'switch' && Number(info.is_pulse_mode) === 1) {
+    if (wantsGarage) {
       if (!dev.garageHandler || dev.garageSensorId !== pref.garageSensorId) {
         if (dev.garageSensorId) this.garages.delete(dev.garageSensorId);
         if (dev.garageAccessoryId) this.unregisterHomeAccessory(dev.garageAccessoryId);
