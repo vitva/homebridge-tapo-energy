@@ -33,7 +33,6 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
 
   const detailsStart = html.indexOf('<details id="plugin-settings"');
   const summary = html.indexOf('<summary class="h5 mb-0">Настройки плагина</summary>');
-  const deviceTable = html.indexOf('<tbody id="devices"></tbody>');
   const maintenance = html.indexOf('id="reset-accumulation"');
   const settings = html.indexOf('id="settings-form"');
   const detailsEnd = html.indexOf('</details>', detailsStart);
