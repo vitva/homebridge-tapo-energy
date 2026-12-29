@@ -3,7 +3,7 @@
   "pluginType": "platform",
   "singular": true,
   "customUi": true,
-  "headerDisplay": "Models Tapo Energy as a virtual electricity utility with a persistent electricity account, local KLAP authentication, and a Matter ElectricalMeter. No Tapo cloud required.",
+  "headerDisplay": "Models Tapo Energy as a virtual electricity utility with a persistent electricity account, local KLAP, TPAP and AES authentication, and a Matter ElectricalMeter. No Tapo cloud required.",
   "schema": {
     "type": "object",
     "required": [
@@ -25,7 +25,7 @@
         "title": "Пароль учётной записи Tapo",
         "type": "string",
         "format": "password",
-        "description": "Используется только для локальной аутентификации KLAP."
+        "description": "Используется только для локальной аутентификации Tapo по KLAP, TPAP или AES."
       },
       "hosts": {
         "title": "Известные IP-адреса устройств",
@@ -108,7 +108,7 @@
         "title": "Название виртуальной энергокомпании",
         "type": "string",
         "default": "Tapo Energy",
-        "description": "Название виртуальной энергокомпании Tapo Energy, отображаемое в приложении «Дом». Это только название; показания поступают исключительно от локальных устройств Tapo по KLAP."
+        "description": "Название виртуальной энергокомпании Tapo Energy, отображаемое в приложении «Дом». Это только название; показания поступают исключительно от локальных устройств Tapo по KLAP, TPAP или AES."
       },
       "meterName": {
         "title": "Название виртуального электросчётчика",
