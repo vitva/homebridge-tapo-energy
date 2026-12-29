@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const http = require('node:http');
 const { prover, passwordScalars } = require('../lib/transport/spake2p');
 const { credential } = require('../lib/transport/tpap');
 const { sha256Crypt } = require('../lib/transport/sha-crypt');
@@ -136,4 +137,39 @@ test('TPAP refuses out-of-range sequence numbers before CCM nonce truncation', a
       error => error.code === 'EXPIRED',
     );
   }
+});
+
+test('TPAP uses the last uint32 sequence once, then reauthenticates instead of wrapping', async t => {
+  const key = Buffer.alloc(16, 0x31);
+  const nonceBase = Buffer.alloc(12, 0x52);
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', chunk => chunks.push(chunk));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks);
+      const seq = body.subarray(0, 4);
+      const nonce = Buffer.concat([nonceBase.subarray(0, 8), seq]);
+      const cipher = crypto.createCipheriv('aes-128-ccm', key, nonce, { authTagLength: 16 });
+      const payload = JSON.stringify({ error_code: 0, result: { ok: true } });
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      res.end(Buffer.concat([seq, cipher.update(payload), cipher.final(), cipher.getAuthTag()]));
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    server.closeAllConnections?.();
+    await new Promise(resolve => server.close(resolve));
+  });
+
+  const transport = new TpapTransport({ host: '127.0.0.1', port: server.address().port, accounts: [] });
+  transport.session = {
+    stok: 'test-token', seq: 0xffffffff, until: Date.now() + 60_000,
+    key, nonce: nonceBase,
+  };
+  assert.deepEqual(await transport.talk({ method: 'get_device_info' }), { error_code: 0, result: { ok: true } });
+  assert.equal(transport.session.seq, 0x1_0000_0000);
+  await assert.rejects(
+    transport.talk({ method: 'get_device_info' }),
+    error => error.code === 'EXPIRED',
+  );
 });
