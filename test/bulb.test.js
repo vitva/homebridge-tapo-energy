@@ -64,3 +64,15 @@ test('a late failed bulb command schedules a poll that restores the actual lamp 
   assert.equal(f.handler.state.on, false);
   assert.equal(f.service.getCharacteristic('On').value, false);
 });
+
+
+test('lamp On is unavailable until a real boolean device_on reading exists', () => {
+  const f = fixture();
+  f.handler.state.on = undefined;
+  assert.throws(() => f.service.getCharacteristic('On').getter(), error => error.message === '-1');
+  f.handler.update({ brightness: 25 });
+  assert.equal(f.handler.state.on, undefined);
+  assert.throws(() => f.service.getCharacteristic('On').getter(), error => error.message === '-1');
+  f.handler.update({ device_on: true });
+  assert.equal(f.service.getCharacteristic('On').getter(), true);
+});
