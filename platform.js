@@ -12,6 +12,7 @@ const { HubWatcher } = require('./lib/hubwatch');
 const { PlugAccessory } = require('./accessories/plug');
 const { BulbAccessory } = require('./accessories/bulb');
 const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
+const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('./accessories/hub-devices');
 const { SimpleAccessory } = require('./accessories/simple');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
@@ -381,6 +382,14 @@ class TapoEnergyPlatform {
         });
       } else if (kind === 'motion') {
         handler = new MotionAccessory(this, this.accessoryFor(child.device_id, name, Categories.SENSOR), hub, child);
+      } else if (kind === 'contact') {
+        handler = new ContactAccessory(this, this.accessoryFor(child.device_id, name, Categories.SENSOR), hub, child);
+      } else if (kind === 'leak') {
+        handler = new LeakAccessory(this, this.accessoryFor(child.device_id, name, Categories.SENSOR), hub, child);
+      } else if (kind === 'climate' || kind === 'temperature' || kind === 'humidity') {
+        handler = new ClimateAccessory(this, this.accessoryFor(child.device_id, name, Categories.SENSOR), hub, child);
+      } else if (kind === 'presence') {
+        handler = new PresenceAccessory(this, this.accessoryFor(child.device_id, name, Categories.SENSOR), hub, child);
       } else {
         this.log.debug(`${name} (${child.model}) on H100: no HomeKit adapter for ${kind}.`);
         continue;
@@ -389,7 +398,7 @@ class TapoEnergyPlatform {
       handler.updateChild(child);
       this.homeHandlers.set(child.device_id, handler);
       hub.childHandlers.push(handler);
-      watcher.watch(child.device_id, kind);
+      if (['button', 'motion', 'contact', 'leak', 'presence'].includes(kind)) watcher.watch(child.device_id, kind);
     }
     hub.childHandlers = children
       .map(child => this.homeHandlers.get(child.device_id))
