@@ -4,6 +4,7 @@ name: Publish beta to npm
 on:
   pull_request:
     branches:
+      - beta/ui-polish-russian-beta89
       - beta/chart-label-alignment-csv-beta63
       - beta/ui-maintenance-controls-beta83
       - beta/plugin-settings-collapse-beta84
