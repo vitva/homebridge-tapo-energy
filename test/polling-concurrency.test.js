@@ -128,3 +128,48 @@ test('skips a Matter power read while another poll owns that device session', as
   assert.equal(updates.length, 0);
   assert.equal(platform.deviceReadBusy.has(dev.id), true);
 });
+
+
+test('uses a 10-second telemetry default and keeps network discovery on a 2-minute cadence', async t => {
+  const { platform } = makePlatform(t);
+  assert.equal(platform.pollIntervalMs, 10000);
+  assert.equal(platform.discoveryIntervalMs, 120000);
+
+  let discoveries = 0, reads = 0;
+  platform.discover = async () => {
+    discoveries++;
+    return [{
+      id: 'plug-discovery-cadence', ip: '192.0.2.90', mac: 'AA:BB:CC:DD:EE:90',
+      model: 'P110M', type: 'SMART.TAPOPLUG', protocol: 'klap', port: 80,
+    }];
+  };
+  platform.readDevice = async dev => {
+    reads++;
+    dev.reading = { watts: 5, todayWh: 1, monthWh: 1 };
+  };
+
+  await platform.poll();
+  await platform.poll();
+
+  assert.equal(discoveries, 1, 'LAN discovery must not run on every 10-second telemetry cycle');
+  assert.equal(reads, 2, 'known devices must still be sampled on every telemetry cycle');
+});
+
+test('honours an explicitly configured longer telemetry interval', t => {
+  const { platform } = makePlatform(t);
+  platform.stop();
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-poll-custom-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const events = new EventEmitter();
+  const api = {
+    user: { storagePath: () => directory },
+    on: events.on.bind(events),
+    matter: {},
+    isMatterEnabled: () => false,
+  };
+  const custom = new TapoEnergyPlatform({ error(){}, warn(){}, info(){}, debug(){} }, {
+    email: 'test@example.invalid', password: 'test', pollSeconds: 30,
+  }, api);
+  t.after(() => custom.stop());
+  assert.equal(custom.pollIntervalMs, 30000);
+});
