@@ -102,10 +102,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}
 #chart .bar:focus{outline:none}
 #chart .bar-hit{fill:transparent;cursor:pointer}
-#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
+#chart-detail{min-height:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
 :root{--tapo-selection-bg:#f8f9fa;--tapo-selection-border:#dee2e6;--tapo-selection-text:#212529}
 body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-selection-bg:#2b2b2b;--tapo-selection-border:#50545a;--tapo-selection-text:#f1f3f5}
-.chart-selection{width:92%;margin-inline:auto;padding:.75rem 1rem;border:1px solid var(--tapo-selection-border);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
+.chart-selection{width:100%;margin-inline:auto;padding:.45rem .75rem;border:1px solid var(--tapo-selection-border);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
 #dashboard>.row.g-3.mb-4 .card{background:var(--tapo-selection-bg);border-color:var(--tapo-selection-border)}
 .chart-selection .text-muted{color:var(--tapo-muted-text)!important}
 .chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
@@ -266,7 +266,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!point) return;
       const date = new Date(point.at);
       const dateLabel = result.range === 'day' || result.range === 'week'
-        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' + new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
+        ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' с ' +
+          date.toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions }) + ' по ' +
+          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions }) + ' часов'
         : (result.range === 'halfyear'
           ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions })
           : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', ...timeZoneOptions })

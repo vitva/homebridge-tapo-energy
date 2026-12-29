@@ -169,7 +169,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("label.setAttribute('aria-pressed', selected ? 'true' : 'false')"));
   assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-energy-value)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart-viewport{width:100%;max-width:100%;min-height:300px;'));
-  assert.ok(html.includes('#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}'));
+  assert.ok(html.includes('#chart-detail{min-height:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}'));
   assert.ok(html.includes('const chartTimeZone = result.timeZone || dashboard?.timeZone || undefined;'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-energy-value);'));
   assert.ok(html.includes('#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-energy-value)!important}'));
