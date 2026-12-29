@@ -27,7 +27,7 @@ function relayStateAvailable(kind, child) {
   // A hub may return a child record without the actual state. Treat that as
   // unavailable instead of leaving a previous On/Off or shutter state visible.
   return kind === 'blind'
-    ? typeof child.motor_status === 'string'
+    ? ['open', 'close', 'stop', 'pause'].includes(child.motor_status)
     : typeof child.device_on === 'boolean';
 }
 function decodeTapoText(value) {
