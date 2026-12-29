@@ -93,3 +93,30 @@ test('Fast Lane does not create a Matter node when stopped during module loading
   assert.equal(lane.node, undefined);
   assert.equal(lane.status.state, 'stopped');
 });
+
+test('Fast Lane abandons hub setup when shutdown interrupts hub startup', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-stop-hub-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  let finishStart;
+  let stateWrites = 0;
+  lane.M = {};
+  lane.node = {
+    state: {},
+    setStateOf: async () => { stateWrites++; },
+  };
+  const hub = {
+    lifecycle: { isOnline: false, isSeeded: false },
+    start: () => new Promise(resolve => { finishStart = resolve; }),
+  };
+
+  const setup = lane.setupHub(hub);
+  await Promise.resolve();
+  lane.stopping = true;
+  finishStart();
+  await setup;
+
+  assert.equal(stateWrites, 0, 'shutdown must prevent ACL and binding writes');
+  assert.equal(lane.bound.size, 0, 'a hub interrupted during startup must not be marked bound');
+  assert.deepEqual(lane.status.hubs, []);
+});
