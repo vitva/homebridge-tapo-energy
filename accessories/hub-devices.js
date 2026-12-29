@@ -14,16 +14,17 @@ class HubSensorAccessory extends BaseAccessory {
     super(platform, accessory, hub);
     this.childId = child.device_id;
     this.lastChild = { ...child };
-    this.eventOverlay = null;
-    this.eventUntil = 0;
+    this.changes = [];
+    this.changeTimer = null;
+    this.logState = null;
+    this.logUntil = 0;
     this.batterySvc = battery(this);
   }
 
   updateChild(child) {
     this.lastChild = { ...child };
-    const eventIsNewer = Date.now() < this.eventUntil && this.eventOverlay;
-    if (!eventIsNewer) this.eventOverlay = null;
-    const snapshot = eventIsNewer ? { ...child, ...this.eventOverlay } : child;
+    const eventIsNewer = Date.now() < this.logUntil && this.logState;
+    const snapshot = eventIsNewer ? { ...child, ...this.logState } : child;
     this.state = {};
     // Battery flags come from the current inventory snapshot; event payloads may omit them.
     updateBattery(this, child);
@@ -35,12 +36,35 @@ class HubSensorAccessory extends BaseAccessory {
     // The H100 child inventory can lag behind its event stream. Keep event fields
     // authoritative for a short window so an older list response cannot undo a
     // just-reported contact/leak/presence transition.
-    this.eventOverlay = { ...(this.eventOverlay || {}), ...event.state };
-    this.eventUntil = Date.now() + EVENT_LIST_LAG_MS;
-    this.lastChild = { ...this.lastChild, ...event.state };
+    this.changes.push(event.state);
+    if (this.changes.length === 1) this.showChange();
+  }
+
+  showChange() {
+    this.logState = this.changes[0];
+    this.logUntil = Date.now() + EVENT_LIST_LAG_MS;
+    this.lastChild = { ...this.lastChild, ...this.logState };
     this.state = {};
     updateBattery(this, this.lastChild);
     this.read(this.lastChild);
+    clearTimeout(this.changeTimer);
+    this.changeTimer = setTimeout(() => {
+      this.changes.shift();
+      if (this.changes.length) this.showChange();
+      else {
+        this.logState = null;
+        this.logUntil = 0;
+      }
+    }, 1000);
+    this.changeTimer.unref?.();
+  }
+
+  stop() {
+    clearTimeout(this.changeTimer);
+    this.changeTimer = null;
+    this.changes = [];
+    this.logState = null;
+    this.logUntil = 0;
   }
 
   show(service, characteristic, key) {
