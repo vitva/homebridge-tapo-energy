@@ -8,6 +8,7 @@ test('KLAP login candidates include common e-mail capitalisation variants', () =
     'vitaliy@example.com',
     'Vitaliy@example.com',
     'Vitaliy@Example.com',
+    'Vitaliy@Example.Com',
   ]);
 });
 
