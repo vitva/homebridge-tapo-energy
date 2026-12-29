@@ -214,6 +214,26 @@ test('Fast Lane removes hub routes and pairing state when a hub is decommissione
   assert.equal(decommissionListener, undefined, 'the decommission listener is detached');
 });
 
+test('Fast Lane removes only the decommissioned hub subject from its ACL', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-acl-cleanup-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = Object.create(FastLane.prototype);
+  lane.stopping = false;
+  lane.aclWrite = Promise.resolve();
+  lane.M = { AccessControlServer: {} };
+  const keep = { privilege: 3, authMode: 2, subjects: [303], targets: null, fabricIndex: 1 };
+  const remove = { privilege: 3, authMode: 2, subjects: [101], targets: null, fabricIndex: 1 };
+  const otherFabric = { privilege: 3, authMode: 2, subjects: [101], targets: null, fabricIndex: 2 };
+  lane.node = {
+    state: { accessControl: { acl: [keep, remove, otherFabric] } },
+    setStateOf: async (_behavior, patch) => { lane.node.state.accessControl.acl = patch.acl; },
+  };
+
+  await lane.removeHubAcl(1, 101);
+
+  assert.deepEqual(lane.node.state.accessControl.acl, [keep, otherFabric]);
+});
+
 test('Fast Lane serializes ACL updates so concurrent hubs retain each other', async t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-acl-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
