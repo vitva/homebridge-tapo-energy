@@ -42,9 +42,9 @@ test('uses the electricity-company meter identity by default and keeps the senso
     assert.equal(accessory.displayName, 'Tapo Energy Meter');
     assert.equal(accessory.manufacturer, 'Tapo Energy');
     assert.equal(accessory.model, 'Electric account');
-    assert.match(accessory.serialNumber, /^TAPO-[0-9A-F]{12}$/);
+    assert.equal(accessory.serialNumber, platform.utilityAccount.account.id);
     assert.equal(accessory.deviceType, 'ElectricalMeterType');
-    assert.match(accessory.UUID, /matter:ElectricalMeter$/);
+    assert.equal(accessory.UUID, `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`);
     assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
     assert.equal(accessory.clusters.electricalPowerMeasurement.activePower, 125000);
   } finally {
@@ -167,13 +167,13 @@ test('updates the same virtual meter on subsequent polls', async () => {
   }
 });
 
-test('restores the account meter and unregisters legacy per-device meters', async () => {
+test('restores the account-scoped meter and unregisters legacy per-device meters', async () => {
   const ctx = makePlatform();
   try {
     const { platform, unregistered, updates } = ctx;
     platform.store.counter('plug-a').update({ todayWh: 1, monthWh: 10 });
     platform.configureMatterAccessory({ UUID: 'uuid:legacy-device-meter' });
-    platform.configureMatterAccessory({ UUID: 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter' });
+    platform.configureMatterAccessory({ UUID: `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter` });
     await platform.syncMatter();
     assert.equal(unregistered.length, 1);
     assert.equal(unregistered[0][2][0].UUID, 'uuid:legacy-device-meter');
