@@ -217,8 +217,8 @@ test('Fast Lane replaces stale owned receiver bindings but preserves other desti
     { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
     { node: 44, endpoint: 2, cluster: 6, fabricIndex: 2 },
     { node: 44, endpoint: 5, cluster: 1, fabricIndex: 1 },
-    { node: 44, endpoint: 4, cluster: 6 },
-    { node: 44, endpoint: 4, cluster: 8 },
+    { node: 44, endpoint: 4, cluster: 6, fabricIndex: 1 },
+    { node: 44, endpoint: 4, cluster: 8, fabricIndex: 1 },
   ]);
 });
 
