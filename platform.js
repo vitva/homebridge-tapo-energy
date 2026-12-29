@@ -12,6 +12,7 @@ const { HubWatcher } = require('./lib/hubwatch');
 const { PlugAccessory } = require('./accessories/plug');
 const { BulbAccessory } = require('./accessories/bulb');
 const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
+const { SimpleAccessory } = require('./accessories/simple');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
@@ -281,10 +282,10 @@ class TapoEnergyPlatform {
     if (pref.hidden) { this.unregisterHomeAccessory(info.device_id || dev.id); return; }
     const entity = pref.entity || 'auto';
     const detected = dev.kind || kindOf(dev.rec || dev);
-    const kind = entity === 'auto' ? detected : entity;
+    const kind = entity === 'auto' ? (detected === 'switch' ? 'outlet' : detected) : entity;
     const name = pref.name || dev.name || dev.model || 'Tapo device';
     if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && !dev.forceHomeKitFallback && ['auto', 'outlet'].includes(entity)) return;
-    if (!['plug', 'switch', 'bulb', 'lightbulb', 'outlet'].includes(kind)) {
+    if (!['plug', 'bulb', 'lightbulb', 'outlet', 'switch', 'fan', 'valve'].includes(kind)) {
       this.log.debug(`${name} (${dev.model || detected}) has no HomeKit adapter for selected entity "${entity}".`);
       return;
     }
@@ -295,8 +296,11 @@ class TapoEnergyPlatform {
       await this.setupHub(dev, await dev.getChildren());
       return;
     }
-    if (kind === 'plug' || kind === 'outlet' || kind === 'switch') {
+    if (kind === 'plug' || kind === 'outlet') {
       handler = new PlugAccessory(this, this.accessoryFor(hkId, name, Categories.OUTLET), dev);
+    } else if (kind === 'switch' || kind === 'fan' || kind === 'valve') {
+      const category = kind === 'fan' ? Categories.FAN : (kind === 'valve' ? Categories.VALVE : Categories.SWITCH);
+      handler = new SimpleAccessory(this, this.accessoryFor(hkId, name, category), dev, kind);
     } else if (kind === 'bulb' || kind === 'lightbulb') {
       handler = new BulbAccessory(this, this.accessoryFor(hkId, name, Categories.LIGHTBULB), dev, info);
     } else {
