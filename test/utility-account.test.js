@@ -15,7 +15,7 @@ test('creates a persistent utility, electricity account and meter registry witho
 
     assert.equal(first.utility.id, 'tapo-energy');
     assert.equal(first.utility.authenticationType, 'local-tapo');
-    assert.equal(first.utility.protocol, 'KLAP/TPAP');
+    assert.equal(first.utility.protocol, 'KLAP/TPAP/AES');
     assert.equal(first.account.id, second.account.id);
     assert.equal(first.account.number, second.account.number);
     assert.equal(first.account.label, 'House');
