@@ -53,6 +53,19 @@
     </div>
     <div class="small text-muted mt-2">История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.</div>
 
+    <hr class="my-4">
+    <h5>Публикация устройств в Apple Home</h5>
+    <p class="text-muted small">Выберите, какие совместимые устройства публиковать отдельно. Скрытие не останавливает опрос и не удаляет статистику. На первом этапе доступны Matter-розетки с измерением мощности.</p>
+    <div id="device-publication-status" class="small text-muted mb-2">Загрузка списка устройств…</div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Устройство</th><th>Сущность</th><th class="text-end">Показывать</th></tr></thead>
+        <tbody id="device-publication-list"></tbody>
+      </table>
+    </div>
+    <button id="save-device-publication" class="btn btn-primary btn-sm" type="button" disabled>Сохранить отображение устройств</button>
+
+
   <hr class="my-4">
   <h5>Данные плагина</h5>
   <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.</p>
@@ -545,10 +558,133 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       (atLatest ? ' · ' + tr('последние данные') : ' · ' + tr('прокрутите для продолжения'));
   }
 
+  let devicePublicationConfig = null;
+  let latestDashboardDevices = [];
+
+  async function loadDevicePublicationConfig() {
+    const blocks = await homebridge.getPluginConfig();
+    const schema = await homebridge.getPluginConfigSchema();
+    const alias = schema?.pluginAlias || 'TapoEnergy';
+    let index = blocks.findIndex(block => block && block.platform === alias);
+    if (index < 0 && blocks.length) index = 0;
+    const original = index >= 0 ? { ...blocks[index] } : { platform: alias };
+    return { blocks, index, original, alias };
+  }
+
+  function renderDevicePublication(devices) {
+    latestDashboardDevices = Array.isArray(devices) ? devices : [];
+    const host = $('device-publication-list');
+    const status = $('device-publication-status');
+    const save = $('save-device-publication');
+    host.replaceChildren();
+    if (!devicePublicationConfig) {
+      status.textContent = 'Не удалось загрузить конфигурацию устройств.';
+      save.disabled = true;
+      return;
+    }
+    const preferences = new Map((devicePublicationConfig.original.devices || [])
+      .filter(item => item && typeof item.id === 'string')
+      .map(item => [item.id, item]));
+    if (!latestDashboardDevices.length) {
+      status.textContent = 'Устройства ещё не обнаружены. Список появится после первого успешного поиска.';
+      save.disabled = true;
+      return;
+    }
+    let publishable = 0;
+    for (const dev of latestDashboardDevices) {
+      const pref = preferences.get(dev.id) || {};
+      const row = document.createElement('tr');
+      const name = document.createElement('td');
+      const title = document.createElement('div');
+      title.textContent = dev.name || dev.model || dev.id;
+      const sub = document.createElement('div');
+      sub.className = 'small text-muted';
+      sub.textContent = (dev.model || 'Tapo') + (dev.online ? ' · в сети' : ' · нет связи');
+      name.append(title, sub);
+      const entityCell = document.createElement('td');
+      const entity = document.createElement('select');
+      entity.className = 'form-select form-select-sm';
+      entity.style.minWidth = '130px';
+      const supported = dev.powerCapable === true;
+      const options = supported
+        ? [['auto', 'Автоматически'], ['outlet', 'Розетка']]
+        : [['auto', 'Автоматически']];
+      for (const [value, label] of options) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        entity.append(option);
+      }
+      entity.value = supported && pref.entity === 'outlet' ? 'outlet' : 'auto';
+      entity.disabled = !supported;
+      entityCell.append(entity);
+      const visibleCell = document.createElement('td');
+      visibleCell.className = 'text-end';
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.className = 'form-check-input';
+      toggle.checked = pref.hidden !== true;
+      toggle.disabled = !supported;
+      toggle.setAttribute('aria-label', 'Показывать ' + (dev.name || dev.model || dev.id) + ' в Apple Home');
+      visibleCell.append(toggle);
+      if (supported) publishable++;
+      else {
+        const note = document.createElement('span');
+        note.className = 'small text-muted';
+        note.textContent = 'Тип пока не поддерживается';
+        visibleCell.append(note);
+      }
+      row.append(name, entityCell, visibleCell);
+      row.dataset.deviceId = dev.id;
+      row._tapoControls = { entity, toggle, supported };
+      host.append(row);
+    }
+    status.textContent = 'Совместимых устройств для публикации: ' + publishable + '. Скрытые устройства продолжают участвовать в учёте энергии.';
+    save.disabled = publishable === 0;
+  }
+
+  async function saveDevicePublication() {
+    const button = $('save-device-publication');
+    button.disabled = true;
+    try {
+      const current = await loadDevicePublicationConfig();
+      const existing = new Map((current.original.devices || [])
+        .filter(item => item && typeof item.id === 'string')
+        .map(item => [item.id, { ...item }]));
+      for (const row of $('device-publication-list').querySelectorAll('tr[data-device-id]')) {
+        const id = row.dataset.deviceId;
+        const controls = row._tapoControls;
+        if (!controls?.supported) continue;
+        const item = existing.get(id) || { id };
+        item.hidden = !controls.toggle.checked;
+        item.entity = controls.entity.value;
+        existing.set(id, item);
+      }
+      const updated = { ...current.original, platform: current.original.platform || current.alias, devices: [...existing.values()] };
+      const nextBlocks = [...current.blocks];
+      if (current.index >= 0) nextBlocks[current.index] = updated;
+      else nextBlocks.push(updated);
+      await homebridge.updatePluginConfig(nextBlocks);
+      await homebridge.savePluginConfig();
+      devicePublicationConfig = { ...current, original: updated, blocks: nextBlocks };
+      homebridge.toast.success('Настройки отображения устройств сохранены. Для применения может потребоваться перезапуск Homebridge.');
+      statusText('Настройки сохранены. Перезапустите Homebridge, чтобы применить изменения.');
+    } catch (error) {
+      homebridge.toast.error('Не удалось сохранить отображение устройств: ' + error.message);
+    } finally {
+      button.disabled = false;
+    }
+    function statusText(value) { $('device-publication-status').textContent = value; }
+  }
+
   async function refreshDashboard(loadHistory = false) {
     try {
       const data = await homebridge.request('/dashboard');
       renderDashboard(data);
+      if (!devicePublicationConfig) {
+        try { devicePublicationConfig = await loadDevicePublicationConfig(); } catch {}
+      }
+      renderDevicePublication(data.devices || []);
       if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
@@ -831,6 +967,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   $('clear-history').addEventListener('click', clearHistory);
   $('delete-all-data').addEventListener('click', deleteAllData);
   $('keep-data').addEventListener('click', keepData);
+  $('save-device-publication').addEventListener('click', saveDevicePublication);
 
 
   homebridge.addEventListener('ready', async () => {
