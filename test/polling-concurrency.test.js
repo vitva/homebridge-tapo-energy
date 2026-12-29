@@ -62,7 +62,7 @@ test('refreshes HomeKit state for several devices concurrently without overlappi
   for (let index = 0; index < 6; index++) {
     const id = `switch-${index}`;
     platform.homeDevices.set(id, {
-      id, model: 'S110E', powerCapable: false,
+      id, model: 'S110E', powerCapable: false, transport: {},
       getInfo: async () => {
         active++;
         maximum = Math.max(maximum, active);
