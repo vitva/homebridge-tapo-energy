@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
-const { mergeHistorySources } = require('../lib/history-chart');
+const { mergeHistorySources, getRangeStartAt } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 const { resolveTimeZone } = require('../lib/time-zone');
 const { HistoryArchive } = require('../lib/history-archive');
@@ -67,7 +67,8 @@ const { HistoryArchive } = require('../lib/history-archive');
       const timeZone = resolveTimeZone(this.readJson('dashboard.json')?.timeZone);
       const saved = this.readJson('energy.json');
       const file = path.join(this.directory, 'energy-history.csv');
-      const archive = await this.historyArchive.read(file, now);
+      const startAt = getRangeStartAt(now, range, timeZone);
+      const archive = await this.historyArchive.read(file, now, startAt, deviceId);
       const baselines = saved?.historyBaselineSuppressed === true ? [] : archive.baselines.map(item => ({
         ...item,
         accountOffsetWh: saved?.devices?.[item.deviceId]?.accountOffsetWh || 0,
