@@ -16,6 +16,7 @@ const { BulbAccessory } = require('./accessories/bulb');
 const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
 const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('./accessories/hub-devices');
 const { SimpleAccessory } = require('./accessories/simple');
+const { GarageAccessory } = require('./accessories/garage');
 const { RelayAccessory, BlindAccessory } = require('./accessories/relay');
 const { FanAccessory } = require('./accessories/fan');
 const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays, METERED } = require('./lib/relays');
@@ -48,7 +49,7 @@ class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
     this.devices = new Map(); this.homeDevices = new Map(); this.relayDevices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
-    this.cachedAccessories = new Map(); this.homeHandlers = new Map(); this.hubWatchers = new Map();
+    this.cachedAccessories = new Map(); this.homeHandlers = new Map(); this.hubWatchers = new Map(); this.garages = new Map();
     this.fastLane = null; this.fastLaneHandlers = new Map();
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
@@ -216,6 +217,7 @@ class TapoEnergyPlatform {
   }
   stop() {
     this.stopped = true;
+    for (const handler of new Set(this.garages.values())) handler.stop?.();
     clearInterval(this.pollTimer);
     clearInterval(this.homeStateTimer);
     clearInterval(this.matterPowerTimer);
@@ -395,14 +397,69 @@ class TapoEnergyPlatform {
     this.log.info(`Removed hidden "${accessory.displayName}" from Apple Home.`);
   }
   async setupHomeAccessory(dev, info) {
-    if (dev.homeReady) return;
     if (!this.api.hap?.Categories || !this.api.platformAccessory || !this.api.registerPlatformAccessories) return;
     const pref = this.devicePreference(dev.id);
-    if (pref.hidden) { this.unregisterHomeAccessory(info.device_id || dev.id); return; }
-    const entity = pref.entity || 'auto';
+    const hkId = info.device_id || dev.id;
+    if (pref.hidden) {
+      for (const [id] of (dev.relayBox || new Map())) {
+        this.homeHandlers.delete(id);
+        this.relayDevices.delete(id);
+        this.unregisterHomeAccessory(id);
+      }
+      dev.relayBox?.clear();
+      this.homeHandlers.delete(dev.id);
+      this.unregisterHomeAccessory(hkId);
+      dev.homeReady = true;
+      return;
+    }
     const detected = dev.kind || kindOf(dev.rec || dev);
-    const kind = entity === 'auto' ? detected : entity;
     const name = pref.name || dev.name || dev.model || 'Tapo device';
+    const hadRelayBox = Boolean(dev.relayBox);
+    if (mayHaveRelays(dev.rec || dev, info) || dev.relayBox) {
+      const handled = await this.setupRelayBox(dev, info);
+      if (handled) { dev.homeReady = true; return; }
+      if (hadRelayBox) dev.homeReady = false;
+    }
+    const garageId = hkId + ':garage';
+    if (pref.garageSensorId && detected === 'switch' && Number(info.is_pulse_mode) === 1) {
+      if (!dev.garageHandler || dev.garageSensorId !== pref.garageSensorId) {
+        if (dev.garageSensorId) this.garages.delete(dev.garageSensorId);
+        if (dev.garageAccessoryId) this.unregisterHomeAccessory(dev.garageAccessoryId);
+        this.homeHandlers.delete(dev.id);
+        const accessory = this.accessoryFor(garageId, name, this.api.hap.Categories.GARAGE_DOOR_OPENER, dev.id);
+        const handler = new GarageAccessory(this, accessory, dev, pref.garageSensorId);
+        handler.setInfo({ model: dev.model, serial: dev.mac, firmware: info.fw_ver });
+        this.garages.set(pref.garageSensorId, handler);
+        this.homeHandlers.set(dev.id, handler);
+        this.homeHandlers.set(garageId, handler);
+        dev.garageHandler = handler;
+        dev.garageSensorId = pref.garageSensorId;
+        dev.garageAccessoryId = garageId;
+        this.unregisterHomeAccessory(hkId);
+        this.log.info(name + ' (' + dev.model + '): S110E garage-door mode, sensor ' + pref.garageSensorId + '.');
+      }
+      dev.homeReady = true;
+      return;
+    }
+    if (pref.garageSensorId && detected === 'switch' && Number(info.is_pulse_mode) !== 1) {
+      this.log.warn(name + ': garage-door mode needs an S110E in pulse mode (Tapo app → device settings).');
+    }
+    if (dev.garageHandler) {
+      this.garages.delete(dev.garageSensorId);
+      this.homeHandlers.delete(dev.id);
+      this.homeHandlers.delete(dev.garageAccessoryId);
+      this.unregisterHomeAccessory(dev.garageAccessoryId);
+      dev.garageHandler.stop?.();
+      dev.garageHandler = null;
+      dev.garageSensorId = null;
+      dev.garageAccessoryId = null;
+      dev.homeReady = false;
+    } else {
+      this.unregisterHomeAccessory(garageId);
+    }
+    if (dev.homeReady) return;
+    const entity = pref.entity || 'auto';
+    const kind = entity === 'auto' ? detected : entity;
     if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && !dev.forceHomeKitFallback && ['auto', 'outlet'].includes(entity)) {
       dev.homeReady = true;
       return;
