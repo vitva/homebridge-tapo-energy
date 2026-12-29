@@ -28,4 +28,6 @@ test('continues to discover supported Tapo energy plugs', () => {
   assert.equal(found.id, 'plug-110');
   assert.equal(found.model, 'P110M');
   assert.equal(found.protocol, 'klap');
+  assert.equal(found.owner, '');
+
 });
