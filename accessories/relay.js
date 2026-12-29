@@ -51,37 +51,62 @@ class BlindAccessory extends BaseAccessory {
     super(platform, accessory, device);
     const { Service, Characteristic } = this.hap;
     this.svc = this.service(Service.WindowCovering, accessory.displayName);
-    // the last known values survive a restart, until the first reading
-    this.state.position = percent(accessory.context.position) ?? 0;
-    this.state.target = this.state.position;
-    this.moving = false;
+    // Keep the last confirmed position in context for diagnostics, but never treat it as a live reading after restart.
+    this.lastKnownPosition = percent(accessory.context.position);
+    this.state.position = undefined;
+    this.state.target = undefined;
+    this.state.calibrated = undefined;
+    this.state.stuck = undefined;
+    this.moving = undefined;
     this.merger = new WriteMerger((p) => this.send(p.command), 300);
-    this.svc.getCharacteristic(Characteristic.CurrentPosition).onGet(() => this.value(this.state.position));
+    this.svc.getCharacteristic(Characteristic.CurrentPosition).onGet(() => this.readPosition());
     this.svc.getCharacteristic(Characteristic.PositionState).onGet(() => this.value(this.positionState()));
     this.svc.getCharacteristic(Characteristic.TargetPosition)
-      .onGet(() => this.value(this.state.target))
+      .onGet(() => this.readTarget())
       .onSet((v) => this.command(Number(v)));
     this.svc.getCharacteristic(Characteristic.HoldPosition).onSet((v) => (v ? this.command('pause') : undefined));
-    this.svc.getCharacteristic(Characteristic.ObstructionDetected).onGet(() => this.value(Boolean(this.state.stuck)));
+    this.svc.getCharacteristic(Characteristic.ObstructionDetected).onGet(() => {
+      if (typeof this.state.stuck !== 'boolean') throw this.commFailure();
+      return this.value(this.state.stuck);
+    });
+  }
+
+  readPosition() {
+    if (typeof this.state.position !== 'number') throw this.commFailure();
+    return this.value(this.state.position);
+  }
+
+  readTarget() {
+    if (typeof this.state.target !== 'number') throw this.commFailure();
+    return this.value(this.state.target);
   }
 
   positionState() {
     const { PositionState } = this.hap.Characteristic;
-    if (!this.moving) {return PositionState.STOPPED;}
+    if (typeof this.moving !== 'boolean') throw this.commFailure();
+    if (!this.moving) return PositionState.STOPPED;
+    if (typeof this.state.up !== 'boolean') throw this.commFailure();
     return this.state.up ? PositionState.INCREASING : PositionState.DECREASING;
   }
 
   /** The last command wins: a slider sends several values, and "stop" cancels a waiting one. */
   command(command) {
+    if (command !== 'pause' && (!Number.isFinite(command) || command < 0 || command > 100)) {
+      return Promise.reject(this.commFailure());
+    }
     return this.merger.push({ command });
   }
 
   async send(command) {
+    if (typeof this.state.calibrated !== 'boolean' || typeof this.moving !== 'boolean') {
+      throw this.commFailure();
+    }
+    if (command === 'pause' && !this.moving) return;
     let params, target = null;
     if (command === 'pause') {
       params = { motor_status: 'pause' };
     } else {
-      target = this.state.calibrated ? command : command >= 50 ? 100 : 0;
+      target = this.state.calibrated ? Math.round(command) : command >= 50 ? 100 : 0;
       params = target === 100 ? { motor_status: 'open' } : target === 0 ? { motor_status: 'close' } : { motor_target_pos: target };
     }
     try {
@@ -91,7 +116,7 @@ class BlindAccessory extends BaseAccessory {
       throw this.commFailure();
     }
     if (target === null) {
-      if (!this.state.calibrated && this.moving) { // stopped somewhere: the device can't say where
+      if (!this.state.calibrated && this.moving) {
         this.state.position = 50;
         this.end = undefined;
       }
@@ -105,7 +130,7 @@ class BlindAccessory extends BaseAccessory {
       }
       this.asked = { target, at: Date.now() };
       this.state.target = target;
-      this.state.up = target > this.state.position || target === 100;
+      this.state.up = target > (this.state.position ?? 0) || target === 100;
       this.moving = target !== this.state.position || !this.state.calibrated;
       this.since = Date.now();
     }
@@ -114,40 +139,73 @@ class BlindAccessory extends BaseAccessory {
   }
 
   update(info) {
+    // Relay inventory records are complete snapshots. Partial command/event objects are ignored.
+    if (!info?.device_id) return;
     const s = this.state;
-    s.calibrated = Number(info.full_action_time) > 0;
-    s.stuck = Number(info.motor_stuck) > 0;
-    const status = info.motor_status;
+    const fullTime = Number(info.full_action_time);
+    s.calibrated = Number.isFinite(fullTime) && fullTime >= 0 ? fullTime > 0 : undefined;
+    const stuck = info.motor_stuck;
+    s.stuck = typeof stuck === 'boolean' ? stuck
+      : stuck === 0 || stuck === 1 ? Boolean(stuck) : undefined;
+    const status = ['open', 'close', 'stop', 'pause'].includes(info.motor_status) ? info.motor_status : undefined;
     const now = Date.now();
+
     if (status !== this.status) {
       this.status = status;
       this.since = now;
     }
+    if (!status) {
+      this.state.position = undefined;
+      this.state.target = undefined;
+      this.state.up = undefined;
+      this.moving = undefined;
+      this.end = undefined;
+      this.asked = null;
+      this.publish();
+      return;
+    }
+
     const running = status === 'open' || status === 'close';
     const reached = percent(info.current_pos);
     const heading = percent(info.target_pos);
-    if (s.calibrated) {
-      if (reached !== null) {s.position = reached;}
-      this.moving = running && !(heading !== null && heading === reached);
-    } else {
-      // no positions: moving for as long as the relay is on, but not longer than any shutter takes
+    if (s.calibrated === true) {
+      s.position = reached === null ? undefined : reached;
+      this.moving = running && !(heading !== null && reached !== null && heading === reached);
+      if (this.moving) {
+        s.up = status === 'open';
+        s.target = heading !== null ? heading : (s.up ? 100 : 0);
+        this.asked = null;
+      } else {
+        s.up = undefined;
+        s.target = typeof s.position === 'number' ? s.position : undefined;
+        this.asked = null;
+      }
+    } else if (s.calibrated === false) {
       const longest = (Number(info.max_action_time) > 0 ? Number(info.max_action_time) + 5 : 180) * 1000;
       this.moving = running && now - this.since < longest;
-      if (running) {this.end = status === 'open' ? 100 : 0;}
+      if (running) this.end = status === 'open' ? 100 : 0;
       if (!this.moving && this.end !== undefined) {
         s.position = this.end;
         this.end = undefined;
       }
-    }
-    if (this.moving) {
-      s.up = status === 'open';
-      s.target = s.calibrated && heading !== null ? heading : (s.up ? 100 : 0);
-      this.asked = null;
-    } else if (this.asked && now - this.asked.at < START_MS && this.asked.target !== s.position) {
-      this.moving = true; // just asked: it has not started yet
+      if (this.moving) {
+        s.up = status === 'open';
+        s.target = s.up ? 100 : 0;
+        this.asked = null;
+      } else if (this.asked && now - this.asked.at < START_MS && this.asked.target !== s.position) {
+        this.moving = true;
+        s.up = this.asked.target > (s.position ?? 0);
+        s.target = this.asked.target;
+      } else {
+        this.asked = null;
+        s.up = undefined;
+        s.target = typeof s.position === 'number' ? s.position : undefined;
+      }
     } else {
-      this.asked = null;
-      s.target = s.position;
+      this.moving = running;
+      this.state.position = undefined;
+      this.state.target = running ? (status === 'open' ? 100 : 0) : undefined;
+      this.state.up = running ? status === 'open' : undefined;
     }
     this.publish();
   }
@@ -155,15 +213,17 @@ class BlindAccessory extends BaseAccessory {
   publish() {
     const { Characteristic } = this.hap;
     const s = this.state;
-    this.svc.updateCharacteristic(Characteristic.CurrentPosition, s.position);
-    this.svc.updateCharacteristic(Characteristic.TargetPosition, s.target);
-    this.svc.updateCharacteristic(Characteristic.PositionState, this.positionState());
-    this.svc.updateCharacteristic(Characteristic.ObstructionDetected, Boolean(s.stuck));
-    if (!this.moving && this.accessory.context.position !== s.position) {
+    if (typeof s.position === 'number') this.svc.updateCharacteristic(Characteristic.CurrentPosition, s.position);
+    if (typeof s.target === 'number') this.svc.updateCharacteristic(Characteristic.TargetPosition, s.target);
+    if (typeof this.moving === 'boolean' && (!this.moving || typeof s.up === 'boolean')) {
+      this.svc.updateCharacteristic(Characteristic.PositionState, this.positionState());
+    }
+    if (typeof s.stuck === 'boolean') this.svc.updateCharacteristic(Characteristic.ObstructionDetected, s.stuck);
+    if (!this.moving && typeof s.position === 'number' && this.accessory.context.position !== s.position) {
       this.accessory.context.position = s.position;
+      this.lastKnownPosition = s.position;
       this.platform.api.updatePlatformAccessories?.([this.accessory]);
     }
   }
 }
-
 module.exports = { RelayAccessory, BlindAccessory };
