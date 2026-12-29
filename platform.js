@@ -23,6 +23,13 @@ const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays, METERED } = req
 const { sanitize: sanitizeRelayLog, changes: relayChanges } = require('./lib/relay-log');
 const { FastLane, normSerial } = require('./lib/matter/fastlane');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
+function relayStateAvailable(kind, child) {
+  // A hub may return a child record without the actual state. Treat that as
+  // unavailable instead of leaving a previous On/Off or shutter state visible.
+  return kind === 'blind'
+    ? typeof child.motor_status === 'string'
+    : typeof child.device_on === 'boolean';
+}
 function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
   try {
@@ -598,7 +605,7 @@ class TapoEnergyPlatform {
           relay.info = { ...relay.info, ...child };
           relay.on = child.device_on;
           const handler = this.homeHandlers.get(child.device_id);
-          if (handler) { handler.setReachable(child.status !== 'offline'); handler.update(child); }
+          if (handler) { handler.setReachable(child.status !== 'offline' && relayStateAvailable(relay.kind, child)); handler.update(child); }
         }
         return true;
       }
@@ -797,7 +804,7 @@ class TapoEnergyPlatform {
       }
       const existing = this.homeHandlers.get(child.device_id);
       if (existing) {
-        existing.setReachable(child.status !== 'offline');
+        existing.setReachable(child.status !== 'offline' && relayStateAvailable(relay.kind, child));
         existing.updateChild(child);
         continue;
       }
@@ -1011,7 +1018,7 @@ class TapoEnergyPlatform {
                   relay.info = { ...relay.info, ...child };
                   relay.on = child.device_on;
                   const childHandler = this.homeHandlers.get(child.device_id);
-                  if (childHandler) { childHandler.setReachable(child.status !== 'offline'); childHandler.update(child); }
+                  if (childHandler) { childHandler.setReachable(child.status !== 'offline' && relayStateAvailable(relay.kind, child)); childHandler.update(child); }
                   const childUuid = this.matterOutletUuid(relay);
                   if (this.matterRegistered.has(childUuid)) {
                     const previous = this.deviceMatterValues.get(childUuid) || {};
