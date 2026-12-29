@@ -268,7 +268,7 @@ class TapoEnergyPlatform {
   writeDashboardSnapshot() {
     try {
       fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-      const devices = [...this.devices.values()].map(dev => ({
+      const devices = [...this.devices.values(), ...[...this.relayDevices.values()].filter(relay => METERED.has(relay.kind))].map(dev => ({
         id: dev.id,
         name: dev.name || dev.model || dev.id,
         model: dev.model || null,
@@ -298,7 +298,8 @@ class TapoEnergyPlatform {
         updatedAt: new Date().toISOString(),
         timeZone: this.timeZone,
         devices,
-        homeDevices: [...this.homeDevices.values()].map(dev => ({ id: dev.id, name: dev.name || dev.model || dev.id, model: dev.model || null, ip: dev.ip || null, online: Boolean(dev.lastSeen && !dev.lastError), lastError: dev.lastError || null, kind: dev.kind || kindOf(dev.rec || dev) })),
+        homeDevices: [...this.homeDevices.values()].filter(dev => !dev.relayBox?.size).map(dev => ({ id: dev.id, name: dev.name || dev.model || dev.id, model: dev.model || null, ip: dev.ip || null, online: Boolean(dev.lastSeen && !dev.lastError), lastError: dev.lastError || null, kind: dev.kind || kindOf(dev.rec || dev) })),
+        relayChildren: [...this.relayDevices.values()].filter(relay => METERED.has(relay.kind)).map(relay => ({ id: relay.id, name: relay.name || relay.model || relay.id, model: relay.model || null, ip: relay.ip || null, online: Boolean(relay.reading), lastError: relay.lastError || null, kind: relay.kind, powerCapable: relay.powerCapable === true, parentId: relay.parentId, parentName: relay.parent?.name || relay.parent?.model || relay.parentId, isRelayChild: true, watts: Number.isFinite(relay.reading?.watts) ? relay.reading.watts : null })),
         hubs: [...this.hubs.values()].map(hub => ({ id: hub.id, name: hub.name || hub.model, model: hub.model, ip: hub.ip, online: !hub.lastChildrenError, lastError: hub.lastChildrenError || null })),
         hubChildren: [...this.hubChildren.values()],
         totals: {
@@ -627,6 +628,8 @@ class TapoEnergyPlatform {
             const observedAt = new Date();
             const intervalStart = counter.lastIntervalAt || observedAt.toISOString();
             relay.totalWh = counter.update(reading, observedAt, this.timeZone);
+          relay.lastSeen = observedAt.toISOString();
+          relay.lastError = null;
             if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(relay.id, relay.totalWh);
             this.store.recordInterval(relay.id, intervalStart, observedAt, counter.lastDeltaWh, relay.totalWh);
             counter.lastIntervalAt = observedAt.toISOString();
