@@ -221,6 +221,8 @@ class TapoEnergyPlatform {
       this.fastLane.start().catch(error => {
         this.log.warn(`Matter Fast Lane is unavailable; normal H100 event polling remains active: ${error.message}`);
       });
+    } else if (this.config.matterFastLane === true) {
+      this.log.warn('Matter Fast Lane is enabled in settings, but this Homebridge bridge has no Matter API; normal H100 event polling remains active.');
     }
   }
   loadDeviceCache() {
@@ -489,8 +491,6 @@ class TapoEnergyPlatform {
     } else {
       watcher.stop();
       this.hubWatchers.delete(hub.id);
-    } else if (this.config.matterFastLane === true) {
-      this.log.warn('Matter Fast Lane is enabled in settings, but this Homebridge bridge has no Matter API; normal H100 event polling remains active.');
     }
   }
   async poll() {
