@@ -14,6 +14,8 @@ const { BulbAccessory } = require('./accessories/bulb');
 const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
 const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('./accessories/hub-devices');
 const { SimpleAccessory } = require('./accessories/simple');
+const { RelayAccessory, BlindAccessory } = require('./accessories/relay');
+const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays, METERED } = require('./lib/relays');
 const { FastLane, normSerial } = require('./lib/matter/fastlane');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
@@ -41,7 +43,7 @@ async function mapWithConcurrency(items, limit, worker) {
 class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
-    this.devices = new Map(); this.homeDevices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
+    this.devices = new Map(); this.homeDevices = new Map(); this.relayDevices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
     this.cachedAccessories = new Map(); this.homeHandlers = new Map(); this.hubWatchers = new Map();
     this.fastLane = null; this.fastLaneHandlers = new Map();
     this.lastMatterValues = new Map();
@@ -60,6 +62,7 @@ class TapoEnergyPlatform {
     this.nonMatterPollIntervalMs = Math.max(10, Number(this.config.pollSeconds) || 30) * 1000;
     this.pollIntervalMs = Math.min(this.matterPollIntervalMs, this.nonMatterPollIntervalMs);
     this.deviceTelemetryAt = new Map();
+    this.relayTelemetryAt = new Map();
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
@@ -88,9 +91,15 @@ class TapoEnergyPlatform {
     return this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet:${mode}`);
   }
   async setMatterDevicePower(dev, on) {
-    const response = await dev.transport.send({ method: 'set_device_info', params: { device_on: Boolean(on) } }, { priority: 'control' });
-    if (!response || response.error_code !== 0) {
-      throw new Error(`set_device_info: device error ${response?.error_code ?? 'empty response'}`);
+    if (dev.isRelay) {
+      await dev.setInfo({ device_on: Boolean(on) });
+    } else {
+      const response = await dev.transport.send({ method: 'set_device_info', params: { device_on: Boolean(on) } }, { priority: 'control' });
+      if (!response || response.error_code !== 0) {
+        const error = new Error(`set_device_info: device error ${response?.error_code ?? 'empty response'}`);
+        if (typeof response?.error_code === 'number') error.code = response.error_code;
+        throw error;
+      }
     }
     if (dev.info) dev.info.device_on = Boolean(on);
     const uuid = this.matterOutletUuid(dev);
@@ -103,7 +112,7 @@ class TapoEnergyPlatform {
     const matter = this.api.matter;
     const outletType = matter?.deviceTypes?.OnOffOutlet;
     if (!outletType) return;
-    for (const dev of this.devices.values()) {
+    for (const dev of [...this.devices.values(), ...this.relayDevices.values()]) {
       if (dev.powerCapable !== true) continue;
       const preference = this.devicePreference(dev.id);
       if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
@@ -132,7 +141,7 @@ class TapoEnergyPlatform {
         manufacturer: 'TP-Link',
         model: dev.model || 'Tapo plug',
         serialNumber: String(dev.mac || dev.id).replace(/[^0-9A-Za-z]/g, '').slice(0, 32),
-        context: { deviceId: dev.id, source: 'local-tapo-klap', entity: 'outlet' },
+        context: { deviceId: dev.id, ...(dev.parentId ? { parentId: dev.parentId } : {}), source: 'local-tapo-klap', entity: 'outlet' },
         clusters,
         handlers: { onOff: {
           on: async () => this.setMatterDevicePower(dev, true),
@@ -336,12 +345,13 @@ class TapoEnergyPlatform {
     }
   }
   uuid(deviceId) { return this.api.hap.uuid.generate(String(deviceId)); }
-  accessoryFor(deviceId, name, category) {
+  accessoryFor(deviceId, name, category, parentId) {
     const uuid = this.uuid(deviceId);
     let accessory = this.cachedAccessories.get(uuid);
     if (!accessory) {
       accessory = new this.api.platformAccessory(name, uuid, category);
       accessory.context.deviceId = deviceId;
+      if (parentId) accessory.context.parentId = parentId;
       this.api.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
       this.cachedAccessories.set(uuid, accessory);
       this.log.info(`Added "${name}" to Apple Home.`);
@@ -402,6 +412,162 @@ class TapoEnergyPlatform {
     this.homeHandlers.set(dev.id, handler);
     dev.homeReady = true;
     this.log.info(`${name}: published in Apple Home as ${kind}.`);
+  }
+  async setupRelayBox(parent, info, suppliedChildren) {
+    if (!this.api.hap?.Categories || !this.api.platformAccessory || !this.api.registerPlatformAccessories) return false;
+    if (parent.relaySetupBusy) return Boolean(parent.relayBox);
+    parent.relaySetupBusy = true;
+    try {
+      const now = Date.now();
+      let children = suppliedChildren;
+      if (!children && (!parent.relayCheckedAt || now - parent.relayCheckedAt >= 60000 || !parent.relayBox)) {
+        children = await parent.getChildren();
+        parent.relayCheckedAt = now;
+      }
+      if (!children) return Boolean(parent.relayBox);
+      if (!children.length) return false;
+      if (children.complete === false) {
+        this.log.debug((parent.name || parent.model || parent.id) + ': relay list incomplete; keeping last complete layout.');
+        return Boolean(parent.relayBox);
+      }
+      const used = usedRelays(children, info || parent.info || {});
+      if (!used.length) return false;
+      const layout = JSON.stringify(used.map(c => [c.device_id, relayKind(c)]));
+      if (!parent.relayBox) parent.relayBox = new Map();
+      if (parent.relayLayout && layout !== parent.relayLayout) {
+        if (parent.pendingRelayLayout !== layout) {
+          parent.pendingRelayLayout = layout;
+          return true;
+        }
+        this.log.info((parent.name || parent.model || parent.id) + ': relay work mode changed; rebuilding Home accessories.');
+      }
+      const names = relayNames(used, parent.name || parent.model || 'Tapo relay');
+      const next = new Map();
+      const Categories = this.api.hap.Categories;
+      for (const child of used) {
+        const kind = relayKind(child);
+        if (!kind) continue;
+        const pref = this.devicePreference(child.device_id);
+        if (pref.hidden) {
+          this.homeHandlers.delete(child.device_id);
+          this.relayDevices.delete(child.device_id);
+          this.unregisterHomeAccessory(child.device_id);
+          continue;
+        }
+        let relay = parent.relayBox.get(child.device_id);
+        if (!relay || relay.kind !== kind) relay = new Relay(parent, child, kind);
+        relay.isRelay = true;
+        relay.parentId = parent.id;
+        relay.mac = (parent.mac || parent.id) + '-' + (Number(child.position) || next.size + 1);
+        relay.name = pref.name || names.get(child.device_id);
+        relay.model = child.model || parent.model;
+        relay.fw_ver = child.fw_ver || info?.fw_ver;
+        relay.info = { ...relay.info, ...child };
+        relay.on = typeof child.device_on === 'boolean' ? child.device_on : relay.on;
+        relay.rec = { ...parent.rec, id: child.device_id, model: child.model || parent.model };
+        next.set(child.device_id, relay);
+        this.relayDevices.set(child.device_id, relay);
+        if (METERED.has(kind) && !relay.energyProbeDone) {
+          try {
+            const energy = await relay.getEnergy();
+            relay.energyCapable = energy.watts !== null || energy.todayWh !== null;
+            relay.powerCapable = relay.energyCapable;
+          } catch (error) {
+            if (typeof error.code === 'number') relay.energyCapable = false;
+            else this.log.debug(relay.name + ': relay meter probe: ' + error.message);
+          }
+          relay.energyProbeDone = true;
+        }
+        const matterWanted = relay.powerCapable === true && this.matterEnabled() &&
+          ['auto', 'outlet'].includes(pref.entity);
+        if (matterWanted && this.matterRegistered.has(this.matterOutletUuid(relay))) {
+          this.unregisterHomeAccessory(child.device_id);
+          this.homeHandlers.delete(child.device_id);
+          continue;
+        }
+        const category = {
+          blind: Categories.WINDOW_COVERING, plug: Categories.OUTLET, switch: Categories.SWITCH,
+          light: Categories.LIGHTBULB, fan: Categories.FAN,
+        }[kind] || Categories.SWITCH;
+        const accessory = this.accessoryFor(child.device_id, relay.name, category, parent.id);
+        accessory.category = category;
+        const Service = this.api.hap.Service;
+        const service = { blind: 'WindowCovering', plug: 'Outlet', switch: 'Switch', light: 'Lightbulb', fan: 'Fan' }[kind];
+        for (const other of ['WindowCovering', 'Outlet', 'Switch', 'Lightbulb', 'Fan']) {
+          if (other !== service && Service[other]) {
+            const stale = accessory.getService(Service[other]);
+            if (stale) accessory.removeService(stale);
+          }
+        }
+        let handler;
+        if (kind === 'blind') handler = new BlindAccessory(this, accessory, relay);
+        else if (kind === 'plug') handler = new PlugAccessory(this, accessory, relay);
+        else if (kind === 'light') handler = new BulbAccessory(this, accessory, relay, child);
+        else if (kind === 'fan') handler = new SimpleAccessory(this, accessory, relay, 'fan');
+        else handler = new RelayAccessory(this, accessory, relay);
+        handler.setInfo({ model: relay.model, serial: relay.mac, firmware: relay.fw_ver });
+        handler.update(child);
+        this.homeHandlers.set(child.device_id, handler);
+      }
+      for (const [id] of parent.relayBox) {
+        if (next.has(id)) continue;
+        this.homeHandlers.delete(id);
+        this.relayDevices.delete(id);
+        this.relayTelemetryAt.delete(id);
+        this.unregisterHomeAccessory(id);
+      }
+      parent.relayBox = next;
+      parent.relayLayout = layout;
+      parent.pendingRelayLayout = null;
+      parent.relayChildren = children;
+      parent.childHandlers = [...next.keys()].map(id => this.homeHandlers.get(id)).filter(Boolean);
+      const kinds = [...next.values()].map(r => ({ blind: 'roller shutter', plug: 'socket', switch: 'switch', light: 'light', fan: 'fan' })[r.kind]);
+      this.log.info((parent.name || parent.model || parent.id) + ' (' + parent.model + '): ' +
+        (kinds.length ? kinds.join(' + ') : 'no active relay') + ' in Apple Home.');
+      return true;
+    } catch (error) {
+      this.log.debug((parent.name || parent.model || parent.id) + ': relay setup/read failed: ' + error.message);
+      return Boolean(parent.relayBox);
+    } finally {
+      parent.relaySetupBusy = false;
+    }
+  }
+  async pollRelayTelemetry() {
+    const relays = [...this.relayDevices.values()].filter(r => METERED.has(r.kind));
+    const now = Date.now();
+    await mapWithConcurrency(relays, this.pollConcurrency, async relay => {
+      const preference = this.devicePreference(relay.id);
+      if (preference.hidden) return;
+      const matterWanted = relay.powerCapable === true && this.matterEnabled() &&
+        ['auto', 'outlet'].includes(preference.entity) && !relay.forceHomeKitFallback;
+      const interval = matterWanted ? this.matterPollIntervalMs : this.nonMatterPollIntervalMs;
+      if (now - (this.relayTelemetryAt.get(relay.id) || 0) < interval) return;
+      await this.withDeviceRead(relay.parent, async () => {
+        try {
+          const reading = await relay.getEnergy();
+          if (reading.watts === null && reading.todayWh === null && reading.monthWh === null) return;
+          relay.energyCapable = true;
+          relay.powerCapable = reading.watts !== null || reading.todayWh !== null;
+          relay.reading = reading;
+          const counter = this.store.counter(relay.id);
+          const wasStarted = counter.started;
+          const excludeLateBaseline = !wasStarted && this.store.accountInitialized;
+          const observedAt = new Date();
+          const intervalStart = counter.lastIntervalAt || observedAt.toISOString();
+          relay.totalWh = counter.update(reading, observedAt, this.timeZone);
+          if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(relay.id, relay.totalWh);
+          this.store.recordInterval(relay.id, intervalStart, observedAt, counter.lastDeltaWh, relay.totalWh);
+          counter.lastIntervalAt = observedAt.toISOString();
+          this.store.record(relay.id, reading, relay.totalWh);
+          const handler = this.homeHandlers.get(relay.id);
+          if (handler?.updateEnergy) handler.updateEnergy(reading);
+        } catch (error) {
+          this.log.debug((relay.name || relay.id) + ': relay energy read failed: ' + error.message);
+        } finally {
+          this.relayTelemetryAt.set(relay.id, Date.now());
+        }
+      });
+    });
   }
   async setupHub(hub, children) {
     const watcher = this.hubWatchers.get(hub.id) || new HubWatcher(hub, {
@@ -562,6 +728,7 @@ class TapoEnergyPlatform {
         2,
         hub => this.readHubChildren(hub),
       );
+      await this.pollRelayTelemetry();
       if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
         this.store.accountInitialized = true;
         this.store.dirty = true;
@@ -596,7 +763,18 @@ class TapoEnergyPlatform {
       this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
     }
   }
-  devicePolled(_dev, when) {
+  deviceChanged(dev, partial) {
+    if (dev.info) Object.assign(dev.info, partial);
+    if (dev.isRelay) {
+      dev.on = partial.device_on ?? dev.on;
+      const uuid = this.matterOutletUuid(dev);
+      if (this.matterRegistered.has(uuid)) {
+        void this.api.matter.updateAccessoryState(uuid, 'onOff', { onOff: Boolean(dev.on) })
+          .catch(error => this.log.debug((dev.name || dev.id) + ': Matter relay state update: ' + error.message));
+      }
+    }
+  }
+  devicePolled(dev, when) {
     if (when === 'soon' && !this.stopped) setTimeout(() => void this.pollHomeStates(), 250);
   }
   async withDeviceRead(dev, worker) {
@@ -622,8 +800,30 @@ class TapoEnergyPlatform {
           const matterUuid = dev.powerCapable === true && !preference.hidden &&
             ['auto', 'outlet'].includes(preference.entity) && this.matterEnabled()
             ? this.matterOutletUuid(dev) : null;
-          if (!handler && !(matterUuid && this.matterRegistered.has(matterUuid))) return;
+          if (!handler && !(matterUuid && this.matterRegistered.has(matterUuid)) && !dev.relayBox?.size) return;
           try {
+            if (dev.relayBox?.size) {
+              const children = await dev.getChildren();
+              if (children.complete !== false) {
+                for (const child of children) {
+                  const relay = dev.relayBox.get(child.device_id);
+                  if (!relay) continue;
+                  relay.info = { ...relay.info, ...child };
+                  relay.on = child.device_on;
+                  const childHandler = this.homeHandlers.get(child.device_id);
+                  if (childHandler) { childHandler.setReachable(child.status !== 'offline'); childHandler.update(child); }
+                  const childUuid = this.matterOutletUuid(relay);
+                  if (this.matterRegistered.has(childUuid)) {
+                    const previous = this.deviceMatterValues.get(childUuid) || {};
+                    if (previous.on !== Boolean(child.device_on)) {
+                      await this.api.matter.updateAccessoryState(childUuid, 'onOff', { onOff: Boolean(child.device_on) });
+                      this.deviceMatterValues.set(childUuid, { ...previous, on: Boolean(child.device_on) });
+                    }
+                  }
+                }
+              }
+              return;
+            }
             if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
             const info = await dev.getInfo();
             dev.info = info;
@@ -863,7 +1063,7 @@ class TapoEnergyPlatform {
     const energyEndTimestamp = observationTimes.length
       ? Math.floor(Math.min(...observationTimes) / 1000)
       : Math.floor(Date.now() / 1000);
-    const powerDevices = [...this.devices.values()].filter(dev => dev.powerCapable === true);
+    const powerDevices = [...this.devices.values(), ...this.relayDevices.values()].filter(dev => dev.powerCapable === true);
     const liveReadings = powerDevices
       .map(dev => dev.reading)
       .filter(reading => reading && Number.isFinite(reading.watts) && reading.watts >= 0);
