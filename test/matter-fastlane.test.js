@@ -572,6 +572,75 @@ test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation',
 });
 
 
+
+test('Fast Lane restores two hubs concurrently without losing ACL entries or button routes', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-multi-hub-reconnect-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  const omitFabric = Symbol('OMIT_FABRIC');
+  const bindingWrites = [];
+  const hubs = [101, 202].map((nodeId, index) => {
+    const serial = index === 0 ? 'AABBCC' : 'DDEEFF';
+    const endpoint = {
+      number: 7 + index,
+      state: {
+        descriptor: { clientList: [8] },
+        bridgedDeviceBasicInformation: { serialNumber: serial, nodeLabel: `Button ${index + 1}` },
+        binding: { binding: [] },
+      },
+      setStateOf: async (_behavior, patch) => {
+        bindingWrites.push(nodeId);
+        endpoint.state.binding.binding = patch.binding.map(entry => ({
+          ...entry,
+          fabricIndex: typeof entry.fabricIndex === 'symbol' ? 3 : entry.fabricIndex,
+        }));
+      },
+    };
+    return {
+      fabricIndexOnPeer: 3,
+      lifecycle: { isOnline: true, isSeeded: true },
+      state: {
+        commissioning: { peerAddress: { nodeId, fabricIndex: 1 } },
+        basicInformation: { productName: `H100 ${index + 1}` },
+        descriptor: { partsList: [7 + index] },
+      },
+      endpoints: { require: () => endpoint },
+    };
+  });
+
+  lane.M = {
+    AccessControlServer: {},
+    BindingClient: {},
+    types: {
+      EndpointNumber: value => value,
+      ClusterId: value => value,
+      FabricIndex: { OMIT_FABRIC: omitFabric },
+    },
+  };
+  lane.node = {
+    peers: { commissioned: hubs },
+    state: {
+      operationalCredentials: { fabrics: [{ fabricIndex: 1, nodeId: 55 }] },
+      accessControl: { acl: [] },
+    },
+    setStateOf: async (_behavior, patch) => {
+      await new Promise(resolve => setImmediate(resolve));
+      lane.node.state.accessControl.acl = patch.acl;
+    },
+  };
+  lane.receiver = async serial => ({ number: serial === 'AABBCC' ? 12 : 13 });
+
+  await Promise.all(hubs.map(hub => lane.setupHub(hub)));
+
+  const aclSubjects = lane.node.state.accessControl.acl
+    .flatMap(entry => entry.subjects || []).map(String).sort();
+  assert.deepEqual(aclSubjects, ['101', '202'], 'both hubs retain their own ACL permission');
+  assert.deepEqual(bindingWrites.sort(), [101, 202], 'each hub receives its own button Binding');
+  assert.equal(lane.bound.size, 2, 'both button routes are restored');
+  assert.equal(lane.status.hubs.length, 2, 'both hubs remain visible in Fast Lane status');
+  assert.deepEqual(lane.status.hubs.map(hub => hub.nodeId).sort(), ['101', '202']);
+});
+
 test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabric indexes', async t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-successful-setup-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
