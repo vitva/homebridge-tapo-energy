@@ -36,12 +36,13 @@ Request process: https://github.com/homebridge/plugins
 
 ## Remaining release verification
 
-1. Run the full CI matrix on Node.js 22, 24 and 26 and verify the npm tarball contains the expected UI and runtime files.
+1. Run the full CI matrix on Node.js 22.20, 24 and 26 and verify the npm tarball contains the expected UI and runtime files.
 2. Install the exact published tarball on a clean Homebridge 2.x instance meeting the declared Node.js engine range, restart, and verify dashboard statistics and Matter registration.
 3. On the user's existing installation, verify that the pre-upgrade `persist/tapo-energy/` files remain present and that the aggregate meter value does not decrease.
 4. Verify physical devices individually (P110M, S112, S110E and any other model explicitly supported) against real KLAP responses; fixture tests cannot replace hardware testing.
 5. Verify Apple Home's Energy presentation on the target iOS/Homebridge Matter stack. The automated Matter-controller test proves protocol exchange, not Apple's visual Energy UI.
-6. Create a matching GitHub Release and release notes when cutting a stable release.7. Confirm that the incremental in-memory CSV index rebuilds correctly after a Homebridge restart; the append-only CSV archive remains the source of truth.
+6. Create a matching GitHub Release and release notes when cutting a stable release.
+7. Confirm that the incremental in-memory CSV index rebuilds correctly after a Homebridge restart; the append-only CSV archive remains the source of truth.
 
 ## Release discipline
 
