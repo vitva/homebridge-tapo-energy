@@ -570,3 +570,79 @@ test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation',
   await lane.stop();
   assert.equal(removed, true, 'shutdown detaches the Matter lifecycle observer');
 });
+
+
+test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabric indexes', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-successful-setup-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  const omitFabric = Symbol('OMIT_FABRIC');
+  const foreignBinding = { node: 777, endpoint: 4, cluster: 6, fabricIndex: 2 };
+  let bindingWrite;
+  const endpoint = {
+    number: 7,
+    state: {
+      descriptor: { clientList: [8] },
+      bridgedDeviceBasicInformation: { serialNumber: 'AA:BB-CC', nodeLabel: 'Living room button' },
+      binding: { binding: [foreignBinding] },
+    },
+    setStateOf: async (_behavior, patch) => { bindingWrite = patch.binding; },
+  };
+  const hub = {
+    fabricIndexOnPeer: 3,
+    lifecycle: { isOnline: true, isSeeded: true },
+    state: {
+      commissioning: { peerAddress: { nodeId: 123, fabricIndex: 1 } },
+      basicInformation: { productName: 'H100' },
+      descriptor: { partsList: [7] },
+    },
+    endpoints: { require: number => {
+      assert.equal(number, 7);
+      return endpoint;
+    } },
+  };
+  lane.M = {
+    AccessControlServer: {},
+    BindingClient: {},
+    types: {
+      EndpointNumber: value => value,
+      ClusterId: value => value,
+      FabricIndex: { OMIT_FABRIC: omitFabric },
+    },
+  };
+  lane.node = {
+    peers: { commissioned: [hub] },
+    state: {
+      operationalCredentials: { fabrics: [{ fabricIndex: 1, nodeId: 55 }] },
+      accessControl: { acl: [] },
+    },
+    setStateOf: async (_behavior, patch) => { lane.node.state.accessControl.acl = patch.acl; },
+  };
+  lane.receiver = async serial => {
+    assert.equal(serial, 'AABBCC');
+    return { number: 12 };
+  };
+
+  await lane.setupHub(hub);
+
+  assert.deepEqual(lane.node.state.accessControl.acl, [{
+    privilege: 3, authMode: 2, subjects: [123], targets: null, fabricIndex: 1,
+  }], 'ACL uses the controller-side fabric index');
+  assert.equal(bindingWrite.length, 3);
+  assert.deepEqual(bindingWrite[0], foreignBinding, 'another controller binding is preserved');
+  assert.deepEqual(bindingWrite.slice(1).map(entry => ({
+    node: entry.node,
+    endpoint: entry.endpoint,
+    cluster: entry.cluster,
+    fabricIndex: entry.fabricIndex,
+  })), [
+    { node: 55, endpoint: 12, cluster: 6, fabricIndex: omitFabric },
+    { node: 55, endpoint: 12, cluster: 8, fabricIndex: omitFabric },
+  ], 'Matter assigns the hub-side fabric index when writing the Binding list');
+  assert.equal(lane.bound.has('AABBCC'), true);
+  assert.deepEqual(lane.status.hubs, [{
+    nodeId: '123',
+    name: 'H100',
+    buttons: [{ serial: 'AABBCC', name: 'Living room button', endpoint: 7 }],
+  }]);
+});
