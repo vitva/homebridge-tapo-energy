@@ -6,6 +6,7 @@ const { KlapTransport } = require('./lib/transport/klap');
 const { EnergyStore } = require('./lib/energy');
 const { resolveTimeZone } = require('./lib/time-zone');
 const { createUtilityAccount } = require('./lib/utility-account');
+const { normalizeDevicePreferences, getDevicePreference } = require('./lib/device-preferences');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
@@ -19,6 +20,8 @@ class TapoEnergyPlatform {
     this.log = log; this.config = config || {}; this.api = api;
     this.devices = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
     this.lastMatterValues = new Map();
+    this.deviceMatterValues = new Map();
+    this.devicePreferences = normalizeDevicePreferences(this.config.devices);
     this.stopped = false; this.busy = false;
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
@@ -40,6 +43,74 @@ class TapoEnergyPlatform {
     api.on('shutdown', () => this.stop());
   }
   configureMatterAccessory(accessory) { this.matterRestored.set(accessory.UUID, accessory); }
+  devicePreference(deviceId) { return getDevicePreference(this.devicePreferences, deviceId); }
+  async setMatterDevicePower(dev, on) {
+    const response = await dev.transport.send({ method: 'set_device_info', params: { device_on: Boolean(on) } });
+    if (!response || response.error_code !== 0) {
+      throw new Error(`set_device_info: device error ${response?.error_code ?? 'empty response'}`);
+    }
+    if (dev.info) dev.info.device_on = Boolean(on);
+    const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet`);
+    await this.api.matter.updateAccessoryState(uuid, 'onOff', { onOff: Boolean(on) });
+    this.log.info(`${dev.name || dev.model || dev.id}: switched ${on ? 'on' : 'off'} through Matter.`);
+  }
+  async syncMatterDeviceAccessories(wanted) {
+    const matter = this.api.matter;
+    const outletType = matter?.deviceTypes?.OnOffOutlet;
+    if (!outletType) return;
+    for (const dev of this.devices.values()) {
+      if (dev.powerCapable !== true) continue;
+      const preference = this.devicePreference(dev.id);
+      if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
+      const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet`);
+      wanted.add(uuid);
+      const counter = this.store.counters.get(dev.id);
+      const totalWh = Number.isFinite(dev.totalWh) ? dev.totalWh : counter?.totalWh;
+      const energy = counter?.started && Number.isFinite(totalWh)
+        ? { cumulativeEnergyImported: { energy: Math.round(totalWh * 1000) } } : {};
+      const on = Boolean(dev.info?.device_on);
+      const power = { activePower: Number.isFinite(dev.reading?.watts) ? Math.round(dev.reading.watts * 1000) : null };
+      const clusters = { onOff: { onOff: on }, electricalPowerMeasurement: power, electricalEnergyMeasurement: energy };
+      const existing = this.matterRegistered.has(uuid);
+      const accessory = {
+        UUID: uuid,
+        displayName: preference.name || dev.name || dev.model || 'Tapo outlet',
+        deviceType: outletType,
+        manufacturer: 'TP-Link',
+        model: dev.model || 'Tapo plug',
+        serialNumber: String(dev.mac || dev.id).replace(/[^0-9A-Za-z]/g, '').slice(0, 32),
+        context: { deviceId: dev.id, source: 'local-tapo-klap', entity: 'outlet' },
+        clusters,
+        handlers: { onOff: {
+          on: async () => this.setMatterDevicePower(dev, true),
+          off: async () => this.setMatterDevicePower(dev, false),
+        } },
+      };
+      try {
+        if (!existing) {
+          await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+          this.matterRegistered.add(uuid);
+          this.matterRestored.delete(uuid);
+          this.log.info(`Registered Tapo device in Apple Home as Matter outlet: ${accessory.displayName}`);
+        } else {
+          const previous = this.deviceMatterValues.get(uuid) || {};
+          if (previous.on !== on) await matter.updateAccessoryState(uuid, 'onOff', clusters.onOff);
+          if (previous.power !== power.activePower) await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
+          if (Number.isFinite(clusters.electricalEnergyMeasurement.cumulativeEnergyImported?.energy) &&
+              previous.energy !== clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy) {
+            await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', clusters.electricalEnergyMeasurement);
+          }
+        }
+        this.deviceMatterValues.set(uuid, {
+          on,
+          power: power.activePower,
+          energy: clusters.electricalEnergyMeasurement.cumulativeEnergyImported?.energy ?? null,
+        });
+      } catch (e) {
+        this.log.warn(`${dev.name || dev.model || dev.id}: could not publish Matter outlet: ${e.message}`);
+      }
+    }
+  }
   matterEnabled() {
     const enabled = typeof this.api.isMatterEnabled === 'function'
       ? this.api.isMatterEnabled()
@@ -463,6 +534,10 @@ class TapoEnergyPlatform {
         await matter.updateAccessoryState(sensorUuid, 'electricalPowerMeasurement', sensorPower);
       }
     }
+
+    // Individual Tapo outlets are separate Matter accessories. Their state and
+    // publication preferences never alter the account-level ElectricalMeter.
+    await this.syncMatterDeviceAccessories(wanted);
 
     // Remove legacy per-device Matter meters from earlier versions. Their
     // individual readings and historical counters remain stored locally.
