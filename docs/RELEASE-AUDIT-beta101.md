@@ -7,9 +7,9 @@ This audit follows beta.100 and addresses archive-read performance and CSV expor
 ## Archive and export behavior
 
 - \`energy-history.csv\` remains the complete append-only sample archive. Normal polling does not truncate or rewrite it.
-- The UI server builds a compact in-memory per-device/hour index from the CSV on first chart request after process start. Later chart refreshes consume only bytes appended since the previous index update.
-- The index retains hourly summaries for 400 days, which covers the longest 12-calendar-month chart window plus a recovery margin. It retains each device's first valid baseline and latest cumulative reading separately.
-- The interval journal remains authoritative for any device-hour it contains; matching indexed CSV hours are fallback data and are not added a second time.
+- The UI server builds a compact in-memory per-device/15-minute index from the CSV on first chart request after process start. Later chart refreshes consume only bytes appended since the previous index update.
+- The index retains 15-minute energy segments for 400 days, which covers the longest 12-calendar-month chart window plus a recovery margin. It retains each device's first valid baseline and latest cumulative reading separately.
+- The interval journal remains authoritative for any device-hour it contains; matching indexed CSV segments are fallback data and are not added a second time.
 - If the CSV is truncated or replaced, the in-memory index is rebuilt from the new file. An incomplete final append is left unindexed until its newline arrives.
 - The index is in memory only. After a Homebridge restart it is reconstructed from the CSV once; no persistent index file is required and the CSV remains the recovery source of truth.
 - CSV export pagination now uses byte-position cursors rather than raw row counts. Each page resumes from the previous byte position instead of rescanning all earlier rows.
