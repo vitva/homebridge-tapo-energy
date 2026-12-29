@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { HistoryArchive } = require('../lib/history-archive');
+const { mergeHistorySources, getRangeStartAt } = require('../lib/history-chart');
 
 const HEADER = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n';
 const row = (at, id, month, total) =>
@@ -116,6 +117,69 @@ test('history archive returns only the selected chart window and device', async 
     assert.equal(result.segments.length, 1);
     assert.equal(result.segments[0].deviceId, 'dev-2');
     assert.equal(result.segments[0].wh, 5);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('indexed weekly chart matches raw CSV deltas across range boundaries and counter resets', async () => {
+  const { directory, file } = fixture();
+  try {
+    const now = Date.parse('2026-12-25T12:00:00.000Z');
+    const startAt = getRangeStartAt(now, 'week');
+    const samples = [
+      [startAt - 5 * 60_000, 'dev-1', 1000],
+      [startAt + 5 * 60_000, 'dev-1', 1010],
+      [startAt + 65 * 60_000, 'dev-1', 1025],
+      [startAt + 125 * 60_000, 'dev-1', 5],
+      [startAt + 185 * 60_000, 'dev-1', 8],
+      [startAt - 15 * 60_000, 'dev-2', 500],
+      [startAt + 15 * 60_000, 'dev-2', 520],
+      [now - 60 * 60_000, 'dev-2', 530],
+    ].sort((a, b) => a[0] - b[0]);
+    const csv = HEADER + samples.map(([at, id, total]) =>
+      row(new Date(at).toISOString(), id, total, total)).join('');
+    fs.writeFileSync(file, csv);
+    const rawRows = samples.map(([at, id, total]) => ({
+      timestamp: new Date(at).toISOString(), device_id: id, lifetime_wh: String(total),
+    }));
+    const archive = await new HistoryArchive().read(file, now, startAt);
+    const raw = mergeHistorySources(rawRows, [], { range: 'week', now });
+    const indexed = mergeHistorySources([], [], {
+      range: 'week', now, archiveSegments: archive.segments,
+    });
+    assert.equal(indexed.energyWh, raw.energyWh);
+    assert.deepEqual(indexed.deviceEnergyWh, raw.deviceEnergyWh);
+    assert.deepEqual(indexed.points.map(point => point.energyWh), raw.points.map(point => point.energyWh));
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('indexed annual chart restores the same first month-to-date baseline as raw CSV', async () => {
+  const { directory, file } = fixture();
+  try {
+    const now = Date.parse('2026-12-25T12:00:00.000Z');
+    const samples = [
+      ['2026-01-01T00:00:00.000Z', 'dev-1', 1000],
+      ['2026-02-01T00:00:00.000Z', 'dev-1', 1100],
+      ['2026-12-25T11:00:00.000Z', 'dev-1', 1200],
+    ];
+    fs.writeFileSync(file, HEADER + samples.map(([at, id, total]) =>
+      row(at, id, total, total)).join(''));
+    const rawRows = samples.map(([at, id, total]) => ({
+      timestamp: at, device_id: id, lifetime_wh: String(total),
+    }));
+    const archive = await new HistoryArchive().read(file, now, getRangeStartAt(now, 'year'));
+    const raw = mergeHistorySources(rawRows, [], {
+      range: 'year', now, baselines: archive.baselines,
+    });
+    const indexed = mergeHistorySources([], [], {
+      range: 'year', now, baselines: archive.baselines, archiveSegments: archive.segments,
+    });
+    assert.equal(indexed.energyWh, raw.energyWh);
+    assert.deepEqual(indexed.deviceEnergyWh, raw.deviceEnergyWh);
+    assert.deepEqual(indexed.points.map(point => point.energyWh), raw.points.map(point => point.energyWh));
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
