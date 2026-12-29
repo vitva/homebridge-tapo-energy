@@ -7,11 +7,15 @@ function packet(result) {
   return Buffer.concat([Buffer.alloc(16), Buffer.from(JSON.stringify({ result }))]);
 }
 
-test('rejects H100/H200 hubs and Tapo hub device types during discovery', () => {
+test('identifies H100/H200 hubs while retaining them for child discovery', () => {
   const h100 = { device_id: 'hub-100', device_type: 'SMART.TAPOHUB', device_model: 'H100', mgt_encrypt_schm: { encrypt_type: 'KLAP' } };
   const h200 = { device_id: 'hub-200', device_type: 'SMART.TAPOHUB', device_model: 'H200(EU)', mgt_encrypt_schm: { encrypt_type: 'KLAP' } };
-  assert.equal(parseTapo(packet(h100), '192.168.1.10'), null);
-  assert.equal(parseTapo(packet(h200), '192.168.1.11'), null);
+  const found100 = parseTapo(packet(h100), '192.168.1.10');
+  const found200 = parseTapo(packet(h200), '192.168.1.11');
+  assert.equal(found100.id, 'hub-100');
+  assert.equal(found200.id, 'hub-200');
+  assert.equal(isTapoHub(found100), true);
+  assert.equal(isTapoHub(found200), true);
   assert.equal(isTapoHub({ type: 'SMART.TAPOHUB', model: 'unknown' }), true);
 });
 
