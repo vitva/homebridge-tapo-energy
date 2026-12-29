@@ -27,6 +27,9 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
     'the chart caption describes the six-month view as six months');
   assert.ok(html.includes('homebridge.i18nCurrentLang') && html.includes('window.TapoLocale = uiLocale'),
     'the custom UI detects the Homebridge language and sets the locale for formatting');
+  assert.ok(html.includes("const deviceRow = document.createElement('tr')") &&
+    html.includes('cell(deviceRow, tr(status)') && !html.includes("const tr = document.createElement('tr')"),
+    'device table rows do not shadow the locale translation function');
   assert.ok(html.includes("$('period-energy').textContent = kwh(result.energyWh);"),
     'period energy is displayed without the За период prefix');
   assert.ok(!html.includes('history-summary') && !html.includes('записей в архиве') &&
