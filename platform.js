@@ -1020,11 +1020,12 @@ class TapoEnergyPlatform {
                   const childHandler = this.homeHandlers.get(child.device_id);
                   if (childHandler) { childHandler.setReachable(child.status !== 'offline' && relayStateAvailable(relay.kind, child)); childHandler.update(child); }
                   const childUuid = this.matterOutletUuid(relay);
-                  if (this.matterRegistered.has(childUuid)) {
+                  if (this.matterRegistered.has(childUuid) &&
+                      child.status !== 'offline' && typeof child.device_on === 'boolean') {
                     const previous = this.deviceMatterValues.get(childUuid) || {};
-                    if (previous.on !== Boolean(child.device_on)) {
-                      await this.api.matter.updateAccessoryState(childUuid, 'onOff', { onOff: Boolean(child.device_on) });
-                      this.deviceMatterValues.set(childUuid, { ...previous, on: Boolean(child.device_on) });
+                    if (previous.on !== child.device_on) {
+                      await this.api.matter.updateAccessoryState(childUuid, 'onOff', { onOff: child.device_on });
+                      this.deviceMatterValues.set(childUuid, { ...previous, on: child.device_on });
                     }
                   }
                 }
