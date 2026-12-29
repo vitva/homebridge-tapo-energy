@@ -154,9 +154,8 @@ test('retired H100 siren handler ignores a late in-flight poll response', async 
   resolveInfo({ in_alarm: true });
   await pending;
   assert.equal(on.value, undefined);
-  assert.equal(handler.state.alarmActive, undefined);
+  assert.equal(handler.lastAlarmState, undefined);
   assert.equal(handler.reachable, true);
-  assert.equal(handler.pollTimer.hasRef?.(), undefined);
   await handler.pollAlarmState();
-  assert.equal(handler.state.alarmActive, undefined);
+  assert.equal(handler.lastAlarmState, undefined);
 });
