@@ -381,6 +381,29 @@ test('Fast Lane serializes ACL updates so concurrent hubs retain each other', as
   assert.deepEqual(subjects.sort(), ['101', '202']);
 });
 
+test('Fast Lane waits for in-flight receiver endpoint creation before closing its Matter node', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-stop-receiver-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  let finishAdd;
+  let closed = false;
+  lane.node = {
+    add: () => new Promise(resolve => { finishAdd = resolve; }),
+    close: async () => { closed = true; },
+  };
+  lane.RxDevice = {};
+  const creating = lane.receiver('AABBCC');
+  await new Promise(resolve => setImmediate(resolve));
+  const stopping = lane.stop();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(closed, false, 'Matter node must remain open while endpoint creation is pending');
+  finishAdd({ number: 12 });
+  await creating;
+  await stopping;
+  assert.equal(closed, true, 'Matter node closes after endpoint creation settles');
+  assert.equal(lane.receivers.get('AABBCC').number, 12);
+});
+
 test('Fast Lane creates one receiver endpoint for concurrent requests of the same button', async t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-receiver-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
