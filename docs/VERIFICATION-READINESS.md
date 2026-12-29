@@ -10,7 +10,7 @@ Request process: https://github.com/homebridge/plugins
 | Requirement | Current state | Evidence / remaining work |
 |---|---|---|
 | Dynamic platform | Pass | Registers one dynamic platform from `index.js`. |
-| Distinct functionality from existing verified plugins | Pending review | Local Tapo KLAP telemetry, per-device cumulative counters, a virtual whole-installation Matter ElectricalMeter, and local history/CSV. Formal comparison and maintainer review are still required. |
+| Distinct functionality from existing verified plugins | Pending review | Local Tapo KLAP telemetry, per-device cumulative counters, one account-scoped Matter ElectricalMeter, and local history/CSV. Formal comparison and maintainer review are still required. |
 | Public GitHub repository with issues enabled | Pass | Repository is public and Issues are enabled. |
 | npm package published | Beta published | Beta versions are published. A stable release is not implied by beta publication. |
 | GitHub release for every published version | Pending | npm beta publication currently runs through Actions; matching GitHub Releases and release notes still need to be created where required. |
@@ -31,8 +31,8 @@ Request process: https://github.com/homebridge/plugins
 - `energy-account-state.json` separately persists account initialization and late-device offsets.
 - Startup reconciles cumulative counters from the latest valid CSV sample if JSON state is missing, damaged or behind. A truncated final CSV record can be reconstructed from persisted JSON rows.
 - Explicit maintenance actions are the only normal paths that clear history/cache files. They preserve the cumulative Matter counter and stable account identity; clearing history is intentionally destructive to the local history archive.
-- Matter uses one installation-level `ElectricalMeter` with `cumulativeEnergyImported` (mWh) and `activePower` (mW). The utility/account registry is internal accessory context, not a separate Matter cluster and not account data displayed by Apple Home.
-- The production meter UUID is deterministic for the plugin installation namespace; the serial/account identity is persisted in `utility-account.json` and migrates the legacy installation UUID.
+- Matter publishes one account-scoped `ElectricalMeter` with `cumulativeEnergyImported` (mWh) and `activePower` (mW). Per-device readings are aggregated into that single account meter; no per-device Matter meters are published. The utility/account registry is internal accessory context, not a separate Matter cluster and not account data displayed by Apple Home.
+- The production meter UUID is derived from the stable account ID and persisted in `utility-account.json`. Migration from the earlier installation-scoped UUID retires the old identity; Apple Home must pair the new meter again.
 
 ## Remaining release verification
 
