@@ -22,13 +22,8 @@
 
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
       <div><h5 class="mb-1">История потребления</h5><div class="small text-muted" id="history-summary">—</div></div>
-      <div class="d-flex flex-wrap gap-2">
-        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option><option value="sixty">60 дней</option><option value="quarter">90 дней</option><option value="halfyear">6 месяцев</option><option value="year">1 год</option></select></div>
-        <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Вся установка</option></select></div>
-        <div><label class="form-label small mb-1">&nbsp;</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Подготовить CSV</button><div id="export-download" class="mt-2"></div></div>
-      </div>
     </div>
-    <div class="card mb-4"><div class="card-body">
+    <div class="card mb-3"><div class="card-body">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div><button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button></div>
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-navigation">
         <span class="small text-muted" id="chart-position" aria-live="polite">—</span>
@@ -40,6 +35,14 @@
       </div>
       <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
+
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-4">
+      <div class="d-flex flex-wrap gap-2">
+        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option><option value="sixty">60 дней</option><option value="quarter">90 дней</option><option value="halfyear">6 месяцев</option><option value="year">1 год</option></select></div>
+        <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Вся установка</option></select></div>
+        <div><label class="form-label small mb-1">&nbsp;</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Подготовить CSV</button><div id="export-download" class="mt-2"></div></div>
+      </div>
+    </div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
       <div><h5 class="mb-1">Устройства</h5><div class="small text-muted" id="device-count">—</div></div>
