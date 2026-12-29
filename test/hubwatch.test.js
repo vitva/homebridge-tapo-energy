@@ -143,3 +143,25 @@ test('stopping during a rejected in-flight poll suppresses late offline and erro
   assert.equal(errors, 0);
   assert.equal(watcher.failures, 0);
 });
+
+
+test('unwatching one child during a poll does not starve the remaining watched children', async () => {
+  let resolveFirst;
+  const calls = [];
+  const watcher = new HubWatcher({
+    triggerLogs: (id) => {
+      calls.push(id);
+      if (id === 'removed-child') return new Promise(resolve => { resolveFirst = resolve; });
+      return Promise.resolve([]);
+    },
+  });
+  watcher.watch('removed-child', 'button');
+  watcher.watch('remaining-child', 'button');
+  const pending = watcher.pollOnce();
+  await new Promise(resolve => setImmediate(resolve));
+  watcher.unwatch('removed-child');
+  resolveFirst([]);
+  await pending;
+  assert.deepEqual(calls, ['removed-child', 'remaining-child']);
+  assert.equal(watcher.children.has('remaining-child'), true);
+});
