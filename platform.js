@@ -478,7 +478,6 @@ class TapoEnergyPlatform {
       return;
     }
     const Categories = this.api.hap.Categories;
-    const hkId = info.device_id || dev.id;
     let handler = null;
     if (kind === 'hub') {
       await this.setupHub(dev, await dev.getChildren());
