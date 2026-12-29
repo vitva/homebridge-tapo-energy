@@ -6,7 +6,7 @@ This audit follows beta.100 and addresses archive-read performance and CSV expor
 
 ## Archive and export behavior
 
-- \`energy-history.csv\` remains the complete append-only sample archive. Normal polling does not truncate or rewrite it.
+- `energy-history.csv` remains the complete append-only sample archive. Normal polling does not truncate or rewrite it.
 - The UI server builds a compact in-memory per-device/15-minute index from the CSV on first chart request after process start. Later chart refreshes consume only bytes appended since the previous index update.
 - The index retains 15-minute energy segments for 400 days, which covers the longest 12-calendar-month chart window plus a recovery margin. It retains each device's first valid baseline and latest cumulative reading separately.
 - The interval journal remains authoritative for any device-hour it contains; matching indexed CSV segments are fallback data and are not added a second time.
@@ -18,7 +18,7 @@ This audit follows beta.100 and addresses archive-read performance and CSV expor
 ## Counter and Matter invariants
 
 - No changes are made to per-device cumulative counter calculations, account offsets, interval creation, reset semantics or recovery logic.
-- The production Matter meter remains one account-scoped \`ElectricalMeter\`; per-device energy values are aggregated into the account meter.
+- The production Matter meter remains one account-scoped `ElectricalMeter`; per-device energy values are aggregated into the account meter.
 - The account-scoped Matter UUID migration from beta.100 remains in place. Apple Home re-pairing is required when migrating from the former installation-scoped identity.
 - No changes are made to Matter energy or power measurement units, cluster declarations, or publication rules.
 
@@ -31,7 +31,7 @@ The declared Node.js engine range is aligned with the CI minimum: Node.js 22.20.
 1. Run the full Node.js CI matrix and Matter runtime workflow.
 2. Exercise a large archive with more than 1.5 million source rows, including short-period exports, device filtering, and pages spanning appends.
 3. Verify that chart values are identical before and after the index path, including baseline handling, interval-journal precedence, DST and calendar boundaries.
-4. Perform a clean Homebridge restart and confirm that the index rebuilds while all existing \`tapo-energy/\` data files remain untouched.
+4. Perform a clean Homebridge restart and confirm that the index rebuilds while all existing `tapo-energy/` data files remain untouched.
 5. On physical Tapo devices, verify monotonic aggregate energy and the account-scoped Matter meter after migration.
 6. Verify the Energy presentation and required re-pairing in Apple Home. CI cannot prove Apple's visual UI.
 
