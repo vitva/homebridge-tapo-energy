@@ -21,3 +21,13 @@ test('hub trigger-log events map single, double, rotation and motion payloads', 
 test('hub trigger-log cursor re-baselines after a hub log reset', () => {
   assert.deepEqual(newEntries([{ id: 1, event: 'motion' }], 10), { events: [], cursor: 1 });
 });
+
+test('hub watcher can stop tracking a child that was removed from the hub', () => {
+  const { HubWatcher } = require('../lib/hubwatch');
+  const watcher = new HubWatcher({ triggerLogs: async () => [] });
+  watcher.watch('child-1', 'button');
+  watcher.watch('child-2', 'motion');
+  watcher.unwatch('child-1');
+  assert.equal(watcher.children.has('child-1'), false);
+  assert.equal(watcher.children.has('child-2'), true);
+});
