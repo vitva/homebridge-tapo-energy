@@ -533,38 +533,45 @@ class TapoEnergyPlatform {
     }
   }
   async pollRelayTelemetry() {
-    const relays = [...this.relayDevices.values()].filter(r => METERED.has(r.kind));
-    const now = Date.now();
-    await mapWithConcurrency(relays, this.pollConcurrency, async relay => {
+    const groups = new Map();
+    for (const relay of this.relayDevices.values()) {
+      if (!METERED.has(relay.kind) || relay.energyCapable === false) continue;
       const preference = this.devicePreference(relay.id);
-      if (preference.hidden) return;
+      if (preference.hidden) continue;
       const matterWanted = relay.powerCapable === true && this.matterEnabled() &&
         ['auto', 'outlet'].includes(preference.entity) && !relay.forceHomeKitFallback;
       const interval = matterWanted ? this.matterPollIntervalMs : this.nonMatterPollIntervalMs;
-      if (now - (this.relayTelemetryAt.get(relay.id) || 0) < interval) return;
-      await this.withDeviceRead(relay.parent, async () => {
-        try {
-          const reading = await relay.getEnergy();
-          if (reading.watts === null && reading.todayWh === null && reading.monthWh === null) return;
-          relay.energyCapable = true;
-          relay.powerCapable = reading.watts !== null || reading.todayWh !== null;
-          relay.reading = reading;
-          const counter = this.store.counter(relay.id);
-          const wasStarted = counter.started;
-          const excludeLateBaseline = !wasStarted && this.store.accountInitialized;
-          const observedAt = new Date();
-          const intervalStart = counter.lastIntervalAt || observedAt.toISOString();
-          relay.totalWh = counter.update(reading, observedAt, this.timeZone);
-          if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(relay.id, relay.totalWh);
-          this.store.recordInterval(relay.id, intervalStart, observedAt, counter.lastDeltaWh, relay.totalWh);
-          counter.lastIntervalAt = observedAt.toISOString();
-          this.store.record(relay.id, reading, relay.totalWh);
-          const handler = this.homeHandlers.get(relay.id);
-          if (handler?.updateEnergy) handler.updateEnergy(reading);
-        } catch (error) {
-          this.log.debug((relay.name || relay.id) + ': relay energy read failed: ' + error.message);
-        } finally {
-          this.relayTelemetryAt.set(relay.id, Date.now());
+      if (Date.now() - (this.relayTelemetryAt.get(relay.id) || 0) < interval) continue;
+      const list = groups.get(relay.parent) || [];
+      list.push(relay);
+      groups.set(relay.parent, list);
+    }
+    await mapWithConcurrency([...groups.entries()], this.pollConcurrency, async ([parent, relays]) => {
+      await this.withDeviceRead(parent, async () => {
+        for (const relay of relays) {
+          try {
+            const reading = await relay.getEnergy();
+            if (reading.watts === null && reading.todayWh === null && reading.monthWh === null) continue;
+            relay.energyCapable = true;
+            relay.powerCapable = reading.watts !== null || reading.todayWh !== null;
+            relay.reading = reading;
+            const counter = this.store.counter(relay.id);
+            const wasStarted = counter.started;
+            const excludeLateBaseline = !wasStarted && this.store.accountInitialized;
+            const observedAt = new Date();
+            const intervalStart = counter.lastIntervalAt || observedAt.toISOString();
+            relay.totalWh = counter.update(reading, observedAt, this.timeZone);
+            if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(relay.id, relay.totalWh);
+            this.store.recordInterval(relay.id, intervalStart, observedAt, counter.lastDeltaWh, relay.totalWh);
+            counter.lastIntervalAt = observedAt.toISOString();
+            this.store.record(relay.id, reading, relay.totalWh);
+            const handler = this.homeHandlers.get(relay.id);
+            if (handler?.updateEnergy) handler.updateEnergy(reading);
+          } catch (error) {
+            this.log.debug((relay.name || relay.id) + ': relay energy read failed: ' + error.message);
+          } finally {
+            this.relayTelemetryAt.set(relay.id, Date.now());
+          }
         }
       });
     });
