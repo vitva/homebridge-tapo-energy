@@ -260,6 +260,12 @@ class HubAlarmAccessory extends BaseAccessory {
       try {
         const info = await this.device.getInfo();
         if (this.stopped) return;
+        // A successful transport response is not necessarily a usable siren
+        // reading. Never keep presenting the previous alarm state as current
+        // when the hub omits the in_alarm field.
+        if (!info || typeof info.in_alarm !== 'boolean') {
+          throw new Error('H100 response is missing boolean in_alarm state');
+        }
         this.pollFailures = 0;
         this.setReachable(true);
         this.update(info);
