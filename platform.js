@@ -59,7 +59,7 @@ class TapoEnergyPlatform {
     return this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet:${mode}`);
   }
   async setMatterDevicePower(dev, on) {
-    const response = await dev.transport.send({ method: 'set_device_info', params: { device_on: Boolean(on) } });
+    const response = await dev.transport.send({ method: 'set_device_info', params: { device_on: Boolean(on) } }, { priority: 'control' });
     if (!response || response.error_code !== 0) {
       throw new Error(`set_device_info: device error ${response?.error_code ?? 'empty response'}`);
     }
