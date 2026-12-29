@@ -353,7 +353,7 @@ test('Fast Lane does not restore routes when a hub is decommissioned during setu
   lane.receiver = async () => new Promise(resolve => { finishReceiver = () => resolve({ number: 2 }); });
   lane.watchHub(hub);
   const setup = lane.setupHub(hub);
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   lane.node.peers.commissioned = [];
   decommissionListener();
   finishReceiver();
