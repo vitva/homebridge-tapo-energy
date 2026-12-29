@@ -814,9 +814,9 @@ class TapoEnergyPlatform {
       hub.childHandlers.push(handler);
       if (['button', 'motion', 'contact', 'leak', 'presence'].includes(kind)) watcher.watch(child.device_id, kind);
     }
-    hub.childHandlers = children
-      .map(child => this.homeHandlers.get(child.device_id))
-      .filter(Boolean);
+    hub.childHandlers = children.complete === false
+      ? [...new Set([...(hub.childHandlers || []), ...children.map(child => this.homeHandlers.get(child.device_id)).filter(Boolean)])]
+      : children.map(child => this.homeHandlers.get(child.device_id)).filter(Boolean);
     hub.homeReady = true;
     if (watcher.children.size) {
       if (!this.hubWatchers.has(hub.id)) {
