@@ -23,7 +23,7 @@ function decodeTapoText(value) {
 class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
-    this.devices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
+    this.devices = new Map(); this.homeDevices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
     this.cachedAccessories = new Map(); this.homeHandlers = new Map(); this.hubWatchers = new Map();
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
@@ -137,15 +137,17 @@ class TapoEnergyPlatform {
     try {
       const records = JSON.parse(fs.readFileSync(this.deviceCacheFile, 'utf8'));
       for (const rec of records) {
-        if (!rec || !rec.id || !rec.ip || rec.protocol !== 'klap' || isTapoHub(rec) || this.devices.has(rec.id)) continue;
-        this.devices.set(rec.id, createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts })));
+        if (!rec || !rec.id || !rec.ip || rec.protocol !== 'klap' || isTapoHub(rec) || this.homeDevices.has(rec.id)) continue;
+        const dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
+        this.homeDevices.set(rec.id, dev);
+        if (dev.kind === 'plug') this.devices.set(rec.id, dev);
       }
     } catch {}
   }
   saveDeviceCache() {
     try {
       fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-      const records = [...this.devices.values()].map(({ transport, ...rec }) => rec);
+      const records = [...this.homeDevices.values()].map(({ transport, rec, ...device }) => ({ ...rec, name: device.name }));
       fs.writeFileSync(`${this.deviceCacheFile}.tmp`, JSON.stringify(records), { mode: 0o600 });
       fs.renameSync(`${this.deviceCacheFile}.tmp`, this.deviceCacheFile);
     } catch (e) { this.log.debug(`Could not save device cache: ${e.message}`); }
@@ -183,6 +185,7 @@ class TapoEnergyPlatform {
         updatedAt: new Date().toISOString(),
         timeZone: this.timeZone,
         devices,
+        homeDevices: [...this.homeDevices.values()].map(dev => ({ id: dev.id, name: dev.name || dev.model || dev.id, model: dev.model || null, ip: dev.ip || null, online: Boolean(dev.lastSeen && !dev.lastError), lastError: dev.lastError || null, kind: dev.kind || kindOf(dev.rec || dev) })),
         hubs: [...this.hubs.values()].map(hub => ({ id: hub.id, name: hub.name || hub.model, model: hub.model, ip: hub.ip, online: !hub.lastChildrenError, lastError: hub.lastChildrenError || null })),
         hubChildren: [...this.hubChildren.values()],
         totals: {
@@ -333,7 +336,7 @@ class TapoEnergyPlatform {
           this.log.info(`Ignoring Tapo hub ${dev.model || dev.type || id}: it does not provide energy measurements.`);
         }
       }
-      const known = [...this.devices.values(), ...this.hubs.values()].map(d => d.ip);
+      const known = [...this.homeDevices.values(), ...this.hubs.values()].map(d => d.ip);
       const found = await this.discover({ timeoutMs: 2500, hosts: [...new Set([...this.hosts, ...known])], sweep: this.config.sweep === true });
       for (const rec of found) {
         if (rec.protocol !== 'klap') continue;
@@ -349,13 +352,16 @@ class TapoEnergyPlatform {
           }
           continue;
         }
-        let dev = this.devices.get(rec.id);
+        let dev = this.homeDevices.get(rec.id);
         if (!dev) {
           dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
-          this.devices.set(rec.id, dev);
-        } else { dev.ip = rec.ip; dev.transport.setHost(rec.ip); Object.assign(dev, rec); }
+          this.homeDevices.set(rec.id, dev);
+        } else { dev.update(rec); }
+        if (dev.kind === 'plug') this.devices.set(rec.id, dev);
+        else this.devices.delete(rec.id);
       }
       for (const dev of this.devices.values()) await this.readDevice(dev);
+      for (const dev of this.homeDevices.values()) if (dev.kind !== 'plug') await this.readHomeDevice(dev);
       for (const hub of this.hubs.values()) {
         if (!hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000) {
           await this.readHubChildren(hub);
@@ -377,6 +383,23 @@ class TapoEnergyPlatform {
       }
     } catch (e) { this.log.warn(`Tapo polling: ${e.message}`); }
     finally { this.busy = false; }
+  }
+  async readHomeDevice(dev) {
+    try {
+      if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
+      const info = await dev.getInfo();
+      dev.name = info.nickname || dev.model || 'Tapo device';
+      dev.lastSeen = new Date().toISOString();
+      dev.lastError = null;
+      await this.setupHomeAccessory(dev, info);
+      const handler = this.homeHandlers.get(dev.id);
+      if (handler) { handler.setReachable(true); handler.update(info); }
+    } catch (e) {
+      dev.lastError = e.message;
+      const handler = this.homeHandlers.get(dev.id);
+      if (handler) handler.setReachable(false);
+      this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
+    }
   }
   async readDevice(dev) {
     try {
