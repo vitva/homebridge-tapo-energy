@@ -11,7 +11,7 @@ class PlugAccessory extends BaseAccessory {
       .onGet(() => this.value(Boolean(this.state.on)))
       .onSet(async (v) => {
         try {
-          await this.device.setInfo({ device_on: Boolean(v) });
+          await this.device.setInfo({ device_on: Boolean(v) }, { priority: 'control' });
           this.state.on = Boolean(v);
           if (this.device.info) {this.device.info.device_on = Boolean(v);}
           if (!this.hasEnergy) {this.svc.updateCharacteristic(Characteristic.OutletInUse, Boolean(v));}
