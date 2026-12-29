@@ -6,6 +6,10 @@ A standalone Homebridge platform plugin that reads Tapo energy data locally over
 
 Power-capable Tapo plugs published individually use Matter `OnOffOutlet` with `onOff` and `electricalPowerMeasurement.activePower` (mW). The `matterEnergyMode` setting selects the only Matter source of cumulative energy: `account` (default) publishes it on the aggregate `ElectricalMeter`, while `individual` publishes each plug's `electricalEnergyMeasurement.cumulativeEnergyImported` (mWh) and leaves the aggregate meter's cumulative value unpublished. The existing `publishEnergy` option is a master switch for the selected source. Individual outlet energy features are declared at commissioning, using the saved per-device counter (zero until a first baseline is available); reports are limited to one per minute, matching Tapo Hub. Switching modes retires and re-registers the individual Matter outlet endpoint so its feature map matches the selected mode. This changes only Matter publication; local counters, account offsets, interval ledger, CSV archive, charts and exports remain unchanged.
 
+## Beta 0.1.10-beta.102 — selectable Matter energy source
+
+Adds the `matterEnergyMode` setting: `account` (default) publishes cumulative energy only on the aggregate ElectricalMeter, while `individual` publishes it only on individual Matter outlets. The existing `publishEnergy` option is the master switch. Live power and on/off control remain available in both modes. Matter endpoints are re-commissioned when the selected feature set changes; local counters, offsets, archive, charts and exports are not reset.
+
 ## Beta 0.1.10-beta.100 — account-scoped Matter identity
 
 - Matter ElectricalMeter UUID now includes the persistent electricity-account ID, matching Evergy's account-scoped identity model.
@@ -37,7 +41,7 @@ Tapo H100/H200 hubs and devices identified by Tapo as hubs are excluded during U
 - HomeKit state refresh is independent of energy sampling. Device visibility and entity choices do not stop local polling or delete per-device counters, hourly intervals, CSV history, or aggregate energy totals. H100 children are reconciled as the hub's child list changes.
 - Calls `get_device_info` and `get_energy_usage`, validating the KLAP response envelope and reading its `result`. It separately attempts `get_emeter_data` for live voltage/current; devices that do not support this method continue using the existing energy path.
 - Models the installation as a virtual utility → residential electricity account → electricity meter, then publishes one aggregate Matter `ElectricalMeter` for that account. The experimental `ElectricalSensor` comparison is disabled by default and can only be enabled explicitly with `publishElectricalSensorTest: true`.
-- Aggregates instantaneous active power and persistent cumulative energy across Tapo devices. Individual per-device readings and counters remain stored locally; separate Matter accessories are not published by default.
+- Aggregates instantaneous active power and persistent cumulative energy across Tapo devices. Individual per-device readings and counters remain stored locally; individual Matter outlet publication follows the selected `matterEnergyMode`; cumulative energy is published in only one selected location.
 - Live account power is published only when every previously power-capable device is currently responding. If a known meter is offline, active power is reported as unavailable rather than presenting an incomplete sum. The stored cumulative energy remains available.
 - Live power and cumulative energy measurements are published to Matter only when their values change, avoiding duplicate cumulative-energy events on every polling cycle. The cumulative energy value remains monotonic; its `endTimestamp` is derived from the oldest latest observation among contributing devices, so it does not claim the aggregate is newer than its stalest input. Per-device deltas are also retained in a 400-day hourly interval ledger in `energy.json`; individual KLAP polls within an hour are merged into one interval bucket. The Matter stack handles subscription reporting.
 - Does not sum voltage or current into the account meter because those are per-circuit values, not additive quantities.
@@ -84,12 +88,12 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.100](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.102](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
 ```sh
-npm install -g ./homebridge-tapo-energy-0.1.10-beta.100.tgz
+npm install -g ./homebridge-tapo-energy-0.1.10-beta.102.tgz
 ```
 
 Requires Homebridge 2.5+ with Matter enabled on the bridge.
