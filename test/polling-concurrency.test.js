@@ -175,6 +175,7 @@ test('Matter outlets are sampled every 10 seconds while non-Matter devices wait 
   };
   platform.devices.set(matter.id, matter);
   platform.devices.set(ordinary.id, ordinary);
+  platform.matterRegistered.add(platform.matterOutletUuid(matter));
   let matterReads = 0, ordinaryReads = 0;
   platform.readDevice = async dev => {
     if (dev.id === matter.id) { matterReads++; dev.powerCapable = true; }
@@ -190,6 +191,22 @@ test('Matter outlets are sampled every 10 seconds while non-Matter devices wait 
   await platform.poll();
   assert.equal(matterReads, 2, 'Matter outlet is due after 10 seconds');
   assert.equal(ordinaryReads, 1, 'non-Matter device remains on its 30-second cadence');
+});
+
+test('uses the slower cadence when a Matter outlet falls back to HomeKit', async t => {
+  const { platform } = makePlatform(t);
+  platform.discover = async () => [];
+  const dev = {
+    id: 'fallback-plug', ip: '192.0.2.93', mac: 'AA:BB:CC:DD:EE:93',
+    model: 'P110M', type: 'SMART.TAPOPLUG', protocol: 'klap', port: 80,
+    powerCapable: true, forceHomeKitFallback: true,
+  };
+  platform.devices.set(dev.id, dev);
+  let reads = 0;
+  platform.readDevice = async () => { reads++; };
+  await platform.poll();
+  await platform.poll();
+  assert.equal(reads, 1, 'HomeKit fallback device must use the 30-second non-Matter cadence');
 });
 
 test('honours an explicitly configured non-Matter telemetry interval', t => {
