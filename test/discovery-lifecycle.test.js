@@ -59,11 +59,13 @@ test('rediscovery updates a device IP without creating a duplicate; temporary ab
   original.transport.setHost = host => { hostUpdate = host; };
 
   discovered = [];
+  platform.lastDiscoveryAt = 0; // force a discovery round; normal telemetry cycles do not rescan the LAN
   await platform.poll();
   assert.equal(platform.devices.size, 1);
   assert.equal(platform.store.counter('device-001').totalWh, 20);
 
   discovered = [device('192.168.1.35')];
+  platform.lastDiscoveryAt = 0;
   await platform.poll();
   assert.equal(platform.devices.size, 1);
   assert.equal(platform.devices.get('device-001'), original);
