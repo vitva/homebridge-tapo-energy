@@ -282,6 +282,7 @@ class TapoEnergyPlatform {
     const entity = pref.entity || 'auto';
     const detected = dev.kind || kindOf(dev.rec || dev);
     const kind = entity === 'auto' ? detected : entity;
+    const name = pref.name || dev.name || dev.model || 'Tapo device';
     if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && !dev.forceHomeKitFallback && ['auto', 'outlet'].includes(entity)) return;
     if (!['plug', 'switch', 'bulb', 'lightbulb', 'outlet'].includes(kind)) {
       this.log.debug(`${name} (${dev.model || detected}) has no HomeKit adapter for selected entity "${entity}".`);
@@ -289,7 +290,6 @@ class TapoEnergyPlatform {
     }
     const Categories = this.api.hap.Categories;
     const hkId = info.device_id || dev.id;
-    const name = pref.name || dev.name || dev.model || 'Tapo device';
     let handler = null;
     if (kind === 'hub') {
       await this.setupHub(dev, await dev.getChildren());
