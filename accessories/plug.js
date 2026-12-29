@@ -8,7 +8,7 @@ class PlugAccessory extends BaseAccessory {
     const { Service, Characteristic } = this.hap;
     this.svc = this.service(Service.Outlet, accessory.displayName);
     this.svc.getCharacteristic(Characteristic.On)
-      .onGet(() => this.value(this.state.on))
+      .onGet(() => this.readOn())
       .onSet(async (v) => {
         try {
           await this.device.setInfo({ device_on: Boolean(v) }, { priority: 'control' });
@@ -21,8 +21,18 @@ class PlugAccessory extends BaseAccessory {
           throw this.commFailure();
         }
       });
-    this.svc.getCharacteristic(Characteristic.OutletInUse).onGet(() => this.value(this.state.inUse));
+    this.svc.getCharacteristic(Characteristic.OutletInUse).onGet(() => this.readInUse());
     this.hasEnergy = false;
+  }
+
+  readOn() {
+    if (typeof this.state.on !== 'boolean') throw this.commFailure();
+    return this.value(this.state.on);
+  }
+
+  readInUse() {
+    if (typeof this.state.inUse !== 'boolean') throw this.commFailure();
+    return this.value(this.state.inUse);
   }
 
   update(info) {
