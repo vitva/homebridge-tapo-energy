@@ -15,15 +15,15 @@ class SimpleAccessory extends BaseAccessory {
     } else if (entity === 'switch') {
       this.svc = this.service(Service.Switch, accessory.displayName);
       this.svc.getCharacteristic(Characteristic.On)
-        .onGet(() => this.value(Boolean(this.state.on)))
+        .onGet(() => this.readOn())
         .onSet(value => this.setOn(Boolean(value)));
     } else if (entity === 'valve') {
       this.svc = this.service(Service.Valve, accessory.displayName);
       this.svc.getCharacteristic(Characteristic.Active)
-        .onGet(() => this.value(typeof this.state.on === 'boolean' ? (this.state.on ? Characteristic.Active.ACTIVE : Characteristic.Active.INACTIVE) : (() => { throw this.commFailure(); })()))
+        .onGet(() => this.readActive())
         .onSet(value => this.setOn(value === Characteristic.Active.ACTIVE || Boolean(value)));
       this.svc.getCharacteristic(Characteristic.InUse)
-        .onGet(() => this.value(typeof this.state.on === 'boolean' ? (this.state.on ? Characteristic.InUse.IN_USE : Characteristic.InUse.NOT_IN_USE) : (() => { throw this.commFailure(); })()));
+        .onGet(() => this.readInUse());
       this.svc.getCharacteristic(Characteristic.ValveType)
         .onGet(() => Characteristic.ValveType.GENERIC_VALVE);
     } else {
@@ -34,6 +34,16 @@ class SimpleAccessory extends BaseAccessory {
   readOn() {
     if (typeof this.state.on !== 'boolean') throw this.commFailure();
     return this.value(this.state.on);
+  }
+
+  readActive() {
+    if (typeof this.state.on !== 'boolean') throw this.commFailure();
+    return this.value(this.state.on ? this.hap.Characteristic.Active.ACTIVE : this.hap.Characteristic.Active.INACTIVE);
+  }
+
+  readInUse() {
+    if (typeof this.state.on !== 'boolean') throw this.commFailure();
+    return this.value(this.state.on ? this.hap.Characteristic.InUse.IN_USE : this.hap.Characteristic.InUse.NOT_IN_USE);
   }
 
   async setOn(on) {
