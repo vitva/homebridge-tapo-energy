@@ -73,9 +73,12 @@ class TapoEnergyPlatform {
       const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet`);
       wanted.add(uuid);
       const counter = this.store.counters.get(dev.id);
+      // Declare cumulative energy at commissioning, as Tapo Hub does.
+      // Matter's feature map is derived at registration; adding this attribute
+      // only after the first baseline would leave the outlet without energy.
       const totalWh = Number.isFinite(dev.totalWh) ? dev.totalWh : counter?.totalWh;
-      const energy = counter?.started && Number.isFinite(totalWh)
-        ? { cumulativeEnergyImported: { energy: Math.round(totalWh * 1000) } } : {};
+      const energyMwh = Math.round(Math.max(0, Number.isFinite(totalWh) ? totalWh : 0) * 1000);
+      const energy = { cumulativeEnergyImported: { energy: energyMwh } };
       const on = Boolean(dev.info?.device_on);
       const power = { activePower: Number.isFinite(dev.reading?.watts) ? Math.round(dev.reading.watts * 1000) : null };
       const clusters = { onOff: { onOff: on }, electricalPowerMeasurement: power, electricalEnergyMeasurement: energy };
@@ -104,17 +107,23 @@ class TapoEnergyPlatform {
           const previous = this.deviceMatterValues.get(uuid) || {};
           if (previous.on !== on) await matter.updateAccessoryState(uuid, 'onOff', clusters.onOff);
           if (previous.power !== power.activePower) await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
-          if (Number.isFinite(clusters.electricalEnergyMeasurement.cumulativeEnergyImported?.energy) &&
-              previous.energy !== clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy) {
+          const now = Date.now();
+          // Match Tapo Hub: cumulative energy is sent at most once per minute.
+          // Keep the latest counter value pending until the next eligible update.
+          if (previous.energy !== energyMwh && now - (previous.energySentAt || 0) >= 60_000) {
             await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', clusters.electricalEnergyMeasurement);
+            previous.energy = energyMwh;
+            previous.energySentAt = now;
           }
         }
         this.unregisterHomeAccessory(dev.info?.device_id || dev.id);
         this.homeHandlers.delete(dev.id);
+        const previous = this.deviceMatterValues.get(uuid) || {};
         this.deviceMatterValues.set(uuid, {
           on,
           power: power.activePower,
-          energy: clusters.electricalEnergyMeasurement.cumulativeEnergyImported?.energy ?? null,
+          energy: existing ? (previous.energy ?? energyMwh) : energyMwh,
+          energySentAt: existing ? (previous.energySentAt || 0) : 0,
         });
       } catch (e) {
         this.log.warn(`${dev.name || dev.model || dev.id}: could not publish Matter outlet: ${e.message}`);
