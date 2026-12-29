@@ -85,7 +85,7 @@ class BulbAccessory extends BaseAccessory {
     if (this.device.rec.family === 'kasa' && params.color_temp === 0 && params.hue === undefined) {delete params.color_temp;}
     this.writing = (this.writing || 0) + 1;
     const t0 = Date.now();
-    const sent = this.device.setInfo(params).finally(() => {this.writing--;}).then(() => {
+    const sent = this.device.setInfo(params, { priority: 'control' }).finally(() => {this.writing--;}).then(() => {
       this.log.debug(`${this.name}: ${JSON.stringify(params)} confirmed in ${Date.now() - t0} ms`);
       this.merge(params);
       if (this.device.info) {Object.assign(this.device.info, params);}
@@ -152,7 +152,7 @@ BulbAccessory.prototype.followAdaptive = function followAdaptive(info, wasOn) {
   } else if (!this.catchingUp && this.tries < TRIES) {
     this.catchingUp = true;
     this.tries++;
-    this.device.setInfo({ color_temp: this.wantK })
+    this.device.setInfo({ color_temp: this.wantK }, { priority: 'control' })
       .catch((err) => this.log.debug(`${this.name}: Adaptive Lighting: ${err.message}`))
       .finally(() => {this.catchingUp = false;});
   }
