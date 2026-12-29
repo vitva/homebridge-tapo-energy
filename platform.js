@@ -239,6 +239,9 @@ class TapoEnergyPlatform {
     this.loadDeviceCache();
     this.removeHiddenHomeAccessories();
     await this.poll();
+    // Shutdown can arrive while the initial network poll is in flight. Do not
+    // resurrect timers or start the optional Matter node after Homebridge stops.
+    if (this.stopped) return;
     // HomeKit state remains on its independent 3-second cycle. The telemetry scheduler
     // runs at the fastest configured cadence and applies a per-device 10/30-second deadline.
     this.pollTimer = setInterval(() => void this.poll(), this.pollIntervalMs);
