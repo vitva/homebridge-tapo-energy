@@ -931,6 +931,35 @@
           "Pacific/Wallis"
         ],
         "description": "Выберите часовой пояс IANA. Автоматический режим использует часовой пояс сервера Homebridge. Выбранная зона применяется к расчётам, таблице, графику и CSV."
+      },
+      "devices": {
+        "title": "Настройки отображения устройств Tapo",
+        "type": "array",
+        "default": [],
+        "description": "Индивидуальные настройки публикации устройств в Apple Home. Редактируются в разделе «Публикация устройств в Apple Home» интерфейса плагина.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "hidden": {
+              "type": "boolean",
+              "default": false
+            },
+            "entity": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "outlet"
+              ],
+              "default": "auto"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   }
