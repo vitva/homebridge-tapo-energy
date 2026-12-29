@@ -440,8 +440,10 @@ class TapoEnergyPlatform {
     handler.setReachable(true);
     handler.update(info);
     if (shouldPublishSwitch) {
-      if (!switchHandler || switchHandler.alarmHandler !== handler) {
-        removeAutomationSwitch();
+      if (switchHandler && switchHandler.alarmHandler !== handler) removeAutomationSwitch();
+      if (!switchHandler) {
+        // Reuse a cached accessory after Homebridge restarts; unregistering it
+        // here would force the user to pair the automation switch again.
         const switchAccessory = this.accessoryFor(switchId, `${hub.name || hub.model || 'Tapo H100'} Siren Switch`, Categories.SWITCH);
         switchAccessory.category = Categories.SWITCH;
         const staleAlarm = switchAccessory.getService(Service.SecuritySystem);
@@ -452,10 +454,10 @@ class TapoEnergyPlatform {
       }
       handler.setAutomationSwitch(switchHandler);
       this.log.info(`${hub.name || hub.model || hub.id}: H100 siren automation switch is published as a separate HomeKit accessory.`);
-    } else if (switchHandler) {
-      removeAutomationSwitch();
     } else {
-      handler.setAutomationSwitch(null);
+      // Also remove a cached accessory after a restart when no live handler
+      // exists yet but the user has disabled the optional publication.
+      removeAutomationSwitch();
     }
     this.log.info(`${hub.name || hub.model || hub.id}: H100 siren published in Apple Home as ${mode === 'switch' ? 'switch' : 'security system'}.`);
   }
