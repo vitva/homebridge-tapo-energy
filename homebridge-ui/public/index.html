@@ -713,7 +713,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         group.className = definition.type === 'boolean' ? 'form-check' : 'mb-1';
         const label = document.createElement('label');
         label.className = definition.type === 'boolean' ? 'form-check-label' : 'form-label';
-        label.textContent = definition.title || key;
+        label.textContent = tr(definition.title || key);
         const hasEnum = Array.isArray(definition.enum) && definition.enum.length > 0;
         const input = document.createElement(hasEnum ? 'select' : 'input');
         input.id = 'tapo-setting-' + key;
