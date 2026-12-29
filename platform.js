@@ -17,6 +17,7 @@ const { SimpleAccessory } = require('./accessories/simple');
 const { RelayAccessory, BlindAccessory } = require('./accessories/relay');
 const { FanAccessory } = require('./accessories/fan');
 const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays, METERED } = require('./lib/relays');
+const { sanitize: sanitizeRelayLog, changes: relayChanges } = require('./lib/relay-log');
 const { FastLane, normSerial } = require('./lib/matter/fastlane');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
@@ -50,6 +51,8 @@ class TapoEnergyPlatform {
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
     this.devicePreferences = normalizeDevicePreferences(this.config.devices);
+    this.relayLog = this.config.relayLog !== false;
+    this.relayTraced = new Set();
     this.stopped = false; this.busy = false; this.homeStateBusy = false; this.matterPowerBusy = false;
     this.deviceReadBusy = new Set();
     this.pollConcurrency = 3;
@@ -420,6 +423,36 @@ class TapoEnergyPlatform {
     dev.homeReady = true;
     this.log.info(`${name}: published in Apple Home as ${kind}.`);
   }
+  traceRelayInventory(parent, children) {
+    if (!this.relayLog) return;
+    parent.relaySeen = parent.relaySeen || new Map();
+    for (const child of children) {
+      const previous = parent.relaySeen.get(child.device_id);
+      const diff = relayChanges(previous, child);
+      const first = !parent.relaySeen.has(child.device_id);
+      parent.relaySeen.set(child.device_id, child);
+      if (diff) {
+        const position = Number(child.position) || '?';
+        this.log.info('[relay log] ' + parent.model + ' relay ' + position + ' ' +
+          (first ? 'reports: ' : 'changed: ') + JSON.stringify(diff));
+      }
+    }
+  }
+  traceRelayRequest(parent, trace) {
+    if (!this.relayLog) return;
+    const child = parent.relaySeen?.get(trace.childId) || parent.relayBox?.get(trace.childId)?.info;
+    const label = child ? 'relay ' + (Number(child.position) || '?') : 'relay ?';
+    const requests = trace.requests || [];
+    const what = requests.map(r => r.method + (r.params ? ' ' + JSON.stringify(sanitizeRelayLog(r.params)) : '')).join(' + ');
+    const reading = requests.every(r => String(r.method).startsWith('get_'));
+    const key = [trace.childId, requests[0]?.method, trace.form, trace.error ? trace.error.message : 'ok'].join('|');
+    if (reading && this.relayTraced.has(key)) return;
+    this.relayTraced.add(key);
+    const result = trace.error
+      ? 'error ' + trace.error.code + ': ' + JSON.stringify(sanitizeRelayLog(trace.error.message))
+      : 'ok' + (reading ? ' ' + JSON.stringify(sanitizeRelayLog(trace.answer)) : '');
+    this.log.info('[relay log] ' + parent.model + ' ' + label + ': ' + what + ' (' + trace.form + ') → ' + result);
+  }
   async setupRelayBox(parent, info, suppliedChildren) {
     if (!this.api.hap?.Categories || !this.api.platformAccessory || !this.api.registerPlatformAccessories) return false;
     if (parent.relaySetupBusy) return Boolean(parent.relayBox);
@@ -436,6 +469,15 @@ class TapoEnergyPlatform {
       if (children.complete === false) {
         this.log.debug((parent.name || parent.model || parent.id) + ': relay list incomplete; keeping last complete layout.');
         return Boolean(parent.relayBox);
+      }
+      if (this.relayLog) {
+        if (!parent.relayLogIntroduced) {
+          parent.relayLogIntroduced = true;
+          parent.trace = trace => this.traceRelayRequest(parent, trace);
+          this.log.info('[relay log] ' + parent.model + ': privacy-safe relay diagnostics enabled; no names, ids or addresses are included.');
+          this.log.info('[relay log] device: ' + JSON.stringify(sanitizeRelayLog(info || parent.info || {})));
+        }
+        this.traceRelayInventory(parent, children);
       }
       const used = usedRelays(children, info || parent.info || {});
       if (!used.length) return false;
@@ -834,6 +876,7 @@ class TapoEnergyPlatform {
             if (dev.relayBox?.size) {
               const children = await dev.getChildren();
               if (children.complete !== false) {
+                this.traceRelayInventory(dev, children);
                 const liveLayout = JSON.stringify(usedRelays(children, dev.info || {}).map(c => [c.device_id, relayKind(c)]));
                 if (liveLayout !== dev.relayLayout && usedRelays(children, dev.info || {}).length) {
                   await this.setupRelayBox(dev, dev.info || {}, children);
