@@ -51,6 +51,7 @@ class TapoEnergyPlatform {
     // Device state and energy are refreshed on the 10-second cycle; network discovery is deliberately slower.
     this.discoveryIntervalMs = 120000;
     this.lastDiscoveryAt = 0;
+    this.pollIntervalMs = Math.max(10, Number(this.config.pollSeconds) || 10) * 1000;
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
@@ -191,7 +192,7 @@ class TapoEnergyPlatform {
     await this.poll();
     // Tapo Hub's default device cycle is 3 s. We keep HomeKit state refresh at 3 s,
     // and sample energy/live electrical telemetry every 10 s to match its Matter energy cadence.
-    this.pollTimer = setInterval(() => void this.poll(), Math.max(10, Number(this.config.pollSeconds) || 10) * 1000);
+    this.pollTimer = setInterval(() => void this.poll(), this.pollIntervalMs);
     this.homeStateTimer = setInterval(() => void this.pollHomeStates(), 3000);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
   }
