@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { TapoEnergyPlatform } = require('../platform');
+const { normalizeDevicePreferences } = require('../lib/device-preferences');
 
 function fakeHap() {
   const Service = Object.fromEntries([
@@ -138,6 +139,7 @@ test('S112 relays can publish independent Matter power and cumulative energy end
   const { parent } = s112Parent();
   platform.config.matterEnergyMode = 'individual';
   platform.config.publishEnergy = true;
+  platform.devicePreferences = normalizeDevicePreferences([{ id: 's112-relay-a', keepHomeKit: true }]);
   api.matter = {
     deviceTypes: { OnOffOutlet: 'OnOffOutlet' },
     registerPlatformAccessories: async (_plugin, _platform, accessories) => registered.push(...accessories),
@@ -154,6 +156,8 @@ test('S112 relays can publish independent Matter power and cumulative energy end
   assert.notEqual(outlets[0].UUID, outlets[1].UUID);
   assert.ok(outlets.every(a => a.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy > 0));
   assert.ok(outlets.every(a => a.context.parentId === 's112-parent'));
+  assert.equal(platform.homeHandlers.has('s112-relay-a'), true, 'explicit keepHomeKit retains the HomeKit switch beside Matter');
+  assert.equal(platform.homeHandlers.has('s112-relay-b'), false, 'default behaviour removes the duplicate HomeKit switch');
 });
 
 test('S112 switches change to one calibrated WindowCovering only after the new mode is seen twice', async t => {
