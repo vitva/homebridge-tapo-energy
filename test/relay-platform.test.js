@@ -11,7 +11,7 @@ const { ContactAccessory } = require('../accessories/hub-devices');
 
 function fakeHap() {
   const Service = Object.fromEntries([
-    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan', 'Fanv2', 'GarageDoorOpener', 'ContactSensor', 'BatteryService',
+    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan', 'Fanv2', 'GarageDoorOpener', 'ContactSensor', 'Battery',
   ].map(name => [name, { name }]));
   const Characteristic = Object.fromEntries([
     'Manufacturer', 'Model', 'SerialNumber', 'FirmwareRevision', 'On',
@@ -253,7 +253,7 @@ test('H100 contact sensor clears stale state when a complete child record omits 
 
   handler.updateChild({ device_id: 't110-contact', status: 'online' });
   assert.throws(() => characteristic.get(), error => error.status === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
-  assert.equal(handler.state.battery, undefined);
+  assert.equal(handler.state.batteryPercent, undefined);
   assert.equal(garageUpdates, 2, 'the linked garage door must also become unknown');
 
   handler.onEvent({ type: 'state', state: { open: false } });
