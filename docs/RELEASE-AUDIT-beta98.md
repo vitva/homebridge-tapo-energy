@@ -1,4 +1,6 @@
-# Beta 0.1.10-beta.98 — storage and Matter release audit
+# Historical audit: beta.98 — storage and Matter release audit
+
+> Superseded for current archive-performance and account-scoped Matter status by `docs/RELEASE-AUDIT-beta101.md`.
 
 ## Scope
 
