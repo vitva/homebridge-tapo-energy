@@ -48,14 +48,16 @@ Start with models already confirmed in the project's user test scope: P110M, S11
 
 ## Current milestone
 
-The current runtime work now includes an initial H100 child-inventory layer in addition to the first Matter outlet slice:
+The current runtime work now ports the core Tapo Hub HomeKit accessory lifecycle into Tapo Energy:
 
 - Per-device visibility and entity preference controls are added to the plugin UI and stored in the platform config.
-- The initial supported entity is a Matter `OnOffOutlet` for devices that actually report live power through the existing KLAP energy path.
+- Existing Tapo Hub accessory handlers are reused for direct plugs/switches, bulbs (brightness, colour and colour temperature), H100 child buttons (single/double press and rotation events), and motion sensors.
+- The Tapo Hub trigger-log watcher is reused for H100 child events. H100 children are discovered independently and are not inserted into the energy-device registry.
 - The outlet publishes live on/off, active power (mW) and cumulative energy (mWh), and accepts on/off writes through the existing authenticated local KLAP transport.
 - Hiding an outlet unregisters its Home app representation but does not stop polling, remove its counter, alter the aggregate ElectricalMeter, or touch CSV history.
-- H100 hubs are retained from LAN discovery in a separate registry; paginated `get_child_device_list` responses are decoded and exposed in the dashboard inventory. Hubs and children are not inserted into the energy-device map or counters.
-- H100 child commands have an isolated `control_child` helper with nested response validation and protocol tests. Child accessories are not yet published or controllable from Apple Home.
-- Unsupported direct devices remain visible in the discovery/settings inventory but cannot be enabled as an outlet until their model-specific accessory adapter exists.
+- H100 hubs and their children are kept outside the energy-device map and counters. Child reads and commands use the existing KLAP transport and the Tapo Hub `control_child` request format.
+- The publication UI offers only entity choices with an implemented adapter and allows hiding discovered devices even when their accessory adapter is not yet available.
+- Energy-capable plugs are published through the existing individual Matter outlet path when Matter is enabled; their duplicate HAP outlet is removed. If Matter is unavailable or the device has no energy endpoint, the Tapo Hub HomeKit outlet handler is used.
+- The npm package explicitly includes the new `accessories/` directory.
 
-This is deliberately not yet a full Tapo Hub port. Bulbs, hub children (H100/S200D), fan/valve entity adapters, and generic HAP accessory types remain future phases. No real-device or Apple Home commissioning test has been performed yet. The beta.101 branch and npm dist-tags remain untouched.
+This is a port of the relevant device accessory functionality, not the entire Tapo Hub plugin: camera streaming, Kasa support, HomeKit remote dial bindings and the Matter fast lane are outside this task. Real-device and Apple Home commissioning tests are still required. The beta.101 branch and npm dist-tags remain untouched.
