@@ -430,6 +430,9 @@ class TapoEnergyPlatform {
       this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
     }
   }
+  devicePolled(_dev, when) {
+    if (when === 'soon' && !this.stopped) setTimeout(() => void this.pollHomeStates(), 250);
+  }
   /** Refresh Home app on/off state separately from the slower energy sampling loop. */
   async pollHomeStates() {
     if (this.homeStateBusy || this.stopped) return;
