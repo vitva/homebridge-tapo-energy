@@ -49,3 +49,14 @@ test('Fast Lane persists paired status from commissioned Matter peers', t => {
   assert.equal(lane.status.paired, false);
   assert.equal(JSON.parse(fs.readFileSync(lane.stateFile, 'utf8')).status.paired, false);
 });
+
+test('Fast Lane does not infer paired from stale hub summaries when saved state is explicitly unpaired', t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-restore-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(storageDir, 'fastlane.json'), JSON.stringify({
+    usedCodes: [], receivers: [],
+    status: { paired: false, hubs: [{ nodeId: 'old-hub', buttons: [] }] },
+  }));
+  const lane = new FastLane({ storageDir, log: { debug() {} } });
+  assert.equal(lane.status.paired, false);
+});
