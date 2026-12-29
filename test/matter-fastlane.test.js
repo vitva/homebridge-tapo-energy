@@ -1,6 +1,10 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { FastLane } = require('../lib/matter/fastlane');
 const { stepDegrees, normSerial } = require('../lib/matter/fastlane');
 const { pickImport } = require('../lib/matter/load');
 
@@ -23,4 +27,25 @@ test('Matter loader selects ESM import conditions from nested exports', () => {
   assert.equal(pickImport({ require: './only.cjs', default: './fallback.js' }), './fallback.js');
   assert.equal(pickImport('./direct.mjs'), './direct.mjs');
   assert.equal(pickImport(null), null);
+});
+
+test('Fast Lane persists paired status from commissioned Matter peers', t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-status-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = Object.create(FastLane.prototype);
+  lane.storageDir = storageDir;
+  lane.stateFile = path.join(storageDir, 'fastlane.json');
+  lane.saved = { usedCodes: [], receivers: [], paired: false };
+  lane.status = { state: 'pairing', hubs: [], paired: false };
+  lane.node = { peers: { commissioned: [{}] } };
+  lane.log = { debug() {} };
+
+  lane.setStatus({ state: 'running' });
+  assert.equal(lane.status.paired, true);
+  assert.equal(JSON.parse(fs.readFileSync(lane.stateFile, 'utf8')).status.paired, true);
+
+  lane.node.peers.commissioned = [];
+  lane.setStatus({ state: 'unpaired' });
+  assert.equal(lane.status.paired, false);
+  assert.equal(JSON.parse(fs.readFileSync(lane.stateFile, 'utf8')).status.paired, false);
 });
