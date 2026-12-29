@@ -4,8 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { FastLane } = require('../lib/matter/fastlane');
-const { stepDegrees, normSerial } = require('../lib/matter/fastlane');
+const { FastLane, stepDegrees, normSerial, missingBindings } = require('../lib/matter/fastlane');
 const { pickImport } = require('../lib/matter/load');
 
 test('Matter Level Control step direction converts to signed dial degrees', () => {
@@ -59,4 +58,20 @@ test('Fast Lane does not infer paired from stale hub summaries when saved state 
   }));
   const lane = new FastLane({ storageDir, log: { debug() {} } });
   assert.equal(lane.status.paired, false);
+});
+
+test('Fast Lane adds only missing Matter bindings and preserves other destinations', () => {
+  const existing = [
+    { node: 44, endpoint: 2, cluster: 6, fabricIndex: 1 },
+    { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
+  ];
+  const wanted = [
+    { node: 44, endpoint: 2, cluster: 6 },
+    { node: 44, endpoint: 2, cluster: 8 },
+  ];
+  assert.deepEqual(missingBindings(existing, wanted), [{ node: 44, endpoint: 2, cluster: 8 }]);
+  assert.deepEqual(existing, [
+    { node: 44, endpoint: 2, cluster: 6, fabricIndex: 1 },
+    { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
+  ], 'the existing binding list is not mutated');
 });
