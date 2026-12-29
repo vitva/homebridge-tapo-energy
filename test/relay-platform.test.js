@@ -428,3 +428,23 @@ test('missing or offline S112 state never overwrites the last Matter OnOff value
   await platform.pollHomeStates();
   assert.equal(updates.length, 0, 'offline child state must not overwrite Matter state');
 });
+
+
+test('S112 relay accessories become unreachable when the parent hub cannot be queried', async t => {
+  const { platform } = makePlatform(t);
+  const { parent } = s112Parent();
+  await platform.setupRelayBox(parent, parent.info);
+  platform.homeDevices.set(parent.id, parent);
+  for (const id of parent.relayBox.keys()) {
+    assert.equal(platform.homeHandlers.get(id).reachable, true);
+  }
+
+  parent.getChildren = async () => { throw new Error('parent device unavailable'); };
+  await platform.pollHomeStates();
+
+  assert.equal(parent.lastChildrenError, 'parent device unavailable');
+  for (const id of parent.relayBox.keys()) {
+    assert.equal(platform.homeHandlers.get(id).reachable, false,
+      'a failed parent refresh must not leave the last relay state looking live');
+  }
+});
