@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { HomeDevice } = require('../lib/home-device');
-const { HubAlarmAccessory } = require('../accessories/hub-devices');
+const { HubAlarmAccessory, HubAlarmSwitchAccessory } = require('../accessories/hub-devices');
 
 function characteristic() {
   return {
@@ -147,29 +147,36 @@ test('H100 SecuritySystem reports ALARM_TRIGGERED and DISARM stops siren with pe
 });
 
 
-test('H100 SecuritySystem can expose an optional synchronized Switch service for automations', async () => {
+test('H100 SecuritySystem and separate automation Switch accessory share one siren state', async () => {
   const calls = [];
-  const { handler, services } = makeHarness('alarm', {
+  const { handler, accessory, platform } = makeHarness('alarm', {
     getInfo: async () => ({ in_alarm: false }),
     soundAlarm: async on => { calls.push(on); return {}; },
   });
-  handler.stop();
-  const combined = new HubAlarmAccessory(handler.platform, handler.accessory, handler.device, 'alarm', { publishSwitch: true });
+  const switchServices = new Map();
+  const switchAccessory = {
+    displayName: 'H100 Siren Switch', context: {},
+    getService(type) { return switchServices.get(type); },
+    addService(type) { const svc = service(); switchServices.set(type, svc); return svc; },
+    removeService(type) { switchServices.delete(type); },
+  };
+  const automationSwitch = new HubAlarmSwitchAccessory(platform, switchAccessory, handler);
+  handler.setAutomationSwitch(automationSwitch);
   try {
-    await combined.pollAlarmState();
-    const alarm = services.get('SecuritySystem');
-    const automationSwitch = services.get('Switch:alarm-switch');
+    await handler.pollAlarmState();
+    const alarm = accessory.getService('SecuritySystem');
+    const on = switchServices.get('Switch').getCharacteristic('On');
     assert.ok(alarm);
-    assert.ok(automationSwitch);
-    combined.update({ in_alarm: true });
-    assert.equal(automationSwitch.getCharacteristic('On').value, true);
+    handler.update({ in_alarm: true });
+    assert.equal(on.value, true);
     assert.equal([...alarm.chars.values()][0].value, 4);
-    await automationSwitch.getCharacteristic('On').setHandler(false);
+    await on.setHandler(false);
     assert.deepEqual(calls, [false]);
-    assert.equal(automationSwitch.getCharacteristic('On').value, false);
+    assert.equal(on.value, false);
     assert.equal([...alarm.chars.values()][0].value, 1);
   } finally {
-    combined.stop();
+    automationSwitch.stop();
+    handler.stop();
   }
 });
 
