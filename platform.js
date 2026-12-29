@@ -754,6 +754,10 @@ class TapoEnergyPlatform {
     const present = new Set(children.map(child => child.device_id));
     for (const childId of [...watcher.children.keys()]) {
       if (present.has(childId)) continue;
+      if (children.complete === false) {
+        this.homeHandlers.get(childId)?.setReachable(false);
+        continue;
+      }
       watcher.unwatch(childId);
       for (const [serial, handler] of this.fastLaneHandlers) {
         if (handler.childId === childId) this.fastLaneHandlers.delete(serial);
@@ -773,6 +777,8 @@ class TapoEnergyPlatform {
         this.unregisterHomeAccessory(child.device_id);
         continue;
       }
+      const detected = kindOf({ model: child.model, category: child.category, type: child.type });
+      const kind = pref.entity === 'auto' ? detected : pref.entity;
       if (child.mac && kind === 'button') {
         this.fastLaneHandlers.set(normSerial(child.mac), { childId: child.device_id, onEvent: ev => {
           const active = this.homeHandlers.get(child.device_id);
@@ -785,8 +791,6 @@ class TapoEnergyPlatform {
         existing.updateChild(child);
         continue;
       }
-      const detected = kindOf({ model: child.model, category: child.category, type: child.type });
-      const kind = pref.entity === 'auto' ? detected : pref.entity;
       const name = pref.name || child.nickname || child.model || 'Tapo child';
       let handler = null;
       if (kind === 'button') {
