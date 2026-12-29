@@ -838,7 +838,7 @@ class TapoEnergyPlatform {
                 if (liveLayout !== dev.relayLayout && usedRelays(children, dev.info || {}).length) {
                   await this.setupRelayBox(dev, dev.info || {}, children);
                 }
-                for (const child of children) {
+                for (const child of usedRelays(children, dev.info || {})) {
                   const relay = dev.relayBox.get(child.device_id);
                   if (!relay) continue;
                   relay.info = { ...relay.info, ...child };
