@@ -1,0 +1,76 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('../accessories/hub-devices');
+
+function makeHarness(Type, child) {
+  const services = new Map();
+  const accessory = {
+    displayName: 'H100 child',
+    getService(type) { return services.get(type); },
+    getServiceById(type, subtype) { return services.get(subtype ? `${type}:${subtype}` : type); },
+    addService(type, name, subtype) {
+      const chars = new Map();
+      const svc = {
+        chars,
+        getCharacteristic(key) {
+          if (!chars.has(key)) chars.set(key, {
+            value: undefined, getter: null,
+            onGet(fn) { this.getter = fn; return this; },
+            updateValue(value) { this.value = value; return this; },
+            setProps() { return this; },
+          });
+          return chars.get(key);
+        },
+        updateCharacteristic(key, value) { this.getCharacteristic(key).updateValue(value); },
+        setCharacteristic(key, value) { this.updateCharacteristic(key, value); },
+      };
+      services.set(subtype ? `${type}:${subtype}` : type, svc);
+      return svc;
+    },
+  };
+  const names = ['Battery','ContactSensor','LeakSensor','TemperatureSensor','HumiditySensor','OccupancySensor','LightSensor','AccessoryInformation'];
+  const Service = Object.fromEntries(names.map(name => [name, name]));
+  const keys = ['StatusLowBattery','BatteryLevel','ContactSensorState','LeakDetected','CurrentTemperature','CurrentRelativeHumidity','OccupancyDetected','CurrentAmbientLightLevel','Manufacturer','Model','SerialNumber','FirmwareRevision'];
+  const Characteristic = Object.fromEntries(keys.map(name => [name, name]));
+  const platform = { api: { hap: {
+    Service, Characteristic,
+    HapStatusError: class HapStatusError extends Error { constructor(status) { super(status); this.status = status; } },
+    HAPStatus: { SERVICE_COMMUNICATION_FAILURE: 'SERVICE_COMMUNICATION_FAILURE' },
+  } }, log: { warn() {}, info() {}, debug() {} } };
+  const handler = new Type(platform, accessory, {}, { device_id: 'child-1', ...child });
+  return { handler, services, Characteristic };
+}
+
+test('H100 child sensors return No Response when the hub omits readings', () => {
+  const cases = [
+    [ContactAccessory, {}, 'ContactSensor', 'ContactSensorState'],
+    [LeakAccessory, {}, 'LeakSensor', 'LeakDetected'],
+    [ClimateAccessory, {}, 'TemperatureSensor:temperature', 'CurrentTemperature'],
+    [ClimateAccessory, {}, 'HumiditySensor:humidity', 'CurrentRelativeHumidity'],
+    [PresenceAccessory, {}, 'OccupancySensor', 'OccupancyDetected'],
+  ];
+  for (const [Type, child, serviceKey, characteristicKey] of cases) {
+    const { services, Characteristic } = makeHarness(Type, child);
+    const getter = services.get(serviceKey).getCharacteristic(Characteristic[characteristicKey]).getter;
+    assert.equal(typeof getter, 'function');
+    assert.throws(getter, error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+  }
+});
+
+test('H100 child sensors invalidate cached readings when a later response omits them', () => {
+  const cases = [
+    [ContactAccessory, { open: false }, 'ContactSensor', 'ContactSensorState'],
+    [LeakAccessory, { in_alarm: false }, 'LeakSensor', 'LeakDetected'],
+    [ClimateAccessory, { current_temp: 21.5 }, 'TemperatureSensor:temperature', 'CurrentTemperature'],
+    [ClimateAccessory, { current_humidity: 45 }, 'HumiditySensor:humidity', 'CurrentRelativeHumidity'],
+    [PresenceAccessory, { human_presence: false }, 'OccupancySensor', 'OccupancyDetected'],
+  ];
+  for (const [Type, initial, serviceKey, characteristicKey] of cases) {
+    const { handler, services, Characteristic } = makeHarness(Type, initial);
+    const getter = services.get(serviceKey).getCharacteristic(Characteristic[characteristicKey]).getter;
+    assert.doesNotThrow(() => getter());
+    handler.updateChild({ device_id: 'child-1' });
+    assert.throws(getter, error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+  }
+});
