@@ -48,6 +48,27 @@ test('reads H100 child inventory without adding children to the energy-device co
   assert.equal(hub.lastChildrenError, null);
 });
 
+
+test('refreshes HomeKit accessory state on its own cadence without sampling energy', async () => {
+  const { platform } = makePlatform();
+  let updates = 0, reachable = null;
+  const dev = {
+    id: 'switch-1', model: 'S110E', name: 'Wall switch', powerCapable: false,
+    transport: { authenticate: async () => ({ authenticated: true }) },
+    getInfo: async () => ({ device_on: true, nickname: 'Wall switch' }),
+  };
+  platform.homeDevices.set(dev.id, dev);
+  platform.homeHandlers.set(dev.id, {
+    setReachable(value) { reachable = value; },
+    update(info) { updates++; assert.equal(info.device_on, true); },
+  });
+  await platform.pollHomeStates();
+  assert.equal(updates, 1);
+  assert.equal(reachable, true);
+  assert.equal(dev.info.device_on, true);
+  assert.equal(platform.store.counters.has(dev.id), false);
+});
+
 test('reads actual KLAP energy and live electrical telemetry without changing the transport path', async () => {
   const { platform } = makePlatform();
   const calls = [];
