@@ -447,6 +447,17 @@ class TapoEnergyPlatform {
         }
         this.log.info((parent.name || parent.model || parent.id) + ': relay work mode changed; rebuilding Home accessories.');
       }
+      if (parent.relayLayout === layout && parent.relayBox.size) {
+        for (const child of used) {
+          const relay = parent.relayBox.get(child.device_id);
+          if (!relay || relay.kind !== relayKind(child)) continue;
+          relay.info = { ...relay.info, ...child };
+          relay.on = child.device_on;
+          const handler = this.homeHandlers.get(child.device_id);
+          if (handler) { handler.setReachable(child.status !== 'offline'); handler.update(child); }
+        }
+        return true;
+      }
       const names = relayNames(used, parent.name || parent.model || 'Tapo relay');
       const next = new Map();
       const Categories = this.api.hap.Categories;
@@ -524,6 +535,10 @@ class TapoEnergyPlatform {
       }
       parent.relayBox = next;
       parent.relayLayout = layout;
+      if (parent.kind !== 'bulb') {
+        this.homeHandlers.delete(parent.id);
+        this.unregisterHomeAccessory(parent.info?.device_id || parent.id);
+      }
       parent.pendingRelayLayout = null;
       parent.relayChildren = children;
       parent.childHandlers = [...next.keys()].map(id => this.homeHandlers.get(id)).filter(Boolean);
