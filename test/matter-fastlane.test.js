@@ -214,6 +214,56 @@ test('Fast Lane removes hub routes and pairing state when a hub is decommissione
   assert.equal(decommissionListener, undefined, 'the decommission listener is detached');
 });
 
+test('Fast Lane coalesces setup by peer identity, not a reusable node ID', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-peer-identity-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  let finishFirst;
+  let finishSecond;
+  let setups = 0;
+  lane.setupHubInternal = async hub => {
+    setups++;
+    await new Promise(resolve => {
+      if (hub.label === 'old') finishFirst = resolve;
+      else finishSecond = resolve;
+    });
+  };
+  const oldPeer = { label: 'old', state: { commissioning: { peerAddress: { nodeId: 123 } } } };
+  const newPeer = { label: 'new', state: { commissioning: { peerAddress: { nodeId: 123 } } } };
+
+  const oldSetup = lane.setupHub(oldPeer);
+  const oldAgain = lane.setupHub(oldPeer);
+  const newSetup = lane.setupHub(newPeer);
+  await Promise.resolve();
+
+  assert.equal(setups, 2, 'a replacement peer with a reused node ID gets its own setup');
+  finishFirst();
+  finishSecond();
+  await Promise.all([oldSetup, oldAgain, newSetup]);
+});
+
+test('Fast Lane decommission cleanup does not remove a replacement peer route with a reused node ID', t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-peer-replacement-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  let decommissionListener;
+  const oldPeer = {};
+  const newPeer = {};
+  const decommissioned = {
+    on: callback => { decommissionListener = callback; },
+    off: callback => { if (decommissionListener === callback) decommissionListener = undefined; },
+  };
+  const oldHub = {
+    state: { commissioning: { peerAddress: { nodeId: 123 } } },
+    lifecycle: { connectionStateChanged: { on() {}, off() {} }, decommissioned },
+  };
+  lane.node = { peers: { commissioned: [] } };
+  lane.bound.set('AABB', { hub: '123', peer: newPeer, endpoint: 4 });
+  lane.watchHub(oldHub);
+  decommissionListener();
+  assert.equal(lane.bound.get('AABB').peer, newPeer);
+});
+
 test('Fast Lane does not restore routes when a hub is decommissioned during setup', async t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-decommission-race-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
