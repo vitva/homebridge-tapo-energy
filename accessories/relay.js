@@ -101,6 +101,9 @@ class BlindAccessory extends BaseAccessory {
     if (typeof this.state.calibrated !== 'boolean' || typeof this.moving !== 'boolean') {
       throw this.commFailure();
     }
+    if (command !== 'pause' && this.state.calibrated && typeof this.state.position !== 'number') {
+      throw this.commFailure();
+    }
     if (command === 'pause' && !this.moving) return;
     let params, target = null;
     if (command === 'pause') {
