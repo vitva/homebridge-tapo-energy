@@ -629,7 +629,7 @@ test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabri
     privilege: 3, authMode: 2, subjects: [123], targets: null, fabricIndex: 1,
   }], 'ACL uses the controller-side fabric index');
   assert.equal(bindingWrite.length, 3);
-  assert.deepEqual(bindingWrite[0], foreignBinding, 'another controller binding is preserved');
+  assert.deepEqual(bindingWrite[0], foreignBinding, 'another controller binding keeps its original fabric index');
   assert.deepEqual(bindingWrite.slice(1).map(entry => ({
     node: entry.node,
     endpoint: entry.endpoint,
