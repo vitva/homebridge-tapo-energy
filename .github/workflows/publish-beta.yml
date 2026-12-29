@@ -124,7 +124,12 @@ jobs:
           fi
           for attempt in $(seq 1 36); do
             if [ "$(npm view "$PACKAGE@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
-              echo "Verified: $PACKAGE@$VERSION is available from the public npm registry."
+              BETA_TAG="$(npm view "$PACKAGE" dist-tags.beta 2>/dev/null || true)"
+              if [ "$BETA_TAG" != "$VERSION" ]; then
+                echo "The package version is visible, but the beta tag points to $BETA_TAG instead of $VERSION." >&2
+                exit 1
+              fi
+              echo "Verified: $PACKAGE@$VERSION is public and the beta tag points to it."
               exit 0
             fi
             echo "Waiting for npm to finish processing $PACKAGE@$VERSION (attempt $attempt/36)..."
