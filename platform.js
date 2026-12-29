@@ -206,7 +206,7 @@ class TapoEnergyPlatform {
     this.saveTimer = setInterval(() => this.store.save(), 60000);
     // The optional Fast Lane is a separate Matter node/fabric. It is never required
     // for normal HomeKit, KLAP, or energy operation.
-    if (this.config.matterFastLane === true) {
+    if (this.config.matterFastLane === true && this.matterEnabled()) {
       this.fastLane = new FastLane({
         storageDir: path.join(this.directory, 'matter-fastlane'),
         port: Math.max(1024, Math.min(65535, Number(this.config.matterFastLanePort) || 5560)),
@@ -429,7 +429,7 @@ class TapoEnergyPlatform {
         this.unregisterHomeAccessory(child.device_id);
         continue;
       }
-      if (child.mac && kindOf({ model: child.model, category: child.category, type: child.type }) === 'button') {
+      if (child.mac && kind === 'button') {
         this.fastLaneHandlers.set(normSerial(child.mac), { childId: child.device_id, onEvent: ev => {
           const active = this.homeHandlers.get(child.device_id);
           if (active) active.onEvent(ev);
@@ -489,6 +489,8 @@ class TapoEnergyPlatform {
     } else {
       watcher.stop();
       this.hubWatchers.delete(hub.id);
+    } else if (this.config.matterFastLane === true) {
+      this.log.warn('Matter Fast Lane is enabled in settings, but this Homebridge bridge has no Matter API; normal H100 event polling remains active.');
     }
   }
   async poll() {
