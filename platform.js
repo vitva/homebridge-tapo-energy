@@ -408,6 +408,13 @@ class TapoEnergyPlatform {
       }
       dev.relayBox?.clear();
       this.homeHandlers.delete(dev.id);
+      if (dev.garageSensorId) this.garages.delete(dev.garageSensorId);
+      if (dev.garageAccessoryId) {
+        this.homeHandlers.delete(dev.garageAccessoryId);
+        this.unregisterHomeAccessory(dev.garageAccessoryId);
+        dev.garageHandler?.stop?.();
+      }
+      dev.garageHandler = null;
       this.unregisterHomeAccessory(hkId);
       dev.homeReady = true;
       return;
@@ -442,8 +449,9 @@ class TapoEnergyPlatform {
       return;
     }
     if (pref.garageSensorId && detected === 'switch' && Number(info.is_pulse_mode) !== 1) {
-      this.log.warn(name + ': garage-door mode needs an S110E in pulse mode (Tapo app → device settings).');
-    }
+      if (!dev.garageModeWarned) this.log.warn(name + ': garage-door mode needs an S110E in pulse mode (Tapo app → device settings).');
+      dev.garageModeWarned = true;
+    } else dev.garageModeWarned = false;
     if (dev.garageHandler) {
       this.garages.delete(dev.garageSensorId);
       this.homeHandlers.delete(dev.id);
@@ -535,10 +543,23 @@ class TapoEnergyPlatform {
         parent.relayCheckedAt = now;
       }
       if (!children) return Boolean(parent.relayBox);
-      if (!children.length) return false;
       if (children.complete === false) {
         this.log.debug((parent.name || parent.model || parent.id) + ': relay list incomplete; keeping last complete layout.');
         return Boolean(parent.relayBox);
+      }
+      if (!children.length) {
+        if (parent.relayBox) {
+          for (const id of parent.relayBox.keys()) {
+            this.homeHandlers.delete(id);
+            this.relayDevices.delete(id);
+            this.relayTelemetryAt.delete(id);
+            this.unregisterHomeAccessory(id);
+          }
+          parent.relayBox.clear();
+          parent.relayLayout = null;
+          parent.pendingRelayLayout = null;
+        }
+        return false;
       }
       if (this.relayLog) {
         if (!parent.relayLogIntroduced) {
