@@ -120,3 +120,20 @@ test('platform constructs TPAP with the discovered local port, TLS and owner bin
   assert.ok(aes instanceof AesTransport);
   assert.equal(aes.loginVersion, 2);
 });
+
+test('TPAP refuses out-of-range sequence numbers before CCM nonce truncation', async () => {
+  for (const seq of [-1, 0x1_0000_0000, Number.MAX_SAFE_INTEGER + 1]) {
+    const transport = new TpapTransport({ host: '127.0.0.1', port: 1, accounts: [] });
+    transport.session = {
+      until: Date.now() + 60_000,
+      seq,
+      key: Buffer.alloc(16),
+      nonce: Buffer.alloc(12),
+      stok: 'test-token',
+    };
+    await assert.rejects(
+      transport.talk({ method: 'get_device_info' }, 100),
+      error => error.code === 'EXPIRED',
+    );
+  }
+});
