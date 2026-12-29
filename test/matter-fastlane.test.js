@@ -209,8 +209,8 @@ test('Fast Lane replaces stale owned receiver bindings but preserves other desti
     { node: 44, endpoint: 5, cluster: 1, fabricIndex: 1 },
   ];
   const wanted = [
-    { node: 44, endpoint: 4, cluster: 6 },
-    { node: 44, endpoint: 4, cluster: 8 },
+    { node: 44, endpoint: 4, cluster: 6, fabricIndex: 1 },
+    { node: 44, endpoint: 4, cluster: 8, fabricIndex: 1 },
   ];
 
   assert.deepEqual(mergeReceiverBindings(current, wanted, 44, 1, new Set(['2', '3', '4'])), [
