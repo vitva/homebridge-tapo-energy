@@ -366,7 +366,9 @@ class HubAlarmSwitchAccessory extends BaseAccessory {
   }
 
   stop() {
+    const handler = this.alarmHandler;
     this.alarmHandler = null;
+    if (handler?.automationSwitchHandler === this) handler.setAutomationSwitch(null);
   }
 }
 
