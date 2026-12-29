@@ -21,7 +21,7 @@ test('history archive builds compact hourly deltas and consumes only appended by
   try {
     fs.writeFileSync(file, HEADER +
       row('2026-12-25T10:00:00.000Z', 'dev-1', 50, 100) +
-      row('2026-12-25T10:10:00.000Z', 'dev-1', 60, 110));
+      row('2026-12-25T10:05:00.000Z', 'dev-1', 60, 110));
     const archive = new HistoryArchive();
     const now = Date.parse('2026-12-25T10:30:00.000Z');
     const first = await archive.read(file, now);
@@ -31,7 +31,7 @@ test('history archive builds compact hourly deltas and consumes only appended by
     assert.equal(first.segments.length, 1);
     assert.equal(first.segments[0].wh, 10);
 
-    fs.appendFileSync(file, row('2026-12-25T10:20:00.000Z', 'dev-1', 75, 125));
+    fs.appendFileSync(file, row('2026-12-25T10:10:00.000Z', 'dev-1', 75, 125));
     const second = await archive.read(file, now);
     assert.equal(second.indexedBytes, fs.statSync(file).size);
     assert.equal(second.segments.length, 1);
