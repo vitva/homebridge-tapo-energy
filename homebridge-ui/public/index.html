@@ -4,15 +4,10 @@
       <h3 class="mb-1">Tapo Energy</h3>
       <div class="text-muted small">Локальная статистика устройств и общий счётчик электроэнергии</div>
     </div>
-    <button id="refresh" class="btn btn-outline-primary" type="button">Обновить</button>
   </div>
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
-    <div class="d-flex flex-wrap gap-2 mb-3 energy-actions">
-      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал</button>
-      <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
-    </div>
     <div class="row g-3 mb-4">
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Текущая мощность</div><div class="fs-3 fw-semibold" id="power">—</div><div class="small text-muted" id="power-note"></div></div></div></div>
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Накопленная энергия</div><div class="fs-3 fw-semibold" id="total">—</div><div class="small text-muted">По сохранённым счётчикам</div></div></div></div>
@@ -60,6 +55,10 @@
   <hr class="my-4">
   <h5>Данные плагина</h5>
   <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.</p>
+  <div class="d-flex flex-wrap gap-2 mb-2 energy-actions">
+    <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал</button>
+    <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
+  </div>
   <div class="d-flex flex-wrap gap-2 mb-2">
     <button id="keep-data" class="btn btn-outline-secondary btn-sm" type="button">Оставить данные для переустановки</button>
     <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить историю и кэш плагина</button>
@@ -452,15 +451,12 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   }
 
   async function refreshDashboard(loadHistory = false) {
-    $('refresh').disabled = true;
     try {
       const data = await homebridge.request('/dashboard');
       renderDashboard(data);
       if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
-    } finally {
-      $('refresh').disabled = false;
     }
   }
 
@@ -731,7 +727,6 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     }
   }
 
-  $('refresh').addEventListener('click', () => refreshDashboard(true));
   $('period').addEventListener('change', () => refreshHistory(true));
   $('device-filter').addEventListener('change', () => refreshHistory(true));
   $('chart-viewport').addEventListener('scroll', updateChartPosition, { passive: true });
