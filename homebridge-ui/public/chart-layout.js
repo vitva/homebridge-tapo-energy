@@ -1,7 +1,8 @@
 'use strict';
 // Content-sized axis lane with adaptive Y scale and no extra edge gutters.
 (function (root) {
-  const currentLocale = () => (root && root.TapoLocale) || 'ru-RU';\n  function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
+  const currentLocale = () => (root && root.TapoLocale) || 'ru-RU';
+  function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
       day: { bucketCount: 24, tickEvery: 1, labelFontSize: 12 },
       week: { bucketCount: 168, tickEvery: 1, labelFontSize: 12 },
