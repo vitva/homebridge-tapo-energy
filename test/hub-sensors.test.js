@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('../accessories/hub-devices');
 const { MotionAccessory } = require('../accessories/sensors');
 
-function makeHarness(Type, child) {
+function makeHarness(Type, child, device = {}) {
   const services = new Map();
   const accessory = {
     displayName: 'H100 child',
@@ -39,7 +39,7 @@ function makeHarness(Type, child) {
     HapStatusError: class HapStatusError extends Error { constructor(status) { super(status); this.status = status; } },
     HAPStatus: { SERVICE_COMMUNICATION_FAILURE: 'SERVICE_COMMUNICATION_FAILURE' },
   } }, log: { warn() {}, info() {}, debug() {} } };
-  const handler = new Type(platform, accessory, {}, { device_id: 'child-1', ...child });
+  const handler = new Type(platform, accessory, device, { device_id: 'child-1', ...child });
   return { handler, services, Characteristic };
 }
 
@@ -110,7 +110,7 @@ test('motion child list drives sensors on hubs without event logs only', () => {
 
   const loggedDevice = { hasLogs: true };
   const logged = makeHarness(MotionAccessory, {}, loggedDevice);
-  logged.handler.onEvent({ type: 'motion' });
+  logged.handler.setMotion(true);
   logged.handler.updateChild({ device_id: 'child-1', detected: false, at_low_battery: false });
   assert.equal(logged.services.get('MotionSensor').getCharacteristic(logged.Characteristic.MotionDetected).getter(), true,
     'a stale child-list value must not erase a newer event-log trigger');
