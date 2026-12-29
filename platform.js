@@ -502,7 +502,11 @@ class TapoEnergyPlatform {
       if (Number.isFinite(watts) && watts >= 0) dev.powerCapable = true;
       await this.setupHomeAccessory(dev, info);
       const handler = this.homeHandlers.get(dev.id);
-      if (handler) { handler.setReachable(true); handler.update(info); }
+      if (handler) {
+        handler.setReachable(true);
+        handler.update(info);
+        if (handler.updateEnergy) handler.updateEnergy({ watts });
+      }
       dev.reading = { watts, voltage, current, todayWh, monthWh };
       dev.counter = this.store.counter(dev.id);
       const wasStarted = dev.counter.started;
