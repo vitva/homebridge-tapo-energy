@@ -31,13 +31,11 @@ test('reads H100 child inventory without adding children to the energy-device co
   const { platform } = makePlatform();
   const hub = {
     id: 'hub-100', model: 'H100', name: 'Hall hub', ip: '192.0.2.50',
-    transport: { send: async request => ({
-      error_code: 0,
-      result: { sum: 1, child_device_list: [{
+    getInfo: async () => ({ nickname: 'Hall hub' }),
+    getChildren: async () => [{
         device_id: 's200d-child', nickname: Buffer.from('Wall button').toString('base64'),
         model: 'S200D', category: 'button', status: 'online',
-      }] },
-    }) },
+      }],
   };
   platform.hubs.set(hub.id, hub);
   await platform.readHubChildren(hub);
