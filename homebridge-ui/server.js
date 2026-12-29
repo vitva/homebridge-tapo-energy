@@ -74,7 +74,7 @@ const { HistoryArchive } = require('../lib/history-archive');
       }));
       // The CSV archive is indexed incrementally: the first request after a
       // process start scans it once; later chart refreshes consume only bytes
-      // appended since the previous request. The compact hourly map is bounded
+      // appended since the previous request. The compact 15-minute index is bounded
       // to the longest chart window plus a recovery margin.
       const history = mergeHistorySources([], saved?.intervals || [], {
         range, deviceId, now, timeZone, baselines, archiveSegments: archive.segments,
