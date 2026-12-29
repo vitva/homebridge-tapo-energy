@@ -2,7 +2,7 @@
   "name": "homebridge-tapo-energy",
   "displayName": "Tapo Energy Local Edition",
   "version": "0.1.10-beta.104",
-  "description": "Local Tapo KLAP and TPAP energy monitoring for Apple Home through Matter ElectricalMeter. No Tapo cloud required.",
+  "description": "Local Tapo KLAP, TPAP and AES energy monitoring for Apple Home through Matter ElectricalMeter. No Tapo cloud required.",
   "license": "Apache-2.0",
   "main": "index.js",
   "files": [
