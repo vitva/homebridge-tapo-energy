@@ -583,3 +583,30 @@ test('throttles individual Matter outlet energy reports to one per minute like T
     platform.stop();
   }
 });
+
+
+test('an unplugged direct Matter outlet clears stale live watts without touching cumulative energy', async () => {
+  const { platform, calls } = makePlatform();
+  platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
+  const dev = {
+    id: 'dev-direct-offline', name: 'Direct plug', model: 'P110M',
+    powerCapable: true, reading: { watts: 18.5, voltage: 230, current: 0.08 },
+    transport: { send: async () => ({ error_code: -1501, result: {} }) },
+  };
+  platform.devices.set(dev.id, dev);
+  const uuid = platform.matterOutletUuid(dev);
+  platform.matterRegistered.add(uuid);
+  platform.deviceMatterValues.set(uuid, { power: 18500, on: true });
+  const counter = platform.store.counter(dev.id);
+  counter.update({ todayWh: 3, monthWh: 80 });
+  const totalWh = counter.totalWh;
+
+  await platform.pollMatterPower();
+
+  assert.equal(dev.reading, null, 'the last live telemetry sample must not remain visible');
+  assert.ok(calls.updated.some(call =>
+    call[0] === uuid && call[1] === 'electricalPowerMeasurement' && call[2].activePower === null
+  ), 'Matter activePower is cleared on communication failure');
+  assert.equal(platform.deviceMatterValues.get(uuid).power, null);
+  assert.equal(counter.totalWh, totalWh, 'the cumulative energy counter is not changed');
+});
