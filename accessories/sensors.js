@@ -143,4 +143,4 @@ class MotionAccessory extends BaseAccessory {
   }
 }
 
-module.exports = { ButtonAccessory, MotionAccessory, labelButton };
+module.exports = { ButtonAccessory, MotionAccessory, labelButton, battery, updateBattery };
