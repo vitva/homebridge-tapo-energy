@@ -307,3 +307,24 @@ test('an unplugged metered relay clears stale live watts but preserves its cumul
     update.value.activePower === null
   ), 'Matter live power is cleared instead of retaining the last watts');
 });
+
+
+test('S112 child with a missing state is No Response until a fresh state arrives', async t => {
+  const { platform, hap } = makePlatform(t);
+  const { parent, children } = s112Parent();
+  await platform.setupRelayBox(parent, parent.info);
+  const relayId = 's112-relay-a';
+  const handler = platform.homeHandlers.get(relayId);
+  const on = handler.svc.getCharacteristic(hap.Characteristic.On);
+  assert.equal(on.get(), false);
+
+  const missing = children.map(child => ({ ...child }));
+  delete missing[0].device_on;
+  await platform.setupRelayBox(parent, parent.info, Object.assign(missing, { complete: true }));
+  assert.equal(handler.reachable, false);
+  assert.throws(() => on.get(), error => error.status === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+
+  await platform.setupRelayBox(parent, parent.info, Object.assign(children.map(child => ({ ...child })), { complete: true }));
+  assert.equal(handler.reachable, true);
+  assert.equal(on.get(), false);
+});
