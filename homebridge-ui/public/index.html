@@ -11,10 +11,10 @@
     </div>
 
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
-      <div><h5 class="mb-1">История потребления</h5><div class="small text-muted" id="history-summary">—</div></div>
+      <div><h5 class="mb-1">История потребления</h5></div>
     </div>
     <div class="card mb-3"><div class="card-body">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div><button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button></div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div class="d-flex flex-column align-items-start gap-1"><div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div><div class="small text-muted" id="history-summary">—</div></div></div>
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-navigation">
         <span class="small text-muted" id="chart-position" aria-live="polite">—</span>
       </div>
@@ -110,9 +110,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .selected-value{fill:var(--tapo-energy-value);font-size:12px;font-weight:700;pointer-events:none}
 #power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-energy-value)!important}
 #chart-position{min-height:1.25rem}
-#chart-latest{white-space:nowrap}
 #chart-position{min-height:1.25rem}
-#chart-latest{white-space:nowrap}
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
@@ -409,7 +407,6 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     viewport.dataset.plotWidth = String(plotWidth);
     viewport.dataset.firstAt = String(result.startAt);
     viewport.dataset.lastAt = String(result.endAt);
-    $('chart-latest').disabled = points.length === 0;
     if (selectedIndex >= 0) describePoint(selectedIndex);
     else {
       $('chart-detail-period').textContent = 'Нет записей в выбранном периоде';
@@ -728,9 +725,6 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   $('period').addEventListener('change', () => refreshHistory(true));
   $('device-filter').addEventListener('change', () => refreshHistory(true));
   $('chart-viewport').addEventListener('scroll', updateChartPosition, { passive: true });
-  $('chart-latest').addEventListener('click', () => {
-    $('chart-viewport').scrollTo({ left: $('chart-viewport').scrollWidth, behavior: 'smooth' });
-  });
   $('export').addEventListener('click', exportCsv);
   $('reset-accumulation').addEventListener('click', resetAccumulation);
   $('clear-history').addEventListener('click', clearHistory);
