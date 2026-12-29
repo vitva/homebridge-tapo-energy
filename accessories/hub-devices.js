@@ -235,7 +235,7 @@ class HubAlarmAccessory extends BaseAccessory {
       throw this.commFailure();
     }
     this.alarmAcknowledged = !on;
-    this.staleActiveReads = on ? 0 : 1;
+    this.staleActiveReads = on ? 0 : 2;
     this.persistAcknowledgement();
     this.state.alarmActive = on;
     if (!on) this.lastAlarmState = false;
