@@ -215,6 +215,7 @@ class TapoEnergyPlatform {
           ...child, id: child.device_id, hubId: hub.id,
           hubName: hub.name || hub.model || 'Tapo hub',
           model: child.model || 'Tapo child device',
+          kind: kindOf({ model: child.model, category: child.category, type: child.type }),
           name: child.nickname || child.model || 'Tapo child device',
           online: child.status !== 'offline',
         });
@@ -291,8 +292,9 @@ class TapoEnergyPlatform {
     const watcher = new HubWatcher(hub, { intervalMs: Math.max(150, Number(this.config.buttonPollMs) || 400), debug: m => this.log.debug(m) });
     const Categories = this.api.hap.Categories;
     for (const child of children) {
-      const kind = kindOf({ model: child.model, category: child.category, type: child.type });
+      const detected = kindOf({ model: child.model, category: child.category, type: child.type });
       const pref = this.devicePreference(child.device_id);
+      const kind = pref.entity === 'auto' ? detected : pref.entity;
       if (pref.hidden) { this.unregisterHomeAccessory(child.device_id); continue; }
       const name = pref.name || child.nickname || child.model || 'Tapo child';
       let handler = null;
