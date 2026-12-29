@@ -10,18 +10,26 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
 
   assert.ok(html.includes('<h5 class="mb-3">Общий счётчик электроэнергии</h5>'));
   
-  const periodLabel = html.indexOf('Потребление за период');
-  const archiveCount = html.indexOf('id="history-summary"');
+  const periodLabel = html.indexOf('Потребление за выбранный период');
   const chartViewport = html.indexOf('id="chart-viewport"');
   const chartPosition = html.indexOf('id="chart-position"');
   const chartCaption = html.indexOf('id="chart-caption"');
   const chartDetail = html.indexOf('id="chart-detail"');
   const deviceTable = html.indexOf('<tbody id="devices"></tbody>');
-  assert.ok(chartViewport >= 0 && periodLabel > chartViewport && archiveCount > periodLabel &&
-    chartPosition > archiveCount && chartCaption > chartPosition,
-    'period consumption, archive count and latest-data position are displayed below the chart and before its caption');
+  assert.ok(chartViewport >= 0 && periodLabel > chartViewport && chartPosition > periodLabel &&
+    chartCaption > chartPosition,
+    'selected-period consumption and latest-data position are displayed below the chart and before its caption');
   assert.ok(chartDetail >= 0 && chartDetail < chartViewport,
     'selected interval card is displayed immediately above the history chart');
+  assert.ok(html.includes("$('period-energy').textContent = kwh(result.energyWh);"),
+    'period energy is displayed without the За период prefix');
+  assert.ok(!html.includes('history-summary') && !html.includes('записей в архиве'),
+    'archive record count is not displayed');
+  assert.ok(html.includes('.chart-selection{width:96%;') &&
+    !html.includes('border-left:4px solid var(--bs-primary)'),
+    'selected interval card is slightly narrower and has no blue left stripe');
+  assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card{background:var(--tapo-selection-bg)'),
+    'general energy counters use the selected interval card fill');
   assert.ok(html.indexOf('for="period"') < chartCaption && html.indexOf('for="device-filter"') < chartCaption,
     'period and device filters are placed above the chart caption');
   assert.ok(html.indexOf('id="export"') > chartCaption,
@@ -45,4 +53,16 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
   assert.ok(maintenance > summary && maintenance < detailsEnd, 'maintenance controls are inside collapsible section');
   assert.ok(settings > summary && settings < detailsEnd, 'plugin configuration is inside collapsible section');
   assert.ok(detailsEnd > settings, 'collapsible section closes after plugin settings');
+
+  const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.schema.json'), 'utf8'));
+  const properties = schema.schema.properties;
+  for (const key of ['name', 'email', 'password', 'hosts', 'pollSeconds', 'sweep', 'publishPower',
+    'publishEnergy', 'publishElectricalSensorTest', 'companyName', 'meterName', 'accountName']) {
+    assert.ok(properties[key].title && /[А-Яа-яЁё]/.test(properties[key].title),
+      key + ' setting title is translated into Russian');
+    if (properties[key].description) {
+      assert.ok(/[А-Яа-яЁё]/.test(properties[key].description),
+        key + ' setting description is translated into Russian');
+    }
+  }
 });
