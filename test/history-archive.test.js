@@ -99,3 +99,23 @@ test('history archive prunes hourly data outside its retention window but keeps 
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('history archive returns only the selected chart window and device', async () => {
+  const { directory, file } = fixture();
+  try {
+    fs.writeFileSync(file, HEADER +
+      row('2026-12-20T10:00:00.000Z', 'dev-1', 50, 100) +
+      row('2026-12-20T10:05:00.000Z', 'dev-1', 55, 105) +
+      row('2026-12-25T10:00:00.000Z', 'dev-2', 70, 200) +
+      row('2026-12-25T10:05:00.000Z', 'dev-2', 75, 205));
+    const archive = new HistoryArchive();
+    const now = Date.parse('2026-12-25T10:30:00.000Z');
+    const startAt = Date.parse('2026-12-25T00:00:00.000Z');
+    const result = await archive.read(file, now, startAt, 'dev-2');
+    assert.equal(result.segments.length, 1);
+    assert.equal(result.segments[0].deviceId, 'dev-2');
+    assert.equal(result.segments[0].wh, 5);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
