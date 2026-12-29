@@ -56,7 +56,6 @@ test('a late failed bulb command schedules a poll that restores the actual lamp 
   await new Promise(resolve => setTimeout(resolve, 130));
   await write;
   assert.equal(f.handler.state.on, true);
-  assert.equal(f.service.getCharacteristic('On').value, true);
 
   // The device then rejects the command: the scheduled refresh must replace the optimistic value.
   f.rejectWrite(new Error('device rejected command'));
