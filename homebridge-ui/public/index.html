@@ -149,6 +149,14 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       'Общий счётчик электроэнергии':'Загальний лічильник електроенергії','Загружаем показания…':'Завантаження показників…','Текущая мощность':'Поточна потужність','Накопленная энергия':'Накопичена енергія','По сохранённым счётчикам':'За збереженими лічильниками','За сегодня':'За сьогодні','Сумма устройств':'Сума пристроїв','За месяц':'За місяць','История потребления':'Історія споживання','Выбранный интервал':'Вибраний інтервал','Выберите столбец, чтобы увидеть период.':'Виберіть стовпчик, щоб побачити період.','Потребление за выбранный период':'Споживання за вибраний період','Период':'Період','Устройство':'Пристрій','Все устройства':'Усі пристрої','Скачать архив':'Завантажити архів','Подготовить архив':'Підготувати архів','Настройки плагина':'Налаштування плагіна','Устройства':'Пристрої','Модель / IP':'Модель / IP','Связь':'Зв’язок','Мощность':'Потужність','Напряжение':'Напруга','Ток':'Струм','Сегодня':'Сьогодні','Месяц':'Місяць','Всего':'Усього','Данные плагина':'Дані плагіна','Сбросить интервал':'Скинути інтервал','Очистить историю':'Очистити історію','В сети':'У мережі','Ошибка связи':'Помилка зв’язку','Нет данных':'Немає даних','Недоступна':'Недоступна','Сохранить настройки':'Зберегти налаштування','Автоматически':'Автоматично','Дата и время':'Дата й час'
     }
   };
+
+  Object.assign(UI_TEXT.en, {
+    'Прокручиваемый график истории потребления':'Scrollable energy history chart','Столбчатый график потребления энергии за выбранный период':'Bar chart of energy consumption for the selected period','История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.':'History and statistics are collected locally. Matter publishing and Apple Home pairing do not affect data collection.','Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.':'Data is stored separately from the plugin code in the Homebridge directory. History and cache can be cleared, but the accumulated Matter meter value is preserved to keep the registered counter monotonic.','По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.':'Data is kept by default. Deletion is performed after the next successful device poll.','Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.':'Change your Tapo account, time zone, polling interval and Matter publishing settings here.','Подготовить CSV':'Prepare CSV','Авторизация Tapo сохраняется в конфигурации Homebridge.':'Tapo authentication is stored in the Homebridge configuration.','Настройки Tapo Energy сохранены':'Tapo Energy settings saved','Не удалось сохранить настройки:':'Failed to save settings:','Не удалось загрузить форму настроек:':'Failed to load settings form:','Загрузка настроек…':'Loading settings…','В config.schema.json не найдены поля настроек':'No settings fields found in config.schema.json','Сервер вернул некорректную часть CSV-архива':'The server returned an invalid CSV archive part','Не удалось продолжить выгрузку CSV-архива':'Could not continue downloading the CSV archive','Превышено допустимое число частей архива':'The maximum number of archive parts was exceeded','Архив не содержит записей для выбранного периода':'The archive contains no entries for the selected period','Архив подготовлен. Нажмите «Скачать CSV-архив» под кнопкой экспорта.':'Archive prepared. Click “Download CSV archive” below the export button.','Не удалось подготовить CSV-архив:':'Failed to prepare CSV archive:','Подготовка…':'Preparing…','Получаем архив частями…':'Downloading archive in parts…','устройств ·':'devices ·','на связи':'online','столбцов':'bars','с':'from','до':'to','часов':'hours','нет данных':'no data','записей':'records','Выбрать интервал':'Select interval','Нет записей в выбранном периоде':'No entries in the selected period','последние данные':'latest data','прокрутите для продолжения':'scroll to continue','Не удалось получить статистику:':'Failed to get statistics:','Ошибка чтения истории:':'Error reading history:','Нет ожидающих действий обслуживания.':'No pending maintenance actions.','выполняется — отменить уже нельзя.':'in progress — it can no longer be cancelled.','ожидает следующего успешного опроса устройства.':'waiting for the next successful device poll.','Отменить':'Cancel','Действие отменено.':'Action cancelled.','Не удалось отменить действие.':'Could not cancel the action.','Ошибка отмены:':'Cancellation error:','выполнено:':'completed:','Не удалось проверить состояние отложенных действий:':'Could not check pending action status:','Не удалось выполнить действие:':'Could not perform the action:','Очистить локальный журнал интервалов? Накопленный Matter-счётчик не обнуляется и остаётся монотонным. Текущие показания Tapo продолжат учёт с новой точки.':'Clear the local interval log? The accumulated Matter meter is not reset and remains monotonic. Current Tapo readings will continue from a new baseline.','Запрос на очистку интервалов принят. Накопленное значение счётчика Apple Home сохранится.':'The interval reset request was accepted. The accumulated Apple Home meter value will be preserved.','Удалить архив измерений и записи истории? Накопленные значения энергии останутся без изменений.':'Delete the measurement archive and history records? Accumulated energy values will remain unchanged.','Запрос на очистку истории принят.':'The history clear request was accepted.','Удалить историю, CSV-архив, снимок панели и кэш устройств? Накопленное значение Matter-счётчика и его идентичность сохранятся, чтобы счётчик Apple Home не уменьшился. Плагин останется установленным.':'Delete history, CSV archive, dashboard snapshot and device cache? The accumulated Matter meter value and identity will be preserved so the Apple Home counter does not decrease. The plugin will remain installed.','Запрос на удаление данных принят. После переустановки история не восстановится.':'The data deletion request was accepted. History cannot be restored after reinstallation.','Данные не изменены. При удалении и последующей переустановке плагина они останутся в каталоге Homebridge.':'Data was not changed. It will remain in the Homebridge directory if the plugin is removed and reinstalled.','Данные оставлены без изменений':'Data left unchanged','Скачать CSV-архив':'Download CSV archive'
+  });
+  Object.assign(UI_TEXT.de, {
+    'Прокручиваемый график истории потребления':'Horizontal scrollbarer Verbrauchsverlauf','Столбчатый график потребления энергии за выбранный период':'Balkendiagramm des Energieverbrauchs im ausgewählten Zeitraum','История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.':'Verlauf und Statistiken werden lokal erfasst. Matter-Veröffentlichung und Apple-Home-Kopplung beeinflussen die Datenerfassung nicht.','Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.':'Die Daten werden getrennt vom Plugin-Code im Homebridge-Verzeichnis gespeichert. Verlauf und Cache können gelöscht werden; der kumulierte Matter-Zählerstand bleibt erhalten, damit der registrierte Zähler monoton bleibt.','По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.':'Standardmäßig bleiben die Daten erhalten. Das Löschen erfolgt nach der nächsten erfolgreichen Geräteabfrage.','Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.':'Hier können Sie das Tapo-Konto, die Zeitzone, das Abfrageintervall und die Matter-Veröffentlichung ändern.','Подготовить CSV':'CSV vorbereiten','Авторизация Tapo сохраняется в конфигурации Homebridge.':'Die Tapo-Anmeldedaten werden in der Homebridge-Konfiguration gespeichert.','Настройки Tapo Energy сохранены':'Tapo-Energy-Einstellungen gespeichert','Не удалось сохранить настройки:':'Einstellungen konnten nicht gespeichert werden:','Не удалось загрузить форму настроек:':'Einstellungsformular konnte nicht geladen werden:','Загрузка настроек…':'Einstellungen werden geladen…','В config.schema.json не найдены поля настроек':'Keine Einstellungsfelder in config.schema.json gefunden','устройств ·':'Geräte ·','на связи':'online','столбцов':'Balken','с':'von','до':'bis','часов':'Uhr','нет данных':'keine Daten','записей':'Einträge','Выбрать интервал':'Zeitraum auswählen','Нет записей в выбранном периоде':'Keine Einträge im ausgewählten Zeitraum','последние данные':'neueste Daten','прокрутите для продолжения':'zum Fortfahren scrollen','Отменить':'Abbrechen','Действие отменено.':'Aktion abgebrochen.','Подготовка…':'Wird vorbereitet…','Получаем архив частями…':'Archiv wird in Teilen geladen…','Архив подготовлен. Нажмите «Скачать CSV-архив» под кнопкой экспорта.':'Archiv vorbereitet. Klicken Sie unter der Export-Schaltfläche auf „CSV-Archiv herunterladen“.','Скачать CSV-архив':'CSV-Archiv herunterladen'
+  });
+
   let uiLanguage = 'ru';
   let uiLocale = 'ru-RU';
   function tr(value) {
@@ -331,13 +339,13 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!point) return;
       const date = new Date(point.at);
       const dateLabel = result.range === 'day' || result.range === 'week'
-        ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' с ' +
-          date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' до ' +
-          new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' часов'
+        ? date.toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' с ' +
+          date.toLocaleTimeString(uiLocale, { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' до ' +
+          new Date(point.endAt).toLocaleTimeString(uiLocale, { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' часов'
         : (result.range === 'halfyear'
-          ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions })
-          : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', ...timeZoneOptions })
-            : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions }));
+          ? date.toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions })
+          : result.range === 'year' ? date.toLocaleDateString(uiLocale, { month: 'long', year: 'numeric', ...timeZoneOptions })
+            : date.toLocaleDateString(uiLocale, { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions }));
       const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
       $('chart-detail-period').textContent = dateLabel;
       $('chart-detail-energy').textContent = amount;
@@ -380,9 +388,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       rect.setAttribute('tabindex', '0');
       rect.setAttribute('data-index', String(index));
       rect.setAttribute('aria-label', (value === null ? 'Нет данных' : kwh(value)) + ', ' +
-        new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
+        new Date(point.at).toLocaleString(uiLocale, timeZoneOptions));
       const title = document.createElementNS(svg.namespaceURI, 'title');
-      title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions) + ' · ' +
+      title.textContent = new Date(point.at).toLocaleString(uiLocale, timeZoneOptions) + ' · ' +
         (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' записей';
       rect.appendChild(title);
       rect.addEventListener('click', () => describePoint(index));
@@ -416,7 +424,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       label.setAttribute('role', 'button');
       label.setAttribute('tabindex', '0');
       label.setAttribute('data-index', String(index));
-      label.setAttribute('aria-label', 'Выбрать интервал ' + new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
+      label.setAttribute('aria-label', 'Выбрать интервал ' + new Date(point.at).toLocaleString(uiLocale, timeZoneOptions));
       label.setAttribute('focusable', 'true');
       label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');
       const date = new Date(point.at);
@@ -502,8 +510,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     const atLatest = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 3;
     const timeZone = viewport.dataset.timeZone;
     const timeZoneOptions = timeZone ? { timeZone } : {};
-    $('chart-position').textContent = first.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }) + ' – ' +
-      last.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }) +
+    $('chart-position').textContent = first.toLocaleDateString(uiLocale, { day: '2-digit', month: '2-digit', ...timeZoneOptions }) + ' – ' +
+      last.toLocaleDateString(uiLocale, { day: '2-digit', month: '2-digit', ...timeZoneOptions }) +
       (atLatest ? ' · последние данные' : ' · прокрутите для продолжения');
   }
 
@@ -570,7 +578,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         const key = completed.action + ':' + completed.completedAt;
         if (key !== lastMaintenanceResultKey) {
           lastMaintenanceResultKey = key;
-          $('data-management-note').textContent = completed.label + ' выполнено: ' + new Date(completed.completedAt).toLocaleString('ru-RU') + '.';
+          $('data-management-note').textContent = completed.label + ' выполнено: ' + new Date(completed.completedAt).toLocaleString(uiLocale) + '.';
         }
       }
     } catch (error) {
