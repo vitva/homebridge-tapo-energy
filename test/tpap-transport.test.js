@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { TpapTransport } = require('../lib/transport/tpap');
+const { HomeDevice } = require('../lib/home-device');
 const { refused } = require('../lib/transport/session');
 const { TpapLogin } = require('./sim/tpap-login');
 
@@ -61,14 +62,15 @@ async function makeDevice(t, loginOptions = {}, password = PASSWORD) {
 
 test('TPAP performs a full local SPAKE2+ login, reads, switches and renews an expired session', async t => {
   const { login, state, transport } = await makeDevice(t);
-  const info = await transport.send({ method: 'get_device_info' });
-  assert.equal(info.result.nickname, 'Simulated plug');
+  const device = new HomeDevice({ id: 'tpap-sim', ip: '127.0.0.1', port: transport.port, model: 'P110', mac: MAC, owner: owner(EMAIL), protocol: 'tpap' }, transport);
+  const info = await device.getInfo();
+  assert.equal(info.nickname, 'Simulated plug');
   assert.equal(transport.account, 0);
-  await transport.send({ method: 'set_device_info', params: { device_on: true } });
+  await device.setInfo({ device_on: true });
   assert.equal(state.device_on, true);
   login.sessions.clear();
-  const after = await transport.send({ method: 'get_device_info' });
-  assert.equal(after.result.device_on, true);
+  const after = await device.getInfo();
+  assert.equal(after.device_on, true);
   assert.equal(login.logins, 2);
   assert.equal(login.failed, 0);
 });
