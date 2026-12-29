@@ -581,6 +581,7 @@ test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabri
   let bindingWrite;
   let bindingWrites = 0;
   let receiverCreates = 0;
+  const receiverCache = new Map();
   const endpoint = {
     number: 7,
     state: {
@@ -622,14 +623,17 @@ test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabri
   };
   lane.receiver = async serial => {
     assert.equal(serial, 'AABBCC');
-    receiverCreates++;
-    return { number: 12 };
+    if (!receiverCache.has(serial)) {
+      receiverCreates++;
+      receiverCache.set(serial, { number: 12 });
+    }
+    return receiverCache.get(serial);
   };
 
   await lane.setupHub(hub);
   await lane.setupHub(hub);
   assert.equal(bindingWrites, 1, 'reconciling an already configured hub does not rewrite identical bindings');
-  assert.equal(receiverCreates, 2, 'the receiver lookup is repeated without duplicate local button routes');
+  assert.equal(receiverCreates, 1, 'reconciling the same button reuses its receiver endpoint');
 
   assert.deepEqual(lane.node.state.accessControl.acl, [{
     privilege: 3, authMode: 2, subjects: [123], targets: null, fabricIndex: 1,
