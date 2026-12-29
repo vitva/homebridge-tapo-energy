@@ -210,6 +210,9 @@ class TapoEnergyPlatform {
   }
   async readHubChildren(hub) {
     try {
+      if (typeof hub.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(hub.transport);
+      const hubInfo = await hub.getInfo();
+      hub.name = hubInfo.nickname || hub.name || hub.model || 'Tapo hub';
       const children = await hub.getChildren();
       hub.children = children;
       for (const child of children) {
