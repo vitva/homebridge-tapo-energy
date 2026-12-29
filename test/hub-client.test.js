@@ -49,7 +49,7 @@ test('controls a child through control_child and validates nested errors', async
 });
 
 test('rejects malformed child IDs and decodes names conservatively', async () => {
-  assert.throws(() => controlChild(null, '', 'get_device_info'), /childId is required/);
+  await assert.rejects(controlChild(null, '', 'get_device_info'), /childId is required/);
   assert.equal(decodeTapoText('Plain name'), 'Plain name');
   assert.equal(decodeTapoText(Buffer.from('Кнопка').toString('base64')), 'Кнопка');
 });
