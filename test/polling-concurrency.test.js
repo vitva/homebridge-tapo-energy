@@ -130,8 +130,10 @@ test('skips a Matter power read while another poll owns that device session', as
 });
 
 
-test('uses a 10-second telemetry default and keeps network discovery on a 2-minute cadence', async t => {
+test('uses Tapo Hub per-device telemetry cadence and keeps discovery on a 2-minute cadence', async t => {
   const { platform } = makePlatform(t);
+  assert.equal(platform.matterPollIntervalMs, 10000);
+  assert.equal(platform.nonMatterPollIntervalMs, 30000);
   assert.equal(platform.pollIntervalMs, 10000);
   assert.equal(platform.discoveryIntervalMs, 120000);
 
@@ -145,17 +147,52 @@ test('uses a 10-second telemetry default and keeps network discovery on a 2-minu
   };
   platform.readDevice = async dev => {
     reads++;
+    dev.powerCapable = false;
     dev.reading = { watts: 5, todayWh: 1, monthWh: 1 };
   };
 
   await platform.poll();
   await platform.poll();
-
-  assert.equal(discoveries, 1, 'LAN discovery must not run on every 10-second telemetry cycle');
-  assert.equal(reads, 2, 'known devices must still be sampled on every telemetry cycle');
+  assert.equal(discoveries, 1, 'LAN discovery must not run on every scheduler tick');
+  assert.equal(reads, 1, 'non-Matter devices must not be sampled twice within 30 seconds');
+  platform.deviceTelemetryAt.set('plug-discovery-cadence', Date.now() - 30001);
+  await platform.poll();
+  assert.equal(reads, 2, 'non-Matter devices become due after 30 seconds');
 });
 
-test('honours an explicitly configured longer telemetry interval', t => {
+test('Matter outlets are sampled every 10 seconds while non-Matter devices wait 30 seconds', async t => {
+  const { platform } = makePlatform(t);
+  platform.discover = async () => [];
+  const matter = {
+    id: 'matter-plug', ip: '192.0.2.91', mac: 'AA:BB:CC:DD:EE:91',
+    model: 'P110M', type: 'SMART.TAPOPLUG', protocol: 'klap', port: 80,
+    powerCapable: true, reading: { watts: 1 },
+  };
+  const ordinary = {
+    id: 'ordinary-plug', ip: '192.0.2.92', mac: 'AA:BB:CC:DD:EE:92',
+    model: 'P110M', type: 'SMART.TAPOPLUG', protocol: 'klap', port: 80,
+    powerCapable: false, reading: { watts: 1 },
+  };
+  platform.devices.set(matter.id, matter);
+  platform.devices.set(ordinary.id, ordinary);
+  let matterReads = 0, ordinaryReads = 0;
+  platform.readDevice = async dev => {
+    if (dev.id === matter.id) { matterReads++; dev.powerCapable = true; }
+    else { ordinaryReads++; dev.powerCapable = false; }
+  };
+
+  await platform.poll();
+  await platform.poll();
+  assert.equal(matterReads, 1);
+  assert.equal(ordinaryReads, 1);
+  platform.deviceTelemetryAt.set(matter.id, Date.now() - 10001);
+  platform.deviceTelemetryAt.set(ordinary.id, Date.now() - 10001);
+  await platform.poll();
+  assert.equal(matterReads, 2, 'Matter outlet is due after 10 seconds');
+  assert.equal(ordinaryReads, 1, 'non-Matter device remains on its 30-second cadence');
+});
+
+test('honours an explicitly configured non-Matter telemetry interval', t => {
   const { platform } = makePlatform(t);
   platform.stop();
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-poll-custom-'));
@@ -168,8 +205,9 @@ test('honours an explicitly configured longer telemetry interval', t => {
     isMatterEnabled: () => false,
   };
   const custom = new TapoEnergyPlatform({ error(){}, warn(){}, info(){}, debug(){} }, {
-    email: 'test@example.invalid', password: 'test', pollSeconds: 30,
+    email: 'test@example.invalid', password: 'test', pollSeconds: 45,
   }, api);
   t.after(() => custom.stop());
-  assert.equal(custom.pollIntervalMs, 30000);
+  assert.equal(custom.nonMatterPollIntervalMs, 45000);
+  assert.equal(custom.pollIntervalMs, 10000);
 });
