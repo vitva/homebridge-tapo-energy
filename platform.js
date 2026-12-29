@@ -179,9 +179,15 @@ class TapoEnergyPlatform {
       } catch (e) {
         this.log.warn(`${dev.name || dev.model || dev.id}: could not publish Matter outlet: ${e.message}`);
         dev.forceHomeKitFallback = true;
-        dev.homeReady = false;
-        try { await this.setupHomeAccessory(dev, dev.info || {}); } catch (fallbackError) {
-          this.log.warn(`${dev.name || dev.model || dev.id}: HomeKit outlet fallback failed: ${fallbackError.message}`);
+        if (dev.isRelay && dev.parent) {
+          try { await this.setupRelayBox(dev.parent, dev.parent.info, dev.parent.relayChildren); } catch (fallbackError) {
+            this.log.warn(`${dev.name || dev.model || dev.id}: HomeKit relay fallback failed: ${fallbackError.message}`);
+          }
+        } else {
+          dev.homeReady = false;
+          try { await this.setupHomeAccessory(dev, dev.info || {}); } catch (fallbackError) {
+            this.log.warn(`${dev.name || dev.model || dev.id}: HomeKit outlet fallback failed: ${fallbackError.message}`);
+          }
         }
       }
     }
