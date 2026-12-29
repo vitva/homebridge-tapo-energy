@@ -116,3 +116,25 @@ test('motion child list drives sensors on hubs without event logs only', () => {
     'a stale child-list value must not erase a newer event-log trigger');
   logged.handler.stop?.();
 });
+
+
+test('H100 child event state wins over a lagging inventory snapshot for four seconds', () => {
+  const originalNow = Date.now;
+  let now = 100000;
+  Date.now = () => now;
+  try {
+    const { handler, services, Characteristic } = makeHarness(ContactAccessory, { open: false });
+    const contact = services.get('ContactSensor').getCharacteristic(Characteristic.ContactSensorState);
+    handler.onEvent({ type: 'state', state: { open: true } });
+    assert.equal(contact.getter(), 1, 'event is applied immediately');
+
+    handler.updateChild({ device_id: 'child-1', open: false });
+    assert.equal(contact.getter(), 1, 'older inventory snapshot cannot undo the event');
+
+    now += 4001;
+    handler.updateChild({ device_id: 'child-1', open: false });
+    assert.equal(contact.getter(), 0, 'a later inventory snapshot becomes authoritative after the lag window');
+  } finally {
+    Date.now = originalNow;
+  }
+});
