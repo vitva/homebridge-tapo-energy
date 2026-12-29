@@ -51,7 +51,13 @@ class TapoEnergyPlatform {
     // Device state and energy are refreshed on the 10-second cycle; network discovery is deliberately slower.
     this.discoveryIntervalMs = 120000;
     this.lastDiscoveryAt = 0;
-    this.pollIntervalMs = Math.max(10, Number(this.config.pollSeconds) || 10) * 1000;
+    // Match Tapo Hub's default telemetry cadence: Matter outlets every 10 s,
+    // other devices every 30 s. The scheduler ticks at the faster interval and
+    // each device is sampled only when its own deadline is due.
+    this.matterPollIntervalMs = Math.max(10, Number(this.config.matterPollSeconds) || 10) * 1000;
+    this.nonMatterPollIntervalMs = Math.max(10, Number(this.config.pollSeconds) || 30) * 1000;
+    this.pollIntervalMs = Math.min(this.matterPollIntervalMs, this.nonMatterPollIntervalMs);
+    this.deviceTelemetryAt = new Map();
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
@@ -190,8 +196,8 @@ class TapoEnergyPlatform {
     this.loadDeviceCache();
     this.removeHiddenHomeAccessories();
     await this.poll();
-    // Tapo Hub's default device cycle is 3 s. We keep HomeKit state refresh at 3 s,
-    // and sample energy/live electrical telemetry every 10 s to match its Matter energy cadence.
+    // HomeKit state remains on its independent 3-second cycle. The telemetry scheduler
+    // runs at the fastest configured cadence and applies a per-device 10/30-second deadline.
     this.pollTimer = setInterval(() => void this.poll(), this.pollIntervalMs);
     this.homeStateTimer = setInterval(() => void this.pollHomeStates(), 3000);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
@@ -491,12 +497,27 @@ class TapoEnergyPlatform {
         if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
         else this.devices.delete(rec.id);
       }
-      await mapWithConcurrency(this.devices.values(), this.pollConcurrency, dev =>
-        this.withDeviceRead(dev, () => this.readDevice(dev)));
+      const telemetryDue = dev => {
+        const preference = this.devicePreference(dev.id);
+        const matterOutlet = dev.powerCapable === true && this.matterEnabled() &&
+          !preference.hidden && ['auto', 'outlet'].includes(preference.entity);
+        const interval = matterOutlet ? this.matterPollIntervalMs : this.nonMatterPollIntervalMs;
+        const last = this.deviceTelemetryAt.get(dev.id) || 0;
+        return now - last >= interval;
+      };
+      await mapWithConcurrency([...this.devices.values()].filter(telemetryDue), this.pollConcurrency, async dev => {
+        await this.withDeviceRead(dev, async () => {
+          try { await this.readDevice(dev); }
+          finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
+        });
+      });
       await mapWithConcurrency(
-        [...this.homeDevices.values()].filter(dev => !['plug', 'unknown'].includes(dev.kind)),
+        [...this.homeDevices.values()].filter(dev => !['plug', 'unknown'].includes(dev.kind) && telemetryDue(dev)),
         this.pollConcurrency,
-        dev => this.withDeviceRead(dev, () => this.readHomeDevice(dev)),
+        dev => this.withDeviceRead(dev, async () => {
+          try { await this.readHomeDevice(dev); }
+          finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
+        }),
       );
       await mapWithConcurrency(
         [...this.hubs.values()].filter(hub => !hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000),
