@@ -2,6 +2,10 @@
 
 A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
 
+## Individual Matter outlet parity with Tapo Hub
+
+Power-capable Tapo plugs published individually use Matter `OnOffOutlet` with `onOff`, `electricalPowerMeasurement.activePower` (mW), and `electricalEnergyMeasurement.cumulativeEnergyImported` (mWh). The cumulative-energy feature is declared at commissioning, using the saved per-device counter (zero until a first baseline is available), so it is present in the Matter feature map from the start. Later cumulative-energy reports are limited to one per minute, matching Tapo Hub; power and on/off state are sent when their values change. The account-level `ElectricalMeter`, local counters, interval ledger and CSV archive remain independent.
+
 ## Beta 0.1.10-beta.100 — account-scoped Matter identity
 
 - Matter ElectricalMeter UUID now includes the persistent electricity-account ID, matching Evergy's account-scoped identity model.
