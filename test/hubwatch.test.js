@@ -86,3 +86,23 @@ test('hub watcher can stop tracking a child that was removed from the hub', () =
   assert.equal(watcher.children.has('child-1'), false);
   assert.equal(watcher.children.has('child-2'), true);
 });
+
+
+test('stopping a watcher during an in-flight poll prevents late events and timer rescheduling', async () => {
+  let resolveLogs;
+  const watcher = new HubWatcher({
+    triggerLogs: () => new Promise(resolve => { resolveLogs = resolve; }),
+  });
+  watcher.watch('button-1', 'button');
+  const received = [];
+  watcher.on('event', event => received.push(event));
+  watcher.start();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof resolveLogs, 'function');
+  watcher.stop();
+  resolveLogs([{ id: 1, event: 'single_click' }]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(received, []);
+  assert.equal(watcher.timer, null);
+  assert.equal(watcher.running, false);
+});
