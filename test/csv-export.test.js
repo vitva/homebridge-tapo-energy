@@ -133,7 +133,7 @@ test('CSV export paginates by byte cursor without repeating headers or skipping 
     for (let i = 0; i < 5; i++) rows.push(\`"2026-12-25T\${String(10 + i).padStart(2, '0')}:00:00.000Z","dev-1","100","230","1","20","\${300 + i}","0.5"\`);
     fs.writeFileSync(path.join(directory, 'energy-history.csv'), rows.join('\n') + '\n');
     const now = Date.parse('2026-12-25T16:00:00.000Z');
-    const first = await exportHistory({ directory, range: 'day', now, offset: 0, limit: 2 });
+    const first = await exportHistory({ directory, range: 'day', now, offset: 0, limit: 2, archiveEndOffset: null });
     const second = await exportHistory({
       directory, range: 'day', now, offset: first.nextOffset,
       archiveEndOffset: first.archiveEndOffset, limit: 2,
