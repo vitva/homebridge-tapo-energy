@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const { discover, isTapoHub } = require('./lib/discovery');
 const { KlapTransport } = require('./lib/transport/klap');
 const { TpapTransport } = require('./lib/transport/tpap');
+const { AesTransport } = require('./lib/transport/aes');
 const { EnergyStore } = require('./lib/energy');
 const { resolveTimeZone } = require('./lib/time-zone');
 const { createUtilityAccount } = require('./lib/utility-account');
@@ -92,6 +93,7 @@ class TapoEnergyPlatform {
     if (rec.protocol === 'tpap') {
       return new TpapTransport({ ...options, tls: rec.https, pake: rec.pake, userHash: rec.userHash });
     }
+    if (rec.protocol === 'aes') return new AesTransport({ ...options, loginVersion: rec.loginVersion });
     return new KlapTransport(options);
   }
   configureAccessory(accessory) { this.cachedAccessories.set(accessory.UUID, accessory); }
@@ -258,7 +260,7 @@ class TapoEnergyPlatform {
     try {
       const records = JSON.parse(fs.readFileSync(this.deviceCacheFile, 'utf8'));
       for (const rec of records) {
-        if (!rec || !rec.id || !rec.ip || !['klap', 'tpap'].includes(rec.protocol) || isTapoHub(rec) || this.homeDevices.has(rec.id)) continue;
+        if (!rec || !rec.id || !rec.ip || !['klap', 'tpap', 'aes'].includes(rec.protocol) || isTapoHub(rec) || this.homeDevices.has(rec.id)) continue;
         const dev = createHomeDevice(rec, this.createTransport(rec));
         this.homeDevices.set(rec.id, dev);
         if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
@@ -763,7 +765,7 @@ class TapoEnergyPlatform {
         this.lastDiscoveryAt = now;
       }
       for (const rec of found) {
-        if (!['klap', 'tpap'].includes(rec.protocol)) continue;
+        if (!['klap', 'tpap', 'aes'].includes(rec.protocol)) continue;
         if (isTapoHub(rec)) {
           let hub = this.hubs.get(rec.id);
           if (!hub) {
@@ -845,7 +847,7 @@ class TapoEnergyPlatform {
       const handler = this.homeHandlers.get(dev.id);
       if (handler) { handler.setReachable(true); handler.update(info); }
     } catch (e) {
-      if (e.code === 'LOGIN_CHANGED') this.lastDiscoveryAt = 0;
+      if (e.code === 'LOGIN_CHANGED' || e.code === 'REFUSED') this.lastDiscoveryAt = 0;
       dev.lastError = e.message;
       const handler = this.homeHandlers.get(dev.id);
       if (handler) handler.setReachable(false);
