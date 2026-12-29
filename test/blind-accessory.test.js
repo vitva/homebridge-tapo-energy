@@ -6,7 +6,7 @@ const { BlindAccessory } = require('../accessories/relay');
 function makeBlind(context = {}) {
   const Service = { WindowCovering: 'WindowCovering', AccessoryInformation: 'AccessoryInformation' };
   const Characteristic = {
-    CurrentPosition: 'CurrentPosition', PositionState: 'PositionState', TargetPosition: 'TargetPosition',
+    CurrentPosition: 'CurrentPosition', PositionState: {}, TargetPosition: 'TargetPosition',
     HoldPosition: 'HoldPosition', ObstructionDetected: 'ObstructionDetected',
     Manufacturer: 'Manufacturer', Model: 'Model', SerialNumber: 'SerialNumber', FirmwareRevision: 'FirmwareRevision',
   };
