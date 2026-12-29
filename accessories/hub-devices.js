@@ -192,7 +192,11 @@ class HubAlarmAccessory extends BaseAccessory {
 
   persistAcknowledgement() {
     this.accessory.context = { ...this.accessory.context, alarmAcknowledged: this.alarmAcknowledged };
-    this.platform.api.updatePlatformAccessories?.([this.accessory]);
+    try {
+      this.platform.api.updatePlatformAccessories?.([this.accessory]);
+    } catch (error) {
+      this.log.warn(`[${this.name}] could not persist H100 alarm acknowledgement: ${error.message}`);
+    }
   }
 
   securityState() {
@@ -223,6 +227,9 @@ class HubAlarmAccessory extends BaseAccessory {
       this.svc.updateCharacteristic(this.hap.Characteristic.On, on);
     } else {
       this.updateSecurityState(active);
+    }
+    if (this.lastAlarmState !== active) {
+      this.log.info(`[${this.name}] H100 siren state: ${active ? 'TRIGGERED' : 'cleared'}${info.in_alarm_source ? ` (source: ${info.in_alarm_source})` : ''}.`);
     }
     this.lastAlarmState = active;
   }
