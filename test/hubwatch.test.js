@@ -106,3 +106,40 @@ test('stopping a watcher during an in-flight poll prevents late events and timer
   assert.equal(watcher.timer, null);
   assert.equal(watcher.running, false);
 });
+
+
+test('unwatching a child during an in-flight poll suppresses late events', async () => {
+  let resolveLogs;
+  const watcher = new HubWatcher({
+    triggerLogs: () => new Promise(resolve => { resolveLogs = resolve; }),
+  });
+  watcher.watch('contact-1', 'contact');
+  const received = [];
+  watcher.on('event', event => received.push(event));
+  const pending = watcher.pollOnce();
+  await new Promise(resolve => setImmediate(resolve));
+  watcher.unwatch('contact-1');
+  resolveLogs([{ id: 1, event: 'open' }]);
+  await pending;
+  assert.deepEqual(received, []);
+});
+
+test('stopping during a rejected in-flight poll suppresses late offline and error events', async () => {
+  let rejectLogs;
+  const watcher = new HubWatcher({
+    triggerLogs: () => new Promise((resolve, reject) => { rejectLogs = reject; }),
+  });
+  watcher.watch('button-1', 'button');
+  let offline = 0;
+  let errors = 0;
+  watcher.on('offline', () => offline++);
+  watcher.on('error', () => errors++);
+  const pending = watcher.pollOnce();
+  await new Promise(resolve => setImmediate(resolve));
+  watcher.stop();
+  rejectLogs(new Error('late failure'));
+  await pending;
+  assert.equal(offline, 0);
+  assert.equal(errors, 0);
+  assert.equal(watcher.failures, 0);
+});
