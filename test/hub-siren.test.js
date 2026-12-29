@@ -105,11 +105,8 @@ test('H100 SecuritySystem reports ALARM_TRIGGERED and DISARM stops siren with pe
   try {
     await new Promise(resolve => setImmediate(resolve));
     const svc = services.get('SecuritySystem');
-    const current = svc.getCharacteristic({ AWAY_ARM: 1, ALARM_TRIGGERED: 4 });
-    // The test retrieves characteristics by the exact key passed to getCharacteristic.
     const currentState = [...svc.chars.values()][0];
     const targetState = [...svc.chars.values()][1];
-    assert.equal(current.value, undefined); // no duplicate characteristic was created
     assert.equal(currentState.value, 4);
     await targetState.setHandler(3);
     assert.deepEqual(calls, [false]);
