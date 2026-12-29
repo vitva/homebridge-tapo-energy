@@ -52,30 +52,25 @@ class TapoEnergyPlatform {
   configureAccessory(accessory) { this.cachedAccessories.set(accessory.UUID, accessory); }
   configureMatterAccessory(accessory) { this.matterRestored.set(accessory.UUID, accessory); }
   devicePreference(deviceId) { return getDevicePreference(this.devicePreferences, deviceId); }
-  async setMatterDevicePower(dev, on, entity = 'outlet') {
+  async setMatterDevicePower(dev, on) {
     const response = await dev.transport.send({ method: 'set_device_info', params: { device_on: Boolean(on) } });
     if (!response || response.error_code !== 0) {
       throw new Error(`set_device_info: device error ${response?.error_code ?? 'empty response'}`);
     }
     if (dev.info) dev.info.device_on = Boolean(on);
-    const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:${entity === 'switch' ? 'OnOffSwitch' : 'OnOffOutlet'}`);
+    const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet`);
     await this.api.matter.updateAccessoryState(uuid, 'onOff', { onOff: Boolean(on) });
     this.log.info(`${dev.name || dev.model || dev.id}: switched ${on ? 'on' : 'off'} through Matter.`);
   }
   async syncMatterDeviceAccessories(wanted) {
     const matter = this.api.matter;
     const outletType = matter?.deviceTypes?.OnOffOutlet;
-    const switchType = matter?.deviceTypes?.OnOffSwitch;
-    if (!outletType && !switchType) return;
+    if (!outletType) return;
     for (const dev of this.devices.values()) {
       if (dev.powerCapable !== true) continue;
       const preference = this.devicePreference(dev.id);
-      const entity = preference.entity === 'auto' ? 'outlet' : preference.entity;
-      if (preference.hidden || !['outlet', 'switch'].includes(entity)) continue;
-      const deviceType = entity === 'switch' ? switchType : outletType;
-      if (!deviceType) continue;
-      const matterTypeName = entity === 'switch' ? 'OnOffSwitch' : 'OnOffOutlet';
-      const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:${matterTypeName}`);
+      if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
+      const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet`);
       wanted.add(uuid);
       const counter = this.store.counters.get(dev.id);
       const totalWh = Number.isFinite(dev.totalWh) ? dev.totalWh : counter?.totalWh;
@@ -88,15 +83,15 @@ class TapoEnergyPlatform {
       const accessory = {
         UUID: uuid,
         displayName: preference.name || dev.name || dev.model || 'Tapo outlet',
-        deviceType,
+        deviceType: outletType,
         manufacturer: 'TP-Link',
         model: dev.model || 'Tapo plug',
         serialNumber: String(dev.mac || dev.id).replace(/[^0-9A-Za-z]/g, '').slice(0, 32),
-        context: { deviceId: dev.id, source: 'local-tapo-klap', entity },
+        context: { deviceId: dev.id, source: 'local-tapo-klap', entity: 'outlet' },
         clusters,
         handlers: { onOff: {
-          on: async () => this.setMatterDevicePower(dev, true, entity),
-          off: async () => this.setMatterDevicePower(dev, false, entity),
+          on: async () => this.setMatterDevicePower(dev, true),
+          off: async () => this.setMatterDevicePower(dev, false),
         } },
       };
       try {
@@ -104,7 +99,7 @@ class TapoEnergyPlatform {
           await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
           this.matterRegistered.add(uuid);
           this.matterRestored.delete(uuid);
-          this.log.info(`Registered Tapo device in Apple Home as Matter ${entity}: ${accessory.displayName}`);
+          this.log.info(`Registered Tapo device in Apple Home as Matter outlet: ${accessory.displayName}`);
         } else {
           const previous = this.deviceMatterValues.get(uuid) || {};
           if (previous.on !== on) await matter.updateAccessoryState(uuid, 'onOff', clusters.onOff);
@@ -122,7 +117,7 @@ class TapoEnergyPlatform {
           energy: clusters.electricalEnergyMeasurement.cumulativeEnergyImported?.energy ?? null,
         });
       } catch (e) {
-        this.log.warn(`${dev.name || dev.model || dev.id}: could not publish Matter ${entity}: ${e.message}`);
+        this.log.warn(`${dev.name || dev.model || dev.id}: could not publish Matter outlet: ${e.message}`);
         dev.forceHomeKitFallback = true;
         dev.homeReady = false;
         try { await this.setupHomeAccessory(dev, dev.info || {}); } catch (fallbackError) {
@@ -293,7 +288,7 @@ class TapoEnergyPlatform {
     const detected = dev.kind || kindOf(dev.rec || dev);
     const kind = entity === 'auto' ? detected : entity;
     const name = pref.name || dev.name || dev.model || 'Tapo device';
-    if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && !dev.forceHomeKitFallback && ['auto', 'outlet', 'switch'].includes(entity)) {
+    if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && !dev.forceHomeKitFallback && ['auto', 'outlet'].includes(entity)) {
       dev.homeReady = true;
       return;
     }
