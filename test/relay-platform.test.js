@@ -476,3 +476,15 @@ test('H100 child accessories become unreachable when hub polling fails and recov
   assert.equal(handler.reachable, true, 'the next complete successful read restores child reachability');
   assert.equal(handler.svc.getCharacteristic(hap.Characteristic.ContactSensorState).get(), 1);
 });
+
+
+test('S112 relay switch reports No Response when a full child reading omits device_on', async t => {
+  const { platform, hap } = makePlatform(t);
+  const { parent } = s112Parent();
+  await platform.setupHomeAccessory(parent, parent.info);
+  const handler = platform.homeHandlers.get('s112-relay-a');
+  const on = handler.svc.getCharacteristic(hap.Characteristic.On);
+  assert.equal(on.get(), false);
+  handler.update({ device_id: 's112-relay-a', nickname: 'missing state' });
+  assert.throws(() => on.get(), error => error.status === -70402);
+});
