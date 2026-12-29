@@ -200,6 +200,24 @@ test('Fast Lane treats identical binding destinations in different fabrics as di
     new Set(['17']),
   ), [foreignFabric, wanted]);
 });
+test('Fast Lane reconciles Binding entries using the fabric index assigned by the hub', () => {
+  const current = [
+    { node: 55, endpoint: 17, cluster: 6, fabricIndex: 3 },
+    { node: 55, endpoint: 18, cluster: 8, fabricIndex: 3 },
+    { node: 55, endpoint: 17, cluster: 6, fabricIndex: 2 },
+  ];
+  const wanted = [
+    { node: 55, endpoint: 19, cluster: 6, fabricIndex: 3 },
+    { node: 55, endpoint: 19, cluster: 8, fabricIndex: 3 },
+  ];
+
+  // The controller's local fabric index is 1, but this hub assigned it index 3.
+  assert.deepEqual(mergeReceiverBindings(current, wanted, 55, 3, new Set(['17', '18', '19'])), [
+    current[2],
+    ...wanted,
+  ]);
+});
+
 test('Fast Lane replaces stale owned receiver bindings but preserves other destinations', () => {
   const current = [
     { node: 44, endpoint: 2, cluster: 6, fabricIndex: 1 },
