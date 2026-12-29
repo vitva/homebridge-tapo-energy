@@ -8,15 +8,20 @@ class FanAccessory extends BaseAccessory {
   constructor(platform, accessory, device) {
     super(platform, accessory, device);
     const { Service, Characteristic } = this.hap;
-    this.state = { on: false, level: 1 };
+    this.state = { on: undefined, level: 1 };
     this.svc = this.service(Service.Fanv2, accessory.displayName);
     this.merger = new WriteMerger((p) => this.apply(p));
     this.svc.getCharacteristic(Characteristic.Active)
-      .onGet(() => this.value(this.state.on ? 1 : 0))
+      .onGet(() => this.readActive())
       .onSet((v) => this.merger.push({ on: Boolean(Number(v)) }));
     this.svc.getCharacteristic(Characteristic.RotationSpeed).setProps({ minValue: 0, maxValue: 100, minStep: 100 / LEVELS })
       .onGet(() => this.value(this.speed()))
       .onSet((v) => this.merger.push(Number(v) > 0 ? { level: Math.ceil((Number(v) / 100) * LEVELS) } : { on: false }));
+  }
+
+  readActive() {
+    if (typeof this.state.on !== 'boolean') throw this.commFailure();
+    return this.value(this.state.on ? 1 : 0);
   }
 
   speed() {
@@ -38,8 +43,11 @@ class FanAccessory extends BaseAccessory {
   update(info) {
     const { Characteristic } = this.hap;
     if (typeof info.device_on === 'boolean') {this.state.on = info.device_on;}
+    else if (info.device_id) {this.state.on = undefined;}
     if (info.fan_speed_level >= 1) {this.state.level = Math.min(LEVELS, info.fan_speed_level);}
-    this.svc.updateCharacteristic(Characteristic.Active, this.state.on ? 1 : 0);
+    if (typeof this.state.on === 'boolean') {
+      this.svc.updateCharacteristic(Characteristic.Active, this.state.on ? 1 : 0);
+    }
     this.svc.updateCharacteristic(Characteristic.RotationSpeed, this.speed());
   }
 }
