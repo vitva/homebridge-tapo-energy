@@ -1,7 +1,7 @@
 'use strict';
 // Content-sized axis lane with adaptive Y scale and no extra edge gutters.
 (function (root) {
-  function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
+  const currentLocale = () => (root && root.TapoLocale) || 'ru-RU';\n  function getChartLayout(range, viewportWidth = 900, yAxisLabelWidth = 0) {
     const settings = {
       day: { bucketCount: 24, tickEvery: 1, labelFontSize: 12 },
       week: { bucketCount: 168, tickEvery: 1, labelFontSize: 12 },
@@ -51,7 +51,7 @@
     return { min: 0, max, step, ticks: [0, 1, 2, 3, 4].map(index => index * step) };
   }
   function formatYearMonthLabel(date, timeZoneOptions = {}) {
-    return date.toLocaleDateString('ru-RU', { month: 'short', ...timeZoneOptions });
+    return date.toLocaleDateString(currentLocale(), { month: 'short', ...timeZoneOptions });
   }
   function getCalendarParts(date, timeZoneOptions = {}) {
     const parts = new Intl.DateTimeFormat('en-GB', {
@@ -67,7 +67,7 @@
     return current.year === previous.year && current.month === previous.month && current.day === previous.day;
   }
   function formatShortDate(date, timeZoneOptions = {}) {
-    return date.toLocaleDateString('ru-RU', {
+    return date.toLocaleDateString(currentLocale(), {
       day: '2-digit', month: '2-digit', ...timeZoneOptions,
     });
   }
@@ -82,7 +82,7 @@
       ? lastIncluded : null;
   }
   function formatAxisLabel(date, range, timeZoneOptions = {}, previousDate = null, endDate = null) {
-    const timeLabel = date.toLocaleTimeString('ru-RU', {
+    const timeLabel = date.toLocaleTimeString(currentLocale(), {
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...timeZoneOptions,
     });
     if (range === 'day') {
@@ -133,7 +133,7 @@
   function formatYAxisTick(value) {
     const amount = value >= 1000 ? value / 1000 : value;
     const suffix = value >= 1000 ? ' kWh' : ' Wh';
-    return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 }).format(amount) + suffix;
+    return new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 3 }).format(amount) + suffix;
   }
   const api = { getChartLayout, getYAxisScale, formatYAxisTick, formatYearMonthLabel, formatAxisLabel, isPeriodBoundary, getAxisLabelClass };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
