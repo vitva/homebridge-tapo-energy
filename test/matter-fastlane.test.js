@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { FastLane, stepDegrees, normSerial, missingBindings } = require('../lib/matter/fastlane');
+const { FastLane, stepDegrees, normSerial, missingBindings, pruneHubBindings } = require('../lib/matter/fastlane');
 const { pickImport } = require('../lib/matter/load');
 
 test('Matter Level Control step direction converts to signed dial degrees', () => {
@@ -61,6 +61,22 @@ test('Fast Lane does not infer paired from stale hub summaries when saved state 
   }));
   const lane = new FastLane({ storageDir, log: { debug() {} } });
   assert.equal(lane.status.paired, false);
+});
+
+
+test('Fast Lane removes stale button mappings only for the reconciled hub', () => {
+  const bound = new Map([
+    ['AABB', { hub: 'hub-1', endpoint: 2 }],
+    ['CCDD', { hub: 'hub-1', endpoint: 3 }],
+    ['EEFF', { hub: 'hub-2', endpoint: 4 }],
+  ]);
+
+  pruneHubBindings(bound, 'hub-1', new Set(['AABB']));
+
+  assert.deepEqual([...bound], [
+    ['AABB', { hub: 'hub-1', endpoint: 2 }],
+    ['EEFF', { hub: 'hub-2', endpoint: 4 }],
+  ]);
 });
 
 test('Fast Lane adds only missing Matter bindings and preserves other destinations', () => {
