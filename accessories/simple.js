@@ -10,7 +10,7 @@ class SimpleAccessory extends BaseAccessory {
     if (entity === 'fan') {
       this.svc = this.service(Service.Fan, accessory.displayName);
       this.svc.getCharacteristic(Characteristic.On)
-        .onGet(() => this.value(this.state.on))
+        .onGet(() => this.readOn())
         .onSet(value => this.setOn(Boolean(value)));
     } else if (entity === 'switch') {
       this.svc = this.service(Service.Switch, accessory.displayName);
@@ -20,15 +20,20 @@ class SimpleAccessory extends BaseAccessory {
     } else if (entity === 'valve') {
       this.svc = this.service(Service.Valve, accessory.displayName);
       this.svc.getCharacteristic(Characteristic.Active)
-        .onGet(() => this.value(typeof this.state.on === 'boolean' ? (this.state.on ? Characteristic.Active.ACTIVE : Characteristic.Active.INACTIVE) : undefined))
+        .onGet(() => this.value(typeof this.state.on === 'boolean' ? (this.state.on ? Characteristic.Active.ACTIVE : Characteristic.Active.INACTIVE) : (() => { throw this.commFailure(); })()))
         .onSet(value => this.setOn(value === Characteristic.Active.ACTIVE || Boolean(value)));
       this.svc.getCharacteristic(Characteristic.InUse)
-        .onGet(() => this.value(typeof this.state.on === 'boolean' ? (this.state.on ? Characteristic.InUse.IN_USE : Characteristic.InUse.NOT_IN_USE) : undefined));
+        .onGet(() => this.value(typeof this.state.on === 'boolean' ? (this.state.on ? Characteristic.InUse.IN_USE : Characteristic.InUse.NOT_IN_USE) : (() => { throw this.commFailure(); })()));
       this.svc.getCharacteristic(Characteristic.ValveType)
         .onGet(() => Characteristic.ValveType.GENERIC_VALVE);
     } else {
       throw new Error(`Unsupported simple HomeKit entity: ${entity}`);
     }
+  }
+
+  readOn() {
+    if (typeof this.state.on !== 'boolean') throw this.commFailure();
+    return this.value(this.state.on);
   }
 
   async setOn(on) {
