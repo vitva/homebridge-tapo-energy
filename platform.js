@@ -262,6 +262,7 @@ class TapoEnergyPlatform {
   }
   async setupHomeAccessory(dev, info) {
     if (dev.homeReady) return;
+    if (!this.api.hap?.Categories || !this.api.platformAccessory || !this.api.registerPlatformAccessories) return;
     dev.homeReady = true;
     const pref = this.devicePreference(dev.id);
     if (pref.hidden) { this.unregisterHomeAccessory(info.device_id || dev.id); return; }
