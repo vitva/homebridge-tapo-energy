@@ -610,3 +610,24 @@ test('an unplugged direct Matter outlet clears stale live watts without touching
   assert.equal(platform.deviceMatterValues.get(uuid).power, null);
   assert.equal(counter.totalWh, totalWh, 'the cumulative energy counter is not changed');
 });
+
+test('does not start timers or Fast Lane when shutdown interrupts the initial poll', async () => {
+  const { platform } = makePlatform({
+    email: 'test@example.com', password: 'test-password', matterFastLane: true,
+  });
+  let finishPoll;
+  platform.loadDeviceCache = () => {};
+  platform.removeHiddenHomeAccessories = () => {};
+  platform.poll = () => new Promise(resolve => { finishPoll = resolve; });
+
+  const starting = platform.start();
+  await Promise.resolve();
+  platform.stop();
+  finishPoll();
+  await starting;
+
+  assert.equal(platform.pollTimer, undefined);
+  assert.equal(platform.homeStateTimer, undefined);
+  assert.equal(platform.saveTimer, undefined);
+  assert.equal(platform.fastLane, null);
+});
