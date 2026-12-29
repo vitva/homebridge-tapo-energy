@@ -114,6 +114,10 @@ test('S112 publishes two independent HomeKit switches and records per-relay ener
   assert.equal(platform.store.counters.get('s112-relay-b').started, true);
   assert.equal(platform.relayDevices.get('s112-relay-a').reading.watts, 12);
   assert.equal(platform.relayDevices.get('s112-relay-b').reading.watts, 12);
+  platform.writeDashboardSnapshot();
+  const snapshot = JSON.parse(fs.readFileSync(path.join(platform.directory, 'dashboard.json'), 'utf8'));
+  assert.deepEqual(snapshot.devices.filter(d => d.id.startsWith('s112-relay-')).map(d => d.id).sort(), ['s112-relay-a', 's112-relay-b']);
+  assert.deepEqual(snapshot.relayChildren.map(d => d.id).sort(), ['s112-relay-a', 's112-relay-b']);
 });
 
 test('relay energy polling groups channels by parent so neither channel starves', async t => {
