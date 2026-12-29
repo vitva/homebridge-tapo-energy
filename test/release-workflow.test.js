@@ -10,7 +10,7 @@ test('beta publishing workflow is pinned to the package version and merge target
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'publish-beta.yml'), 'utf8');
 
-  assert.equal(pkg.version, '0.1.10-beta.95');
+  assert.equal(pkg.version, '0.1.10-beta.97');
   assert.ok(workflow.includes(`p.version !== '${pkg.version}'`));
   assert.ok(workflow.includes(`VERSION="${pkg.version}"`));
   assert.ok(workflow.includes('beta/ui-maintenance-controls-beta83'));
@@ -24,6 +24,7 @@ test('beta publishing workflow is pinned to the package version and merge target
   assert.ok(workflow.includes('beta/selected-interval-card-date-time-beta93'));
   assert.ok(workflow.includes('beta/selected-interval-time-energy-line-beta94'));
   assert.ok(workflow.includes('beta/device-filter-all-devices-label-beta95'));
+  assert.ok(workflow.includes('beta/device-table-locale-shadow-fix-beta97'));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/device-filter-all-devices-label-beta95'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/selected-interval-time-energy-line-beta94'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/selected-interval-card-date-time-beta93'"));

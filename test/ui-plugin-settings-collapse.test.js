@@ -21,16 +21,23 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
     'selected-period consumption and latest-data position are displayed below the chart and before its caption');
   assert.ok(chartDetail >= 0 && chartDetail < chartViewport,
     'selected interval card is displayed immediately above the history chart');
-  assert.ok(html.includes("new Option('Все устройства', '')") && !html.includes("new Option('Вся установка', '')"),
+  assert.ok(html.includes("new Option(tr('Все устройства'), '')") && !html.includes("new Option('Вся установка', '')"),
     'the device filter uses the label Все устройства for the all-devices option');
+  assert.ok(html.includes('6 месяцев — по неделям') && !html.includes('180 дней — по неделям'),
+    'the chart caption describes the six-month view as six months');
+  assert.ok(html.includes('homebridge.i18nCurrentLang') && html.includes('window.TapoLocale = uiLocale'),
+    'the custom UI detects the Homebridge language and sets the locale for formatting');
+  assert.ok(html.includes("const deviceRow = document.createElement('tr')") &&
+    html.includes('cell(deviceRow, tr(status)') && !html.includes("const tr = document.createElement('tr')"),
+    'device table rows do not shadow the locale translation function');
   assert.ok(html.includes("$('period-energy').textContent = kwh(result.energyWh);"),
     'period energy is displayed without the За период prefix');
   assert.ok(!html.includes('history-summary') && !html.includes('записей в архиве') &&
     !html.includes('chart-detail-samples'),
     'archive record count and its helper line are completely removed');
-  assert.ok(html.includes('.chart-selection{width:100%;') && html.includes('#chart-detail{min-height:0;') && html.includes('padding:.45rem .75rem;') && html.includes("' с ' +") && html.includes("' до '") && html.includes("' часов'") && html.includes("minute: '2-digit'") && html.includes('chart-selection-heading') && html.indexOf('id="chart-detail-energy"') < html.indexOf('id="chart-detail-period"') &&
+  assert.ok(html.includes('.chart-selection{width:100%;') && html.includes('#chart-detail{min-height:0;') && html.includes('padding:.45rem .75rem;') && html.includes("tr('с')") && html.includes("tr('до')") && html.includes("tr('часов')") && html.includes("minute: '2-digit'") && html.includes('chart-selection-heading') && html.indexOf('id="chart-detail-energy"') < html.indexOf('id="chart-detail-period"') &&
     !html.includes('border-left:4px solid var(--bs-primary)'),
-    'selected interval card is wider, more compact vertically, and has no blue left stripe');
+    'selected interval card is wider, more compact vertically, localized, and has no blue left stripe');
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card{background:var(--tapo-selection-bg)'),
     'general energy counters use the selected interval card fill');
   assert.ok(html.indexOf('for="period"') < chartCaption && html.indexOf('for="device-filter"') < chartCaption,
