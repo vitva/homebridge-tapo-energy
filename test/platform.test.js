@@ -174,7 +174,7 @@ test('does not send duplicate Matter cumulative updates when energy is unchanged
 
 test('restored Matter meter receives current energy and power state at startup', async () => {
   const { platform, calls } = makePlatform();
-  const uuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+  const uuid = `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`;
   platform.configureMatterAccessory({ UUID: uuid });
   platform.store.counter('dev-restored').update({ todayWh: 5, monthWh: 50 });
   platform.devices.set('dev-restored', {
@@ -267,12 +267,13 @@ test('records observed intervals and publishes the latest successful reading tim
   }
 });
 
-test('keeps the existing Matter UUID while refreshing utility identity metadata on restore', async () => {
+test('uses the account-scoped Matter UUID and retires the legacy installation-wide UUID', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-identity-'));
   try {
     const { platform, calls } = makePlatform({ companyName: 'Tapo Energy' }, directory);
-    const uuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
-    platform.configureMatterAccessory({ UUID: uuid, manufacturer: 'Old name', serialNumber: 'TAPO-ENERGY-ACCOUNT' });
+    const legacyUuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+    const uuid = `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`;
+    platform.configureMatterAccessory({ UUID: legacyUuid, manufacturer: 'Old name', serialNumber: 'TAPO-ENERGY-ACCOUNT' });
     platform.store.counter('dev-identity').update({ todayWh: 1, monthWh: 10 });
     platform.devices.set('dev-identity', { id: 'dev-identity', powerCapable: true, reading: { watts: 1 } });
 
@@ -282,9 +283,10 @@ test('keeps the existing Matter UUID while refreshing utility identity metadata 
     assert.equal(accessory.UUID, uuid);
     assert.equal(accessory.manufacturer, 'Tapo Energy');
     assert.equal(accessory.model, 'Electric account');
-    assert.match(accessory.serialNumber, /^TAPO-[0-9A-F]{12}$/);
-    assert.notEqual(accessory.serialNumber, 'TAPO-ENERGY-ACCOUNT');
-    assert.equal(calls.removed.length, 0);
+    assert.equal(accessory.serialNumber, platform.utilityAccount.account.id);
+    assert.equal(accessory.UUID, `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`);
+    assert.equal(calls.removed.length, 1);
+    assert.equal(calls.removed[0][2][0].UUID, legacyUuid);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -328,7 +330,8 @@ test('registers the production meter with the same Matter identity and measureme
   assert.equal(accessory.displayName, 'Tapo Energy Meter');
   assert.equal(accessory.manufacturer, 'Tapo Energy');
   assert.equal(accessory.model, 'Electric account');
-  assert.match(accessory.serialNumber, /^TAPO-[0-9A-F]{12}$/);
+  assert.equal(accessory.serialNumber, platform.utilityAccount.account.id);
+  assert.equal(accessory.UUID, `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`);
   assert.deepEqual(Object.keys(accessory.clusters).sort(), [
     'electricalEnergyMeasurement',
     'electricalPowerMeasurement',
@@ -340,12 +343,14 @@ test('registers the production meter with the same Matter identity and measureme
   assert.equal(accessory.context.electricityAccount.label, 'House');
   assert.equal(accessory.context.electricityAccount.id, accessory.context.electricityMeter.accountId);
   assert.equal(accessory.context.electricityMeter.serialNumber, accessory.serialNumber);
+  assert.equal(accessory.context.electricityMeter.id, platform.utilityAccount.meter.id);
+  assert.equal(accessory.context.electricityMeter.accountId, accessory.context.electricityAccount.id);
   assert.equal(accessory.context.utility.id, 'tapo-energy');
 });
 
 test('leaves a restored Matter meter untouched until its cumulative energy baseline is available', async () => {
   const { platform, calls } = makePlatform();
-  const uuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
+  const uuid = `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`;
   platform.configureMatterAccessory({ UUID: uuid });
   platform.devices.set('dev-no-baseline', {
     id: 'dev-no-baseline',
