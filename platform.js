@@ -7,6 +7,7 @@ const { EnergyStore } = require('./lib/energy');
 const { resolveTimeZone } = require('./lib/time-zone');
 const { createUtilityAccount } = require('./lib/utility-account');
 const { normalizeDevicePreferences, getDevicePreference } = require('./lib/device-preferences');
+const { getChildDevices } = require('./lib/hub-client');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
@@ -18,7 +19,7 @@ function decodeTapoText(value) {
 class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
-    this.devices = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
+    this.devices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
     this.devicePreferences = normalizeDevicePreferences(this.config.devices);
@@ -194,6 +195,35 @@ class TapoEnergyPlatform {
       this.log.debug(`Could not save dashboard snapshot: ${e.message}`);
     }
   }
+  async readHubChildren(hub) {
+    try {
+      if (typeof hub.transport.authenticate === 'function') {
+        await this.utilityAccount.authenticateDevice(hub.transport);
+      }
+      const children = await getChildDevices(hub.transport);
+      const currentIds = new Set();
+      for (const child of children) {
+        currentIds.add(child.device_id);
+        this.hubChildren.set(child.device_id, {
+          ...child,
+          id: child.device_id,
+          hubId: hub.id,
+          hubName: hub.name || hub.model || 'Tapo hub',
+          model: child.model || 'Tapo child device',
+          name: child.nickname || child.model || 'Tapo child device',
+          online: child.online,
+        });
+      }
+      for (const [id, child] of this.hubChildren) {
+        if (child.hubId === hub.id && !currentIds.has(id)) this.hubChildren.delete(id);
+      }
+      hub.childrenCheckedAt = Date.now();
+      hub.lastChildrenError = null;
+    } catch (error) {
+      hub.lastChildrenError = error.message;
+      this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
+    }
+  }
   async poll() {
     if (this.busy || this.stopped) return;
     this.busy = true;
@@ -206,10 +236,22 @@ class TapoEnergyPlatform {
           this.log.info(`Ignoring Tapo hub ${dev.model || dev.type || id}: it does not provide energy measurements.`);
         }
       }
-      const known = [...this.devices.values()].map(d => d.ip);
+      const known = [...this.devices.values(), ...this.hubs.values()].map(d => d.ip);
       const found = await this.discover({ timeoutMs: 2500, hosts: [...new Set([...this.hosts, ...known])], sweep: this.config.sweep === true });
       for (const rec of found) {
-        if (rec.protocol !== 'klap' || isTapoHub(rec)) continue;
+        if (rec.protocol !== 'klap') continue;
+        if (isTapoHub(rec)) {
+          let hub = this.hubs.get(rec.id);
+          if (!hub) {
+            hub = { ...rec, name: rec.nickname || rec.model, transport: new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }) };
+            this.hubs.set(rec.id, hub);
+          } else {
+            hub.ip = rec.ip;
+            hub.transport.setHost(rec.ip);
+            Object.assign(hub, rec);
+          }
+          continue;
+        }
         let dev = this.devices.get(rec.id);
         if (!dev) {
           dev = { ...rec, transport: new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }) };
@@ -217,6 +259,11 @@ class TapoEnergyPlatform {
         } else { dev.ip = rec.ip; dev.transport.setHost(rec.ip); Object.assign(dev, rec); }
       }
       for (const dev of this.devices.values()) await this.readDevice(dev);
+      for (const hub of this.hubs.values()) {
+        if (!hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000) {
+          await this.readHubChildren(hub);
+        }
+      }
       if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
         this.store.accountInitialized = true;
         this.store.dirty = true;
