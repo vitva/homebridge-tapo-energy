@@ -955,7 +955,9 @@
                 "lightbulb",
                 "switch",
                 "button",
-                "motion"
+                "motion",
+                "fan",
+                "valve"
               ],
               "default": "auto"
             },
