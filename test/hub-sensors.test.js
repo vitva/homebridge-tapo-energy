@@ -90,7 +90,7 @@ test('H100 battery characteristics stay unavailable when battery fields are miss
   assert.throws(() => low.getter(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
   assert.throws(() => level.getter(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
 
-  handler.updateChild({ device_id: 'child-1', open: false, is_low: true, battery_percentage: 23 });
+  handler.updateChild({ device_id: 'child-1', open: false, at_low_battery: false, is_low: true, battery_percentage: 23 });
   assert.equal(low.getter(), 1, 'wall switches use is_low instead of at_low_battery');
   assert.equal(level.getter(), 23);
   handler.updateChild({ device_id: 'child-1', open: false, at_low_battery: false, battery_percentage: 140 });
