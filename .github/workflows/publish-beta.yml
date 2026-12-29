@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.90: polish dashboard cards and translate plugin settings
+# beta.91: republish the verified beta.90 changes after npm staging conflict
 
 on:
   pull_request:
@@ -36,7 +36,7 @@ on:
       - beta/chart-caption-spacing-axis-title-device-label-beta86
       - beta/dashboard-layout-selected-interval-beta87
       - beta/selected-interval-above-chart-beta88
-      - beta/ui-polish-russian-beta90
+      - beta/ui-polish-russian-beta91
     paths:
       - '.github/workflows/publish-beta.yml'
       - 'package.json'
@@ -84,7 +84,7 @@ jobs:
 
   publish:
     needs: test
-    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30' || github.ref == 'refs/heads/test/matter-electrical-sensor-side-by-side' || github.ref == 'refs/heads/beta/opower-meter-identity-beta34' || github.ref == 'refs/heads/beta/interval-energy-ledger-beta35' || github.ref == 'refs/heads/beta/utility-account-registration-beta37' || github.ref == 'refs/heads/beta/evergy-initial-meter-baseline-beta38' || github.ref == 'refs/heads/beta/energy-hardening-beta39' || github.ref == 'refs/heads/beta/matter-timestamp-beta40' || github.ref == 'refs/heads/beta/history-backfill-beta41' || github.ref == 'refs/heads/beta/reset-interval-label-beta42' || github.ref == 'refs/heads/beta/chart-labels-axis-restore-beta52' || github.ref == 'refs/heads/beta/chart-axis-scale-tighten-beta53' || github.ref == 'refs/heads/beta/chart-label-font-theme-beta54' || github.ref == 'refs/heads/beta/chart-month-labels-beta55' || github.ref == 'refs/heads/beta/chart-selection-theme-beta56' || github.ref == 'refs/heads/beta/chart-aggregation-csv-fix-beta58' || github.ref == 'refs/heads/beta/chart-initial-month-baseline-beta60' || github.ref == 'refs/heads/beta/chart-halfyear-baseline-beta61' || github.ref == 'refs/heads/beta/chart-label-alignment-csv-beta62' || github.ref == 'refs/heads/beta/chart-label-alignment-csv-beta63' || github.ref == 'refs/heads/beta/ui-maintenance-controls-beta83' || github.ref == 'refs/heads/beta/plugin-settings-collapse-beta84' || github.ref == 'refs/heads/beta/chart-data-window-font-beta64-final' || github.ref == 'refs/heads/beta/chart-caption-spacing-axis-title-device-label-beta86' || github.ref == 'refs/heads/beta/dashboard-layout-selected-interval-beta87' || github.ref == 'refs/heads/beta/selected-interval-above-chart-beta88' || github.ref == 'refs/heads/beta/ui-polish-russian-beta90'
+    if: github.ref == 'refs/heads/beta/fix-chart-axis-beta22' || github.ref == 'refs/heads/beta/matter-evergy-alignment-beta30' || github.ref == 'refs/heads/test/matter-electrical-sensor-side-by-side' || github.ref == 'refs/heads/beta/opower-meter-identity-beta34' || github.ref == 'refs/heads/beta/interval-energy-ledger-beta35' || github.ref == 'refs/heads/beta/utility-account-registration-beta37' || github.ref == 'refs/heads/beta/evergy-initial-meter-baseline-beta38' || github.ref == 'refs/heads/beta/energy-hardening-beta39' || github.ref == 'refs/heads/beta/matter-timestamp-beta40' || github.ref == 'refs/heads/beta/history-backfill-beta41' || github.ref == 'refs/heads/beta/reset-interval-label-beta42' || github.ref == 'refs/heads/beta/chart-labels-axis-restore-beta52' || github.ref == 'refs/heads/beta/chart-axis-scale-tighten-beta53' || github.ref == 'refs/heads/beta/chart-label-font-theme-beta54' || github.ref == 'refs/heads/beta/chart-month-labels-beta55' || github.ref == 'refs/heads/beta/chart-selection-theme-beta56' || github.ref == 'refs/heads/beta/chart-aggregation-csv-fix-beta58' || github.ref == 'refs/heads/beta/chart-initial-month-baseline-beta60' || github.ref == 'refs/heads/beta/chart-halfyear-baseline-beta61' || github.ref == 'refs/heads/beta/chart-label-alignment-csv-beta62' || github.ref == 'refs/heads/beta/chart-label-alignment-csv-beta63' || github.ref == 'refs/heads/beta/ui-maintenance-controls-beta83' || github.ref == 'refs/heads/beta/plugin-settings-collapse-beta84' || github.ref == 'refs/heads/beta/chart-data-window-font-beta64-final' || github.ref == 'refs/heads/beta/chart-caption-spacing-axis-title-device-label-beta86' || github.ref == 'refs/heads/beta/dashboard-layout-selected-interval-beta87' || github.ref == 'refs/heads/beta/selected-interval-above-chart-beta88' || github.ref == 'refs/heads/beta/ui-polish-russian-beta91'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +94,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Verify this is the intended beta version
         run: |
-          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.90') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
+          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.91') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
       - name: Verify npm credentials
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -109,7 +109,7 @@ jobs:
       - name: Publish beta or move beta tag to existing version
         run: |
           PACKAGE="homebridge-tapo-energy"
-          VERSION="0.1.10-beta.90"
+          VERSION="0.1.10-beta.91"
           if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
             npm dist-tag add "$PACKAGE@$VERSION" beta
           else
