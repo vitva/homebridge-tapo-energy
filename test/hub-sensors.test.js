@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('../accessories/hub-devices');
+const { MotionAccessory } = require('../accessories/sensors');
 
 function makeHarness(Type, child) {
   const services = new Map();
@@ -29,11 +30,11 @@ function makeHarness(Type, child) {
       return svc;
     },
   };
-  const names = ['Battery','ContactSensor','LeakSensor','TemperatureSensor','HumiditySensor','OccupancySensor','LightSensor','AccessoryInformation'];
+  const names = ['Battery','ContactSensor','LeakSensor','TemperatureSensor','HumiditySensor','OccupancySensor','LightSensor','MotionSensor','AccessoryInformation'];
   const Service = Object.fromEntries(names.map(name => [name, name]));
-  const keys = ['StatusLowBattery','BatteryLevel','ContactSensorState','LeakDetected','CurrentTemperature','CurrentRelativeHumidity','OccupancyDetected','CurrentAmbientLightLevel','Manufacturer','Model','SerialNumber','FirmwareRevision'];
+  const keys = ['StatusLowBattery','BatteryLevel','ContactSensorState','LeakDetected','CurrentTemperature','CurrentRelativeHumidity','OccupancyDetected','CurrentAmbientLightLevel','MotionDetected','Manufacturer','Model','SerialNumber','FirmwareRevision'];
   const Characteristic = Object.fromEntries(keys.map(name => [name, name]));
-  const platform = { api: { hap: {
+  const platform = { config: {}, api: { hap: {
     Service, Characteristic,
     HapStatusError: class HapStatusError extends Error { constructor(status) { super(status); this.status = status; } },
     HAPStatus: { SERVICE_COMMUNICATION_FAILURE: 'SERVICE_COMMUNICATION_FAILURE' },
@@ -95,4 +96,23 @@ test('H100 battery characteristics stay unavailable when battery fields are miss
   assert.equal(level.getter(), 23);
   handler.updateChild({ device_id: 'child-1', open: false, at_low_battery: false, battery_percentage: 140 });
   assert.equal(level.getter(), 100, 'out-of-range percentages are ignored in favour of the low-battery estimate');
+});
+
+test('motion child list drives sensors on hubs without event logs only', () => {
+  const { handler, services, Characteristic } = makeHarness(MotionAccessory, {});
+  const motion = services.get('MotionSensor').getCharacteristic(Characteristic.MotionDetected);
+  assert.equal(motion.getter(), false);
+  handler.updateChild({ device_id: 'child-1', detected: true, at_low_battery: false });
+  assert.equal(motion.getter(), true);
+  handler.updateChild({ device_id: 'child-1', detected: false, at_low_battery: false });
+  assert.equal(motion.getter(), false);
+  handler.stop?.();
+
+  const loggedDevice = { hasLogs: true };
+  const logged = makeHarness(MotionAccessory, {}, loggedDevice);
+  logged.handler.onEvent({ type: 'motion' });
+  logged.handler.updateChild({ device_id: 'child-1', detected: false, at_low_battery: false });
+  assert.equal(logged.services.get('MotionSensor').getCharacteristic(logged.Characteristic.MotionDetected).getter(), true,
+    'a stale child-list value must not erase a newer event-log trigger');
+  logged.handler.stop?.();
 });
