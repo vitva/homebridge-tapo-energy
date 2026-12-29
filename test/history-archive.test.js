@@ -28,14 +28,14 @@ test('history archive builds compact hourly deltas and consumes only appended by
     assert.equal(first.indexedBytes, fs.statSync(file).size);
     assert.equal(first.baselines.length, 1);
     assert.equal(first.baselines[0].totalWh, 100);
-    assert.equal(first.hours.length, 1);
-    assert.equal(first.hours[0].wh, 10);
+    assert.equal(first.segments.length, 1);
+    assert.equal(first.segments[0].wh, 10);
 
     fs.appendFileSync(file, row('2026-12-25T10:20:00.000Z', 'dev-1', 75, 125));
     const second = await archive.read(file, now);
     assert.equal(second.indexedBytes, fs.statSync(file).size);
-    assert.equal(second.hours.length, 1);
-    assert.equal(second.hours[0].wh, 25);
+    assert.equal(second.segments.length, 1);
+    assert.equal(second.segments[0].wh, 25);
     assert.equal(second.baselines[0].totalWh, 100);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
@@ -51,13 +51,13 @@ test('history archive leaves an incomplete final append unindexed until its newl
     const archive = new HistoryArchive();
     const now = Date.parse('2026-12-25T10:30:00.000Z');
     const first = await archive.read(file, now);
-    assert.equal(first.hours.length, 0);
+    assert.equal(first.segments.length, 0);
     assert.equal(first.indexedBytes, Buffer.byteLength(HEADER + complete));
 
     fs.appendFileSync(file, '\n');
     const second = await archive.read(file, now);
-    assert.equal(second.hours.length, 1);
-    assert.equal(second.hours[0].wh, 10);
+    assert.equal(second.segments.length, 1);
+    assert.equal(second.segments[0].wh, 10);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -77,7 +77,7 @@ test('history archive rebuilds safely after the CSV file is truncated', async ()
     const rebuilt = await archive.read(file, now);
     assert.deepEqual(rebuilt.baselines.map(item => item.deviceId), ['dev-2']);
     assert.equal(rebuilt.baselines[0].totalWh, 9);
-    assert.equal(rebuilt.hours.length, 0);
+    assert.equal(rebuilt.segments.length, 0);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -93,8 +93,8 @@ test('history archive prunes hourly data outside its retention window but keeps 
     const now = Date.parse('2026-12-25T10:30:00.000Z');
     const result = await archive.read(file, now);
     assert.equal(result.baselines[0].totalWh, 100);
-    assert.equal(result.hours.length, 1);
-    assert.equal(result.hours[0].wh, 10);
+    assert.equal(result.segments.length, 1);
+    assert.equal(result.segments[0].wh, 10);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
