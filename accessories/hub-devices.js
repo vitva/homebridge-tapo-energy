@@ -203,6 +203,7 @@ class HubAlarmAccessory extends BaseAccessory {
   }
 
   updateSecurityState(alarmActive) {
+    if (typeof alarmActive === 'boolean') this.state.alarmActive = alarmActive;
     const state = this.securityState();
     this.current.updateValue(state);
     return state;
