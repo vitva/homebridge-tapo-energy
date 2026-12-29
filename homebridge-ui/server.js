@@ -104,7 +104,7 @@ function parseCsvLine(line) {
       return buildCsvExport({
         directory: this.directory, range: payload.range,
         deviceId: typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null,
-        offset: payload.offset, limit: payload.limit,
+        offset: payload.offset, limit: payload.limit, archiveEndOffset: payload.archiveEndOffset,
         now: Number.isFinite(requestedNow) && requestedNow > 0 ? requestedNow : Date.now(),
       });
     }
