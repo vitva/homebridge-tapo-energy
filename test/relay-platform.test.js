@@ -503,3 +503,26 @@ test('S112 relay failed command preserves its last confirmed HomeKit state', asy
   await assert.rejects(handler.svc.getCharacteristic(hap.Characteristic.On).set(true), error => error.status === -70402);
   assert.equal(handler.state.on, false);
 });
+
+test('S112 blind becomes unreachable when the hub reports an unknown motor status', async t => {
+  const { platform, hap } = makePlatform(t);
+  const { parent } = s112Parent();
+  parent.info.device_mode = 'motor';
+  const motor = {
+    device_id: 's112-motor', nickname: 'Curtain', category: 'plug.relaymodel.sub-motor',
+    position: 1, current_pos: 12, target_pos: 12, motor_status: 'pause',
+    full_action_time: 20000, motor_stuck: 0,
+  };
+  parent.getChildren = async () => Object.assign([{ ...motor }], { complete: true });
+  await platform.setupRelayBox(parent, parent.info);
+  const blind = platform.homeHandlers.get(motor.device_id);
+  assert.ok(blind);
+  assert.equal(blind.reachable, true);
+
+  parent.getChildren = async () => Object.assign([{ ...motor, motor_status: 'unknown' }], { complete: true });
+  platform.homeDevices.set(parent.id, parent);
+  await platform.pollHomeStates();
+  assert.equal(blind.reachable, false);
+  assert.throws(() => blind.svc.getCharacteristic(hap.Characteristic.CurrentPosition).get(),
+    error => error.status === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+});
