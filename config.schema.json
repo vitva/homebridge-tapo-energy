@@ -987,6 +987,10 @@
               "type": "boolean",
               "default": false
             },
+            "keepHomeKit": {
+              "type": "boolean",
+              "default": false
+            },
             "entity": {
               "type": "string",
               "enum": [
