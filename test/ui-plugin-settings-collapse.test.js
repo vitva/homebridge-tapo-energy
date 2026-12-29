@@ -22,8 +22,6 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
     'period consumption, archive count and latest-data position are displayed below the chart and before its caption');
   assert.ok(chartDetail >= 0 && chartDetail < chartViewport,
     'selected interval card is displayed immediately above the history chart');
-  assert.ok(deviceTable > summary && deviceTable < detailsEnd,
-    'device table remains in its existing plugin settings section');
   assert.ok(html.indexOf('for="period"') < chartCaption && html.indexOf('for="device-filter"') < chartCaption,
     'period and device filters are placed above the chart caption');
   assert.ok(html.indexOf('id="export"') > chartCaption,
@@ -41,6 +39,8 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
 
   assert.ok(detailsStart >= 0, 'collapsible plugin settings section exists');
   assert.ok(summary > detailsStart, 'section is labelled Настройки плагина');
+  assert.ok(deviceTable > summary && deviceTable < detailsEnd,
+    'device table remains in its existing plugin settings section');
   assert.ok(!html.slice(detailsStart, summary).includes(' open'), 'details is collapsed by default');
   assert.ok(maintenance > summary && maintenance < detailsEnd, 'maintenance controls are inside collapsible section');
   assert.ok(settings > summary && settings < detailsEnd, 'plugin configuration is inside collapsible section');
