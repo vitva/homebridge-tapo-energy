@@ -7,6 +7,11 @@ const { credential } = require('../lib/transport/tpap');
 const { sha256Crypt } = require('../lib/transport/sha-crypt');
 const { SessionTransport, refused } = require('../lib/transport/session');
 const { TapoError, parseAnswer } = require('../lib/transport/klap');
+const { TpapTransport } = require('../lib/transport/tpap');
+const { TapoEnergyPlatform } = require('../platform');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const RFC = {
   w0: 'bb8e1bbcf3c48f62c08db243652ae55d3e5586053fca77102994f23ad95491b3',
@@ -83,4 +88,28 @@ test('TPAP JSON parser tolerates non-standard numeric meter values without losin
   assert.deepEqual(parseAnswer('{"error_code":0,"result":{"energy_mwh":/.0*/,"device_on":true}}'), {
     error_code: 0, result: { energy_mwh: null, device_on: true },
   });
+});
+
+test('platform constructs TPAP with the discovered local port, TLS and owner binding', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-tpap-factory-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const handlers = {};
+  const api = {
+    user: { storagePath: () => directory },
+    on: (event, fn) => { handlers[event] = fn; },
+  };
+  const platform = new TapoEnergyPlatform({ error(){}, warn(){}, info(){}, debug(){} }, {
+    email: account.email, password: account.password,
+  }, api);
+  t.after(() => platform.stop());
+  const transport = platform.createTransport({
+    protocol: 'tpap', ip: '192.0.2.44', port: 443, https: true,
+    mac: '34:EA:34:5A:C0:DE', owner: md5(account.email), pake: [2, 5], userHash: 1,
+  });
+  assert.ok(transport instanceof TpapTransport);
+  assert.equal(transport.host, '192.0.2.44');
+  assert.equal(transport.port, 443);
+  assert.equal(transport.tls, true);
+  assert.equal(transport.owner, md5(account.email));
+  assert.deepEqual(transport.accounts, [{ email: account.email, password: account.password }]);
 });
