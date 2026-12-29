@@ -131,6 +131,7 @@ class TapoEnergyPlatform {
     if (!this.accounts.length) return;
     if (!this.matterEnabled()) this.log.warn('Matter is not enabled for this bridge. Tapo readings will still be collected and saved.');
     this.loadDeviceCache();
+    this.removeHiddenHomeAccessories();
     await this.poll();
     this.pollTimer = setInterval(() => void this.poll(), Math.max(10, Number(this.config.pollSeconds) || 30) * 1000);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
@@ -237,6 +238,7 @@ class TapoEnergyPlatform {
       hub.lastChildrenError = null;
     } catch (error) {
       hub.lastChildrenError = error.message;
+      for (const handler of hub.childHandlers || []) handler.setReachable(false);
       this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
     }
   }
@@ -252,6 +254,11 @@ class TapoEnergyPlatform {
       this.log.info(`Added "${name}" to Apple Home.`);
     }
     return accessory;
+  }
+  removeHiddenHomeAccessories() {
+    for (const [deviceId, preference] of this.devicePreferences) {
+      if (preference.hidden) this.unregisterHomeAccessory(deviceId);
+    }
   }
   unregisterHomeAccessory(deviceId) {
     const uuid = this.uuid(deviceId);
