@@ -287,7 +287,9 @@ test('H100 siren recognizes a retrigger after one delayed pre-stop snapshot', as
 
     await handler.setSiren(false);
     assert.equal(on.value, false);
-    handler.update({ in_alarm: true }); // one delayed snapshot from before stop
+    handler.update({ in_alarm: true }); // delayed pre-stop snapshot from the command's immediate poll
+    assert.equal(on.value, false);
+    handler.update({ in_alarm: true }); // another stale inventory read is still suppressed
     assert.equal(on.value, false);
     handler.update({ in_alarm: true }); // the siren has since been triggered again
     assert.equal(on.value, true);
