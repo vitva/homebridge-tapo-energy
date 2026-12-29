@@ -48,6 +48,9 @@ class TapoEnergyPlatform {
     this.stopped = false; this.busy = false; this.homeStateBusy = false; this.matterPowerBusy = false;
     this.deviceReadBusy = new Set();
     this.pollConcurrency = 3;
+    // Device state and energy are refreshed on the 10-second cycle; network discovery is deliberately slower.
+    this.discoveryIntervalMs = 120000;
+    this.lastDiscoveryAt = 0;
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
@@ -186,10 +189,10 @@ class TapoEnergyPlatform {
     this.loadDeviceCache();
     this.removeHiddenHomeAccessories();
     await this.poll();
-    this.pollTimer = setInterval(() => void this.poll(), Math.max(10, Number(this.config.pollSeconds) || 30) * 1000);
+    // Tapo Hub's default device cycle is 3 s. We keep HomeKit state refresh at 3 s,
+    // and sample energy/live electrical telemetry every 10 s to match its Matter energy cadence.
+    this.pollTimer = setInterval(() => void this.poll(), Math.max(10, Number(this.config.pollSeconds) || 10) * 1000);
     this.homeStateTimer = setInterval(() => void this.pollHomeStates(), 3000);
-    // Keep Matter live watts fresh without sampling or modifying cumulative energy history.
-    this.matterPowerTimer = setInterval(() => void this.pollMatterPower(), 10000);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
   }
   loadDeviceCache() {
@@ -460,8 +463,13 @@ class TapoEnergyPlatform {
           this.log.info(`Ignoring Tapo hub ${dev.model || dev.type || id}: it does not provide energy measurements.`);
         }
       }
-      const known = [...this.homeDevices.values(), ...this.hubs.values()].map(d => d.ip);
-      const found = await this.discover({ timeoutMs: 2500, hosts: [...new Set([...this.hosts, ...known])], sweep: this.config.sweep === true });
+      let found = [];
+      const now = Date.now();
+      if (!this.lastDiscoveryAt || now - this.lastDiscoveryAt >= this.discoveryIntervalMs) {
+        const known = [...this.homeDevices.values(), ...this.hubs.values()].map(d => d.ip);
+        found = await this.discover({ timeoutMs: 2500, hosts: [...new Set([...this.hosts, ...known])], sweep: this.config.sweep === true });
+        this.lastDiscoveryAt = now;
+      }
       for (const rec of found) {
         if (rec.protocol !== 'klap') continue;
         if (isTapoHub(rec)) {
