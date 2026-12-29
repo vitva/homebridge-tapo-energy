@@ -263,18 +263,18 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     filter.value = known.has(old) ? old : '';
 
     for (const device of devices) {
-      const tr = document.createElement('tr');
-      cell(tr, device.name || device.id);
-      cell(tr, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
+      const deviceRow = document.createElement('tr');
+      cell(deviceRow, device.name || device.id);
+      cell(deviceRow, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
       const status = device.online ? 'В сети' : (device.lastError ? 'Ошибка связи' : 'Нет данных');
-      cell(tr, tr(status), device.online ? 'text-success' : 'text-warning');
-      cell(tr, Number.isFinite(device.watts) ? fmt(device.watts, 1) + ' W' : '—', 'text-end');
-      cell(tr, Number.isFinite(device.voltage) ? fmt(device.voltage, 1) + ' V' : '—', 'text-end');
-      cell(tr, Number.isFinite(device.current) ? fmt(device.current, 3) + ' A' : '—', 'text-end');
-      cell(tr, kwh(device.todayWh), 'text-end');
-      cell(tr, kwh(device.monthWh), 'text-end');
-      cell(tr, kwh(device.totalWh), 'text-end');
-      body.appendChild(tr);
+      cell(deviceRow, tr(status), device.online ? 'text-success' : 'text-warning');
+      cell(deviceRow, Number.isFinite(device.watts) ? fmt(device.watts, 1) + ' W' : '—', 'text-end');
+      cell(deviceRow, Number.isFinite(device.voltage) ? fmt(device.voltage, 1) + ' V' : '—', 'text-end');
+      cell(deviceRow, Number.isFinite(device.current) ? fmt(device.current, 3) + ' A' : '—', 'text-end');
+      cell(deviceRow, kwh(device.todayWh), 'text-end');
+      cell(deviceRow, kwh(device.monthWh), 'text-end');
+      cell(deviceRow, kwh(device.totalWh), 'text-end');
+      body.appendChild(deviceRow);
     }
     $('device-count').textContent = devices.length + ' ' + tr('устройств ·') + ' ' + (data.totals?.onlineCount || 0) + ' ' + tr('на связи');
   }
