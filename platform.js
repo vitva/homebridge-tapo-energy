@@ -661,7 +661,9 @@ class TapoEnergyPlatform {
       return true;
     } catch (error) {
       this.log.debug((parent.name || parent.model || parent.id) + ': relay setup/read failed: ' + error.message);
-      return Boolean(parent.relayBox);
+      if (parent.relayBox) return true;
+      if (typeof error.code === 'number' && typeof info?.device_on === 'boolean') return false;
+      throw error;
     } finally {
       parent.relaySetupBusy = false;
     }
