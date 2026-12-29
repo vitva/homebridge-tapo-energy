@@ -130,7 +130,7 @@ test('CSV export paginates by byte cursor without repeating headers or skipping 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-pages-'));
   try {
     const rows = ['timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a'];
-    for (let i = 0; i < 5; i++) rows.push(\`"2026-12-25T\${String(10 + i).padStart(2, '0')}:00:00.000Z","dev-1","100","230","1","20","\${300 + i}","0.5"\`);
+    for (let i = 0; i < 5; i++) rows.push(`"2026-12-25T${String(10 + i).padStart(2, '0')}:00:00.000Z","dev-1","100","230","1","20","${300 + i}","0.5"`);
     fs.writeFileSync(path.join(directory, 'energy-history.csv'), rows.join('\n') + '\n');
     const now = Date.parse('2026-12-25T16:00:00.000Z');
     const first = await exportHistory({ directory, range: 'day', now, offset: 0, limit: 2, archiveEndOffset: null });
@@ -148,7 +148,7 @@ test('CSV export paginates by byte cursor without repeating headers or skipping 
     assert.equal(first.archiveEndOffset, second.archiveEndOffset);
     assert.match(first.csv, /^sep=;/); assert.doesNotMatch(second.csv, /sep=;/); assert.doesNotMatch(third.csv, /Дата и время/);
     const combined = first.csv + second.csv + third.csv;
-    for (let total = 300; total <= 304; total++) assert.match(combined, new RegExp(\`"\${total}"\`));
+    for (let total = 300; total <= 304; total++) assert.match(combined, new RegExp(`"${total}"`));
     assert.equal((combined.match(/Дата и время/g) || []).length, 1);
     assert.equal(first.exportAt, now); assert.equal(second.exportAt, now);
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
@@ -159,7 +159,7 @@ test('CSV export cursor does not include rows appended after the first page', as
   try {
     const file = path.join(directory, 'energy-history.csv');
     const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n';
-    const row = value => \`"2026-12-25T10:00:00.000Z","dev-1","100","230","1","20","\${value}","0.5"\n\`;
+    const row = value => `"2026-12-25T10:00:00.000Z","dev-1","100","230","1","20","${value}","0.5"\n`;
     fs.writeFileSync(file, header + row(300) + row(301) + row(302));
     const now = Date.parse('2026-12-25T12:00:00.000Z');
     const first = await exportHistory({ directory, range: 'day', now, offset: 0, limit: 1 });
