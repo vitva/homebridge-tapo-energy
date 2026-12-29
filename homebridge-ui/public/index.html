@@ -605,7 +605,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const entity = document.createElement('select');
       entity.className = 'form-select form-select-sm';
       entity.style.minWidth = '130px';
-      const supported = dev.powerCapable === true;
+      const supported = dev.powerCapable === true || ['bulb', 'switch'].includes(dev.kind) || dev.isHubChild === true;
       const hubChildPending = dev.isHubChild === true;
       const options = supported
         ? [['auto', 'Автоматически'], ['outlet', 'Розетка']]
@@ -685,7 +685,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!devicePublicationConfig) {
         try { devicePublicationConfig = await loadDevicePublicationConfig(); } catch {}
       }
-      renderDevicePublication(data.devices || [], data.hubChildren || []);
+      renderDevicePublication(data.homeDevices || data.devices || [], data.hubChildren || []);
       if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
