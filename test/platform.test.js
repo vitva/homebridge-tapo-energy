@@ -410,7 +410,7 @@ test('leaves a restored Matter meter untouched until its cumulative energy basel
 
 
 test('publishes an individual energy-capable Tapo device as a Matter outlet and controls it locally', async () => {
-  const { platform, calls } = makePlatform();
+  const { platform, calls } = makePlatform({ matterEnergyMode: 'individual' });
   platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
   const sent = [];
   const dev = {
@@ -442,6 +442,46 @@ test('publishes an individual energy-capable Tapo device as a Matter outlet and 
     'the next poll must not repeat the on/off event already sent by the control handler');
 });
 
+
+test('publishes cumulative energy in the selected Matter location only', async () => {
+  const { platform, calls } = makePlatform();
+  platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
+  const counter = platform.store.counter('dev-energy-mode');
+  counter.update({ todayWh: 3, monthWh: 80 });
+  const dev = {
+    id: 'dev-energy-mode', name: 'Mode test plug', model: 'P110M',
+    powerCapable: true, reading: { watts: 24 }, totalWh: 80,
+    info: { device_on: true },
+    transport: { send: async () => ({ error_code: 0, result: {} }) },
+  };
+  platform.devices.set(dev.id, dev);
+
+  await platform.syncMatter();
+  let accessories = calls.registered.flatMap(call => call[2]);
+  let outlet = accessories.find(item => item.deviceType === 'OnOffOutlet');
+  let meter = accessories.find(item => item.deviceType === 'ElectricalMeter');
+  assert.ok(outlet && meter);
+  assert.equal(outlet.clusters.electricalPowerMeasurement.activePower, 24000);
+  assert.equal('electricalEnergyMeasurement' in outlet.clusters, false,
+    'default account mode must not publish cumulative energy on individual outlets');
+  assert.equal(meter.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 80000);
+
+  platform.config.matterEnergyMode = 'individual';
+  await platform.syncMatter();
+  accessories = calls.registered.flatMap(call => call[2]);
+  outlet = accessories.filter(item => item.deviceType === 'OnOffOutlet').at(-1);
+  meter = accessories.filter(item => item.deviceType === 'ElectricalMeter').at(-1);
+  assert.ok(outlet && meter);
+  assert.equal(outlet.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 80000);
+  assert.deepEqual(meter.clusters.electricalEnergyMeasurement, {},
+    'individual mode must keep the account meter but suppress its cumulative-energy value');
+  assert.equal(meter.clusters.electricalPowerMeasurement.activePower, 24000);
+  assert.equal(counter.totalWh, 80, 'changing publication mode must not mutate the stored counter');
+  assert.ok(calls.removed.some(call => call[2].some(item => item.UUID ===
+    'uuid:homebridge-tapo-energy:dev-energy-mode:matter:OnOffOutlet:power-only')),
+  'switching modes retires the previous Matter outlet endpoint');
+});
+
 test('hiding an individual Matter outlet does not remove its energy counter or aggregate meter contribution', async () => {
   const { platform, calls } = makePlatform({ devices: [{ id: 'dev-hidden-outlet', hidden: true, entity: 'outlet' }] });
   platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
@@ -464,7 +504,7 @@ test('hiding an individual Matter outlet does not remove its energy counter or a
 
 
 test('declares per-outlet cumulative energy before the first baseline and fills it later', async () => {
-  const { platform, calls } = makePlatform();
+  const { platform, calls } = makePlatform({ matterEnergyMode: 'individual' });
   platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
   const dev = {
     id: 'dev-outlet-no-baseline', name: 'Plug without initial energy', model: 'P110M',
@@ -493,7 +533,7 @@ test('declares per-outlet cumulative energy before the first baseline and fills 
 });
 
 test('throttles individual Matter outlet energy reports to one per minute like Tapo Hub', async () => {
-  const { platform, calls } = makePlatform();
+  const { platform, calls } = makePlatform({ matterEnergyMode: 'individual' });
   platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
   const counter = platform.store.counter('dev-outlet-throttle');
   counter.update({ todayWh: 5, monthWh: 50 });
