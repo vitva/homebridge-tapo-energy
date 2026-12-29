@@ -14,7 +14,7 @@ Request process: https://github.com/homebridge/plugins
 | Public GitHub repository with issues enabled | Pass | Repository is public and Issues are enabled. |
 | npm package published | Beta published | Beta versions are published. A stable release is not implied by beta publication. |
 | GitHub release for every published version | Pending | npm beta publication currently runs through Actions; matching GitHub Releases and release notes still need to be created where required. |
-| Node.js supported LTS versions 22, 24, 26 | Pass in CI | Matrix tests all three versions. |
+| Node.js 22.20+, 24 and 26 | Pass in CI | Matrix tests the declared minimum Node 22.20.0 and current Node 24/26 lines. |
 | Successful installation | CI pass; hardware smoke test pending | CI installs dependencies and packs the plugin. A clean install and restart on a separate physical Homebridge host remains a release smoke test. |
 | Does not start unless configured | Pass | The platform remains idle without Tapo credentials. |
 | No host-modifying postinstall scripts | Pass | No install/postinstall lifecycle script is defined. |
@@ -37,11 +37,11 @@ Request process: https://github.com/homebridge/plugins
 ## Remaining release verification
 
 1. Run the full CI matrix on Node.js 22, 24 and 26 and verify the npm tarball contains the expected UI and runtime files.
-2. Install the exact published tarball on a clean Homebridge 2.5+ instance, restart, and verify dashboard statistics and Matter registration.
+2. Install the exact published tarball on a clean Homebridge 2.x instance meeting the declared Node.js engine range, restart, and verify dashboard statistics and Matter registration.
 3. On the user's existing installation, verify that the pre-upgrade `persist/tapo-energy/` files remain present and that the aggregate meter value does not decrease.
 4. Verify physical devices individually (P110M, S112, S110E and any other model explicitly supported) against real KLAP responses; fixture tests cannot replace hardware testing.
 5. Verify Apple Home's Energy presentation on the target iOS/Homebridge Matter stack. The automated Matter-controller test proves protocol exchange, not Apple's visual Energy UI.
-6. Create a matching GitHub Release and release notes when cutting a stable release.
+6. Create a matching GitHub Release and release notes when cutting a stable release.\n7. Confirm that the incremental in-memory CSV index rebuilds correctly after a Homebridge restart; the append-only CSV archive remains the source of truth.
 
 ## Release discipline
 
