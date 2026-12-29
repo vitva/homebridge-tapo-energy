@@ -199,6 +199,35 @@ test('H100 siren reports unavailable after repeated read failures and recovers i
     handler.stop();
   }
 });
+test('H100 siren treats a response without in_alarm as unavailable and recovers', async () => {
+  let response = { in_alarm: true };
+  const { handler, services } = makeHarness('switch', {
+    getInfo: async () => response,
+  });
+  try {
+    await handler.pollAlarmState();
+    const on = services.get('Switch').getCharacteristic('On');
+    assert.equal(on.value, true);
+
+    response = { nickname: 'H100' }; // transport succeeded, but no usable siren state
+    await handler.pollAlarmState();
+    await handler.pollAlarmState();
+    assert.equal(handler.reachable, true, 'one or two incomplete reads should be tolerated');
+
+    await handler.pollAlarmState();
+    assert.equal(handler.reachable, false);
+    assert.equal(on.getHandler(), undefined); // the accessory getter must not expose stale state
+    assert.throws(() => on.getHandler(), /SERVICE_COMMUNICATION_FAILURE/);
+
+    response = { in_alarm: false };
+    await handler.pollAlarmState();
+    assert.equal(handler.reachable, true);
+    assert.equal(on.value, false);
+  } finally {
+    handler.stop();
+  }
+});
+
 test('retired H100 siren handler ignores a late in-flight poll response', async () => {
   let resolveInfo;
   const { handler, services } = makeHarness('switch', {
