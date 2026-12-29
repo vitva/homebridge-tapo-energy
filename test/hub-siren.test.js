@@ -255,7 +255,7 @@ test('H100 siren and automation switch do not invent an off state before the fir
   assert.throws(() => on.getHandler(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
 
   const alarm = makeHarness('alarm', { getInfo: never });
-  const current = alarm.services.get('SecuritySystem').getCharacteristic('SecuritySystemCurrentState');
+  const current = [...alarm.services.get('SecuritySystem').chars.values()][0];
   assert.throws(() => current.getHandler(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
 
   const switchServices = new Map();
