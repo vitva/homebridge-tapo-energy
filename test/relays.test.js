@@ -13,6 +13,8 @@ test('relay model detection follows Tapo Hub beta 1.0.0-beta.3', () => {
 
 test('relay categories map to switch, outlet, light, fan and window covering', () => {
   assert.equal(relayKind({ category: 'plug.relaymodel.sub-plug', device_on: true }), 'switch');
+  assert.equal(relayKind({ category: 'plug.relaymodel.sub-plug' }), 'switch', 'a missing state must not erase a known relay type');
+  assert.equal(relayKind({ category: 'plug.powerstrip.sub-plug' }), 'plug', 'a power strip socket remains an outlet when its state is missing');
   assert.equal(relayKind({ category: 'plug.powerstrip.sub-plug', device_on: true }), 'plug');
   assert.equal(relayKind({ category: 'light.sub-bulb', device_on: true }), 'light');
   assert.equal(relayKind({ category: 'fan.sub-fan', device_on: true }), 'fan');
