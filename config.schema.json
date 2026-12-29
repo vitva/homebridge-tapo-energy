@@ -12,73 +12,75 @@
     ],
     "properties": {
       "name": {
-        "title": "Name",
+        "title": "Название платформы",
         "type": "string",
         "default": "Tapo Energy"
       },
       "email": {
-        "title": "Tapo account email",
+        "title": "Электронная почта учётной записи Tapo",
         "type": "string",
-        "description": "Email used by the Tapo app."
+        "description": "Адрес электронной почты, используемый в приложении Tapo."
       },
       "password": {
-        "title": "Tapo account password",
+        "title": "Пароль учётной записи Tapo",
         "type": "string",
         "format": "password",
-        "description": "Used only for local KLAP authentication."
+        "description": "Используется только для локальной аутентификации KLAP."
       },
       "hosts": {
-        "title": "Known device IP addresses",
+        "title": "Известные IP-адреса устройств",
         "type": "string",
-        "description": "Optional. IP addresses separated by commas or new lines."
+        "description": "Необязательно. Укажите IP-адреса через запятую или с новой строки."
       },
       "pollSeconds": {
-        "title": "Polling interval (seconds)",
+        "title": "Интервал опроса (секунды)",
         "type": "integer",
         "default": 30,
         "minimum": 10,
-        "maximum": 600
+        "maximum": 600,
+        "description": "Частота получения показаний от устройств Tapo."
       },
       "sweep": {
-        "title": "Scan local /24 network",
-        "type": "boolean",
-        "default": false
-      },
-      "publishPower": {
-        "title": "Publish current power in Apple Home",
-        "type": "boolean",
-        "default": true,
-        "description": "Publish the sum of current power readings from compatible Tapo devices."
-      },
-      "publishEnergy": {
-        "title": "Publish cumulative energy in Apple Home",
-        "type": "boolean",
-        "default": true,
-        "description": "Publish the sum of persistent cumulative energy counters from all Tapo devices. When disabled, the Matter ElectricalMeter still retains its mandatory energy-measurement cluster, but the plugin does not supply or update cumulative readings."
-      },
-      "publishElectricalSensorTest": {
-        "title": "Experimental: publish ElectricalSensor comparison",
+        "title": "Сканировать локальную сеть /24",
         "type": "boolean",
         "default": false,
-        "description": "Optional comparison accessory. When enabled, publishes a separate Matter ElectricalSensor alongside the production ElectricalMeter. Disabled by default."
+        "description": "Поиск устройств Tapo в локальной подсети."
+      },
+      "publishPower": {
+        "title": "Публиковать текущую мощность в приложении «Дом»",
+        "type": "boolean",
+        "default": true,
+        "description": "Публиковать сумму текущих показаний мощности совместимых устройств Tapo."
+      },
+      "publishEnergy": {
+        "title": "Публиковать накопленную энергию в приложении «Дом»",
+        "type": "boolean",
+        "default": true,
+        "description": "Публиковать сумму сохранённых накопительных счётчиков всех устройств Tapo. Если параметр отключён, обязательный кластер измерения энергии Matter ElectricalMeter сохраняется, но плагин не передаёт и не обновляет накопительные показания."
+      },
+      "publishElectricalSensorTest": {
+        "title": "Экспериментально: публиковать дополнительный датчик ElectricalSensor",
+        "type": "boolean",
+        "default": false,
+        "description": "Необязательный аксессуар для сравнения. При включении рядом с основным счётчиком ElectricalMeter публикуется отдельный датчик Matter ElectricalSensor. По умолчанию отключён."
       },
       "companyName": {
-        "title": "Virtual electricity company",
+        "title": "Название виртуальной энергокомпании",
         "type": "string",
         "default": "Tapo Energy",
-        "description": "Display name of the virtual Tapo Energy utility. This is an identity label only; readings still come exclusively from local Tapo KLAP devices."
+        "description": "Название виртуальной энергокомпании Tapo Energy, отображаемое в приложении «Дом». Это только название; показания поступают исключительно от локальных устройств Tapo по KLAP."
       },
       "meterName": {
-        "title": "Virtual electricity meter name",
+        "title": "Название виртуального электросчётчика",
         "type": "string",
         "default": "Tapo Energy Meter",
-        "description": "Name shown for the aggregate Tapo electricity meter in Apple Home. Defaults to the company name followed by Meter."
+        "description": "Название общего счётчика электроэнергии Tapo в приложении «Дом». По умолчанию используется название компании со словом «Счётчик»."
       },
       "accountName": {
-        "title": "Electricity account name",
+        "title": "Название учётной записи электроэнергии",
         "type": "string",
         "default": "Home electricity account",
-        "description": "Local label for the persistent virtual electricity account represented by the aggregate Tapo meter."
+        "description": "Локальное название постоянной виртуальной учётной записи электроэнергии, представленной общим счётчиком Tapo."
       },
       "timeZone": {
         "title": "Часовой пояс учёта и графика",

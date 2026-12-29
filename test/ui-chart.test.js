@@ -169,7 +169,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes("label.setAttribute('aria-pressed', selected ? 'true' : 'false')"));
   assert.ok(html.includes('#chart-detail-energy{font-size:1.15rem;color:var(--tapo-energy-value)!important;white-space:nowrap}'));
   assert.ok(html.includes('#chart-viewport{width:100%;max-width:100%;min-height:300px;'));
-  assert.ok(html.includes('#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}'));
+  assert.ok(html.includes('#chart-detail{min-height:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}'));
   assert.ok(html.includes('const chartTimeZone = result.timeZone || dashboard?.timeZone || undefined;'));
   assert.ok(html.includes('#chart .selected-value{fill:var(--tapo-energy-value);'));
   assert.ok(html.includes('#power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-energy-value)!important}'));
@@ -211,13 +211,13 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}'));
   assert.ok(html.includes('#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}'));
   assert.ok(html.includes("viewport.dataset.timeZone = chartTimeZone || '';"));
-  assert.ok(html.includes("title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions)"));
+  assert.ok(html.includes("title.textContent = new Date(point.at).toLocaleString(uiLocale, timeZoneOptions)"));
   assert.ok(html.includes("window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt))"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
 
 
-test('year chart labels show abbreviated Russian month names at the shared axis font size', () => {
+test('year chart labels use the active Homebridge locale at the shared axis font size', () => {
   const { getChartLayout, formatYearMonthLabel } = require('../homebridge-ui/public/chart-layout');
   const year = getChartLayout('year', 900, 50);
   assert.equal(year.bucketCount, 12);

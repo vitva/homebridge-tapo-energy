@@ -256,7 +256,8 @@ class TapoEnergyPlatform {
     // One virtual electricity account, following the same Matter model as Evergy.
     // Individual Tapo counters remain separate in EnergyStore; only their totals
     // are combined for the account-level meter shown in Apple Home.
-    const uuid = this.api.hap.uuid.generate(`${PLUGIN}:electric-account:matter:ElectricalMeter`);
+    // Match Evergy: each account owns a stable, account-scoped Matter meter identity.
+    const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${this.utilityAccount.account.id}:matter:ElectricalMeter`);
     const counters = [...this.store.counters.values()];
     const hasEnergy = counters.some(counter => counter.started && Number.isFinite(counter.totalWh));
     const totalWh = counters.reduce((sum, counter) =>

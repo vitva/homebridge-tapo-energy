@@ -126,22 +126,76 @@ test('CSV export uses the same calendar boundaries as the 30-day and annual char
 });
 
 
-test('CSV export paginates large archives without repeating headers or skipping source rows', async () => {
+test('CSV export paginates by byte cursor without repeating headers or skipping source rows', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-pages-'));
   try {
     const rows = ['timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a'];
     for (let i = 0; i < 5; i++) rows.push(`"2026-12-25T${String(10 + i).padStart(2, '0')}:00:00.000Z","dev-1","100","230","1","20","${300 + i}","0.5"`);
     fs.writeFileSync(path.join(directory, 'energy-history.csv'), rows.join('\n') + '\n');
     const now = Date.parse('2026-12-25T16:00:00.000Z');
-    const first = await exportHistory({ directory, range: 'day', now, offset: 0, limit: 2 });
-    const second = await exportHistory({ directory, range: 'day', now, offset: first.nextOffset, limit: 2 });
-    const third = await exportHistory({ directory, range: 'day', now, offset: second.nextOffset, limit: 2 });
+    const first = await exportHistory({ directory, range: 'day', now, offset: 0, limit: 2, archiveEndOffset: null });
+    const second = await exportHistory({
+      directory, range: 'day', now, offset: first.nextOffset,
+      archiveEndOffset: first.archiveEndOffset, limit: 2,
+    });
+    const third = await exportHistory({
+      directory, range: 'day', now, offset: second.nextOffset,
+      archiveEndOffset: second.archiveEndOffset, limit: 2,
+    });
     assert.equal(first.done, false); assert.equal(second.done, false); assert.equal(third.done, true);
-    assert.equal(first.nextOffset, 2); assert.equal(second.nextOffset, 4); assert.equal(third.nextOffset, 5);
+    assert.ok(first.nextOffset > 2, 'cursor is a byte offset, not a row count');
+    assert.ok(second.nextOffset > first.nextOffset);
+    assert.equal(first.archiveEndOffset, second.archiveEndOffset);
     assert.match(first.csv, /^sep=;/); assert.doesNotMatch(second.csv, /sep=;/); assert.doesNotMatch(third.csv, /Дата и время/);
     const combined = first.csv + second.csv + third.csv;
     for (let total = 300; total <= 304; total++) assert.match(combined, new RegExp(`"${total}"`));
     assert.equal((combined.match(/Дата и время/g) || []).length, 1);
     assert.equal(first.exportAt, now); assert.equal(second.exportAt, now);
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('CSV export cursor does not include rows appended after the first page', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-snapshot-'));
+  try {
+    const file = path.join(directory, 'energy-history.csv');
+    const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n';
+    const row = value => `"2026-12-25T10:00:00.000Z","dev-1","100","230","1","20","${value}","0.5"\n`;
+    fs.writeFileSync(file, header + row(300) + row(301) + row(302));
+    const now = Date.parse('2026-12-25T12:00:00.000Z');
+    const first = await exportHistory({ directory, range: 'day', now, offset: 0, limit: 1 });
+    fs.appendFileSync(file, row(999));
+    const second = await exportHistory({
+      directory, range: 'day', now, offset: first.nextOffset,
+      archiveEndOffset: first.archiveEndOffset, limit: 10,
+    });
+    const combined = first.csv + second.csv;
+    assert.match(combined, /"300"/);
+    assert.match(combined, /"301"/);
+    assert.match(combined, /"302"/);
+    assert.doesNotMatch(combined, /"999"/);
+    assert.equal(second.done, true);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('CSV export skips an incomplete trailing row until its newline is written', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-partial-tail-'));
+  try {
+    const file = path.join(directory, 'energy-history.csv');
+    const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n';
+    const complete = '"2026-12-25T10:00:00.000Z","dev-1","100","230","1","20","300","0.5"\n';
+    const partial = '"2026-12-25T10:05:00.000Z","dev-1","100","230","1","20","999","0.5"';
+    fs.writeFileSync(file, header + complete + partial);
+    const now = Date.parse('2026-12-25T12:00:00.000Z');
+    const first = await exportHistory({ directory, range: 'day', now });
+    assert.match(first.csv, /"300"/);
+    assert.doesNotMatch(first.csv, /"999"/);
+    fs.appendFileSync(file, '\n');
+    const second = await exportHistory({ directory, range: 'day', now });
+    assert.match(second.csv, /"300"/);
+    assert.match(second.csv, /"999"/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });

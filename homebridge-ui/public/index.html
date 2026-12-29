@@ -1,18 +1,8 @@
 <div class="container-fluid p-3">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-      <h3 class="mb-1">Tapo Energy</h3>
-      <div class="text-muted small">Локальная статистика устройств и общий счётчик электроэнергии</div>
-    </div>
-    <button id="refresh" class="btn btn-outline-primary" type="button">Обновить</button>
-  </div>
+  <h5 class="mb-3">Общий счётчик электроэнергии</h5>
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
-    <div class="d-flex flex-wrap gap-2 mb-3 energy-actions">
-      <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал</button>
-      <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
-    </div>
     <div class="row g-3 mb-4">
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Текущая мощность</div><div class="fs-3 fw-semibold" id="power">—</div><div class="small text-muted" id="power-note"></div></div></div></div>
       <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Накопленная энергия</div><div class="fs-3 fw-semibold" id="total">—</div><div class="small text-muted">По сохранённым счётчикам</div></div></div></div>
@@ -21,30 +11,40 @@
     </div>
 
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-2">
-      <div><h5 class="mb-1">История потребления</h5><div class="small text-muted" id="history-summary">—</div></div>
-      <div class="d-flex flex-wrap gap-2">
-        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option><option value="sixty">60 дней</option><option value="quarter">90 дней</option><option value="halfyear">6 месяцев</option><option value="year">1 год</option></select></div>
-        <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Вся установка</option></select></div>
-        <div><label class="form-label small mb-1">&nbsp;</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Подготовить CSV</button><div id="export-download" class="mt-2"></div></div>
-      </div>
+      <div><h5 class="mb-1">История потребления</h5></div>
     </div>
-    <div class="card mb-4"><div class="card-body">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted">Потребление за период</span><strong id="period-energy">—</strong></div><button id="chart-latest" class="btn btn-outline-secondary btn-sm" type="button">К последним данным</button></div>
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 chart-navigation">
-        <span class="small text-muted" id="chart-position" aria-live="polite">—</span>
-      </div>
+    <div class="card mb-3"><div class="card-body">
+      <div id="chart-detail" class="chart-selection mb-3" aria-live="polite"><div class="chart-selection-heading"><span class="small text-muted">Выбранный интервал</span><strong id="chart-detail-energy">—</strong></div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span></div></div>
       <div id="chart-frame">
         <div id="chart-viewport" tabindex="0" role="region" aria-label="Прокручиваемый график истории потребления">
           <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
         </div>
       </div>
-      <div id="chart-detail" class="chart-selection mt-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div><div class="small text-muted mt-1" id="chart-caption">24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 180 дней — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
+      <div class="d-flex flex-column align-items-start gap-1 mt-3 mb-2">
+        <div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted">Потребление за выбранный период</span><strong id="period-energy">—</strong></div>
+        
+        <span class="small text-muted" id="chart-position" aria-live="polite">—</span>
+      </div>
+      <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+        <div><label class="form-label small mb-1" for="period">Период</label><select id="period" class="form-select form-select-sm"><option value="day">24 часа</option><option value="week">7 дней</option><option value="month">30 дней</option><option value="sixty">60 дней</option><option value="quarter">90 дней</option><option value="halfyear">6 месяцев</option><option value="year">1 год</option></select></div>
+        <div><label class="form-label small mb-1" for="device-filter">Устройство</label><select id="device-filter" class="form-select form-select-sm"><option value="">Все устройства</option></select></div>
+      </div>
+      <div class="small text-muted mt-3" id="chart-caption">24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 6 месяцев — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.</div>
     </div></div>
 
+    <div class="d-flex flex-wrap align-items-end gap-2 mb-4">
+      <div><label class="form-label small mb-1" for="export">Скачать архив</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Подготовить архив</button><div id="export-download" class="mt-2"></div></div>
+    </div>
+  </section>
+
+  <details id="plugin-settings" class="mb-3">
+    <summary class="h5 mb-0">Настройки плагина</summary>
+    <div class="pt-3">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
       <div><h5 class="mb-1">Устройства</h5><div class="small text-muted" id="device-count">—</div></div>
       <div class="small text-muted" id="updated">—</div>
     </div>
+    
     <div class="table-responsive">
       <table class="table table-sm table-hover align-middle">
         <thead><tr><th>Устройство</th><th>Модель / IP</th><th>Связь</th><th class="text-end">Мощность</th><th class="text-end">Напряжение</th><th class="text-end">Ток</th><th class="text-end">Сегодня</th><th class="text-end">Месяц</th><th class="text-end">Всего</th></tr></thead>
@@ -52,21 +52,24 @@
       </table>
     </div>
     <div class="small text-muted mt-2">История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.</div>
-  </section>
 
   <hr class="my-4">
   <h5>Данные плагина</h5>
   <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.</p>
+  <div class="d-flex flex-wrap gap-2 mb-2 energy-actions">
+    <button id="reset-accumulation" class="btn btn-outline-danger btn-sm" type="button">Сбросить интервал</button>
+    <button id="clear-history" class="btn btn-outline-secondary btn-sm" type="button">Очистить историю</button>
+  </div>
   <div class="d-flex flex-wrap gap-2 mb-2">
     <button id="keep-data" class="btn btn-outline-secondary btn-sm" type="button">Оставить данные для переустановки</button>
     <button id="delete-all-data" class="btn btn-danger btn-sm" type="button">Удалить историю и кэш плагина</button>
   </div>
   <div class="small text-muted mb-3" id="data-management-note">По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.</div>
   <div id="maintenance-pending" class="small mb-3" aria-live="polite"></div>
-  <hr class="my-4">
-  <h5>Настройки плагина</h5>
   <p class="text-muted small">Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.</p>
   <div id="settings-form"></div>
+    </div>
+  </details>
 </div>
 
 <style>
@@ -99,20 +102,19 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart .bar.is-selected{fill:var(--tapo-chart-bar-selected,#198754)}
 #chart .bar:focus{outline:none}
 #chart .bar-hit{fill:transparent;cursor:pointer}
-#chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
+#chart-detail{min-height:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
 :root{--tapo-selection-bg:#f8f9fa;--tapo-selection-border:#dee2e6;--tapo-selection-text:#212529}
 body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-selection-bg:#2b2b2b;--tapo-selection-border:#50545a;--tapo-selection-text:#f1f3f5}
-.chart-selection{padding:.75rem 1rem;border:1px solid var(--tapo-selection-border);border-left:4px solid var(--bs-primary);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
+.chart-selection{width:100%;margin-inline:auto;padding:.45rem .75rem;border:1px solid var(--tapo-selection-border);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
+#dashboard>.row.g-3.mb-4 .card{background:var(--tapo-selection-bg);border-color:var(--tapo-selection-border)}
 .chart-selection .text-muted{color:var(--tapo-muted-text)!important}
-.chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
+.chart-selection-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem .9rem;margin-bottom:.2rem}.chart-selection-main{display:block}
 #chart-detail-period{font-weight:600}
 #chart-detail-energy{font-size:1.15rem;color:var(--tapo-energy-value)!important;white-space:nowrap}
 #chart .selected-value{fill:var(--tapo-energy-value);font-size:12px;font-weight:700;pointer-events:none}
 #power,#total,#today,#month,#period-energy,#chart-detail-energy{color:var(--tapo-energy-value)!important}
 #chart-position{min-height:1.25rem}
-#chart-latest{white-space:nowrap}
 #chart-position{min-height:1.25rem}
-#chart-latest{white-space:nowrap}
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
@@ -124,7 +126,110 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const fmt = (value, digits = 2) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('ru-RU', { maximumFractionDigits: digits });
+  const UI_TEXT = {
+    en: {
+      'Общий счётчик электроэнергии':'Total electricity meter','Загружаем показания…':'Loading readings…','Текущая мощность':'Current power','Накопленная энергия':'Accumulated energy','По сохранённым счётчикам':'From saved meters','За сегодня':'Today','Сумма устройств':'Sum of devices','За месяц':'This month','История потребления':'Energy history','Выбранный интервал':'Selected interval','Выберите столбец, чтобы увидеть период.':'Select a bar to see the interval.','Потребление за выбранный период':'Consumption for selected period','Период':'Period','Устройство':'Device','Все устройства':'All devices','Скачать архив':'Download archive','Подготовить архив':'Prepare archive','Настройки плагина':'Plugin settings','Устройства':'Devices','Модель / IP':'Model / IP','Связь':'Connection','Мощность':'Power','Напряжение':'Voltage','Ток':'Current','Сегодня':'Today','Месяц':'Month','Всего':'Total','Данные плагина':'Plugin data','Сбросить интервал':'Reset interval','Очистить историю':'Clear history','Оставить данные для переустановки':'Keep data for reinstallation','Удалить историю и кэш плагина':'Delete plugin history and cache','В сети':'Online','Ошибка связи':'Connection error','Нет данных':'No data','Недоступна':'Unavailable','Все измерители мощности на связи':'All power meters are online','Нет полного набора актуальных показаний':'Not all current readings are available','Обновлено:':'Updated:','Ожидаем первый опрос':'Waiting for the first poll','Сбросить интервал':'Reset interval','Очистить историю':'Clear history','Сохранить настройки':'Save settings','Автоматически':'Automatic','Дата и время':'Date and time','Подготовить CSV':'Prepare CSV','Потребление энергии:':'Energy consumption:'
+    },
+    de: {
+      'Общий счётчик электроэнергии':'Gesamtstromzähler','Загружаем показания…':'Messwerte werden geladen…','Текущая мощность':'Aktuelle Leistung','Накопленная энергия':'Gesamte Energie','По сохранённым счётчикам':'Aus gespeicherten Zählern','За сегодня':'Heute','Сумма устройств':'Summe der Geräte','За месяц':'Diesen Monat','История потребления':'Verbrauchsverlauf','Выбранный интервал':'Ausgewählter Zeitraum','Выберите столбец, чтобы увидеть период.':'Wählen Sie einen Balken, um den Zeitraum anzuzeigen.','Потребление за выбранный период':'Verbrauch im ausgewählten Zeitraum','Период':'Zeitraum','Устройство':'Gerät','Все устройства':'Alle Geräte','Скачать архив':'Archiv herunterladen','Подготовить архив':'Archiv vorbereiten','Настройки плагина':'Plugineinstellungen','Устройства':'Geräte','Модель / IP':'Modell / IP','Связь':'Verbindung','Мощность':'Leistung','Напряжение':'Spannung','Ток':'Strom','Сегодня':'Heute','Месяц':'Monat','Всего':'Gesamt','Данные плагина':'Plugindaten','Сбросить интервал':'Intervall zurücksetzen','Очистить историю':'Verlauf löschen','Оставить данные для переустановки':'Daten für Neuinstallation behalten','Удалить историю и кэш плагина':'Pluginverlauf und Cache löschen','В сети':'Online','Ошибка связи':'Verbindungsfehler','Нет данных':'Keine Daten','Недоступна':'Nicht verfügbar','Все измерители мощности на связи':'Alle Leistungsmesser sind erreichbar','Нет полного набора актуальных показаний':'Nicht alle aktuellen Messwerte verfügbar','Обновлено:':'Aktualisiert:','Ожидаем первый опрос':'Warte auf die erste Abfrage','Сохранить настройки':'Einstellungen speichern','Автоматически':'Automatisch','Дата и время':'Datum und Uhrzeit','Подготовить CSV':'CSV vorbereiten','Потребление энергии:':'Energieverbrauch:'
+    },
+    fr: {
+      'Общий счётчик электроэнергии':'Compteur électrique global','Загружаем показания…':'Chargement des relevés…','Текущая мощность':'Puissance actuelle','Накопленная энергия':'Énergie cumulée','По сохранённым счётчикам':'D’après les compteurs enregistrés','За сегодня':'Aujourd’hui','Сумма устройств':'Total des appareils','За месяц':'Ce mois-ci','История потребления':'Historique de consommation','Выбранный интервал':'Intervalle sélectionné','Выберите столбец, чтобы увидеть период.':'Sélectionnez une barre pour voir la période.','Потребление за выбранный период':'Consommation sur la période sélectionnée','Период':'Période','Устройство':'Appareil','Все устройства':'Tous les appareils','Скачать архив':'Télécharger l’archive','Подготовить архив':'Préparer l’archive','Настройки плагина':'Paramètres du plugin','Устройства':'Appareils','Модель / IP':'Modèle / IP','Связь':'Connexion','Мощность':'Puissance','Напряжение':'Tension','Ток':'Courant','Сегодня':'Aujourd’hui','Месяц':'Mois','Всего':'Total','Данные плагина':'Données du plugin','Сбросить интервал':'Réinitialiser l’intervalle','Очистить историю':'Effacer l’historique','Оставить данные для переустановки':'Conserver les données pour réinstallation','Удалить историю и кэш плагина':'Supprimer l’historique et le cache','В сети':'En ligne','Ошибка связи':'Erreur de connexion','Нет данных':'Aucune donnée','Недоступна':'Indisponible','Обновлено:':'Mis à jour :','Ожидаем первый опрос':'En attente du premier relevé','Сохранить настройки':'Enregistrer les paramètres','Автоматически':'Automatique','Дата и время':'Date et heure'
+    },
+    es: {
+      'Общий счётчик электроэнергии':'Contador eléctrico general','Загружаем показания…':'Cargando lecturas…','Текущая мощность':'Potencia actual','Накопленная энергия':'Energía acumulada','По сохранённым счётчикам':'De los contadores guardados','За сегодня':'Hoy','Сумма устройств':'Suma de dispositivos','За месяц':'Este mes','История потребления':'Historial de consumo','Выбранный интервал':'Intervalo seleccionado','Выберите столбец, чтобы увидеть период.':'Seleccione una barra para ver el intervalo.','Потребление за выбранный период':'Consumo del periodo seleccionado','Период':'Periodo','Устройство':'Dispositivo','Все устройства':'Todos los dispositivos','Скачать архив':'Descargar archivo','Подготовить архив':'Preparar archivo','Настройки плагина':'Configuración del plugin','Устройства':'Dispositivos','Модель / IP':'Modelo / IP','Связь':'Conexión','Мощность':'Potencia','Напряжение':'Voltaje','Ток':'Corriente','Сегодня':'Hoy','Месяц':'Mes','Всего':'Total','Данные плагина':'Datos del plugin','Сбросить интервал':'Restablecer intervalo','Очистить историю':'Borrar historial','Оставить данные для переустановки':'Conservar datos para reinstalar','Удалить историю и кэш плагина':'Eliminar historial y caché','В сети':'En línea','Ошибка связи':'Error de conexión','Нет данных':'Sin datos','Недоступна':'No disponible','Обновлено:':'Actualizado:','Ожидаем первый опрос':'Esperando la primera consulta','Сохранить настройки':'Guardar configuración','Автоматически':'Automático','Дата и время':'Fecha y hora'
+    },
+    it: {
+      'Общий счётчик электроэнергии':'Contatore elettrico generale','Загружаем показания…':'Caricamento letture…','Текущая мощность':'Potenza attuale','Накопленная энергия':'Energia accumulata','По сохранённым счётчикам':'Dai contatori salvati','За сегодня':'Oggi','Сумма устройств':'Somma dispositivi','За месяц':'Questo mese','История потребления':'Cronologia consumi','Выбранный интервал':'Intervallo selezionato','Выберите столбец, чтобы увидеть период.':'Seleziona una barra per vedere l’intervallo.','Потребление за выбранный период':'Consumo nel periodo selezionato','Период':'Periodo','Устройство':'Dispositivo','Все устройства':'Tutti i dispositivi','Скачать архив':'Scarica archivio','Подготовить архив':'Prepara archivio','Настройки плагина':'Impostazioni plugin','Устройства':'Dispositivi','Модель / IP':'Modello / IP','Связь':'Connessione','Мощность':'Potenza','Напряжение':'Tensione','Ток':'Corrente','Сегодня':'Oggi','Месяц':'Mese','Всего':'Totale','Данные плагина':'Dati plugin','Сбросить интервал':'Reimposta intervallo','Очистить историю':'Cancella cronologia','В сети':'Online','Ошибка связи':'Errore di connessione','Нет данных':'Nessun dato','Недоступна':'Non disponibile','Сохранить настройки':'Salva impostazioni','Автоматически':'Automatico','Дата и время':'Data e ora'
+    },
+    pl: {
+      'Общий счётчик электроэнергии':'Główny licznik energii','Загружаем показания…':'Wczytywanie odczytów…','Текущая мощность':'Bieżąca moc','Накопленная энергия':'Zgromadzona energia','По сохранённым счётчикам':'Z zapisanych liczników','За сегодня':'Dzisiaj','Сумма устройств':'Suma urządzeń','За месяц':'W tym miesiącu','История потребления':'Historia zużycia','Выбранный интервал':'Wybrany przedział','Выберите столбец, чтобы увидеть период.':'Wybierz słupek, aby zobaczyć przedział.','Потребление за выбранный период':'Zużycie w wybranym okresie','Период':'Okres','Устройство':'Urządzenie','Все устройства':'Wszystkie urządzenia','Скачать архив':'Pobierz archiwum','Подготовить архив':'Przygotuj archiwum','Настройки плагина':'Ustawienia wtyczki','Устройства':'Urządzenia','Модель / IP':'Model / IP','Связь':'Połączenie','Мощность':'Moc','Напряжение':'Napięcie','Ток':'Prąd','Сегодня':'Dzisiaj','Месяц':'Miesiąc','Всего':'Łącznie','Данные плагина':'Dane wtyczki','Сбросить интервал':'Zresetuj przedział','Очистить историю':'Wyczyść historię','В сети':'Online','Ошибка связи':'Błąd połączenia','Нет данных':'Brak danych','Недоступна':'Niedostępna','Сохранить настройки':'Zapisz ustawienia','Автоматически':'Automatycznie','Дата и время':'Data i godzina'
+    },
+    uk: {
+      'Общий счётчик электроэнергии':'Загальний лічильник електроенергії','Загружаем показания…':'Завантаження показників…','Текущая мощность':'Поточна потужність','Накопленная энергия':'Накопичена енергія','По сохранённым счётчикам':'За збереженими лічильниками','За сегодня':'За сьогодні','Сумма устройств':'Сума пристроїв','За месяц':'За місяць','История потребления':'Історія споживання','Выбранный интервал':'Вибраний інтервал','Выберите столбец, чтобы увидеть период.':'Виберіть стовпчик, щоб побачити період.','Потребление за выбранный период':'Споживання за вибраний період','Период':'Період','Устройство':'Пристрій','Все устройства':'Усі пристрої','Скачать архив':'Завантажити архів','Подготовить архив':'Підготувати архів','Настройки плагина':'Налаштування плагіна','Устройства':'Пристрої','Модель / IP':'Модель / IP','Связь':'Зв’язок','Мощность':'Потужність','Напряжение':'Напруга','Ток':'Струм','Сегодня':'Сьогодні','Месяц':'Місяць','Всего':'Усього','Данные плагина':'Дані плагіна','Сбросить интервал':'Скинути інтервал','Очистить историю':'Очистити історію','В сети':'У мережі','Ошибка связи':'Помилка зв’язку','Нет данных':'Немає даних','Недоступна':'Недоступна','Сохранить настройки':'Зберегти налаштування','Автоматически':'Автоматично','Дата и время':'Дата й час'
+    }
+  };
+
+  Object.assign(UI_TEXT.en, {
+    'Прокручиваемый график истории потребления':'Scrollable energy history chart','Столбчатый график потребления энергии за выбранный период':'Bar chart of energy consumption for the selected period','История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.':'History and statistics are collected locally. Matter publishing and Apple Home pairing do not affect data collection.','Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.':'Data is stored separately from the plugin code in the Homebridge directory. History and cache can be cleared, but the accumulated Matter meter value is preserved to keep the registered counter monotonic.','По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.':'Data is kept by default. Deletion is performed after the next successful device poll.','Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.':'Change your Tapo account, time zone, polling interval and Matter publishing settings here.','Подготовить CSV':'Prepare CSV','Авторизация Tapo сохраняется в конфигурации Homebridge.':'Tapo authentication is stored in the Homebridge configuration.','Настройки Tapo Energy сохранены':'Tapo Energy settings saved','Не удалось сохранить настройки:':'Failed to save settings:','Не удалось загрузить форму настроек:':'Failed to load settings form:','Загрузка настроек…':'Loading settings…','В config.schema.json не найдены поля настроек':'No settings fields found in config.schema.json','Сервер вернул некорректную часть CSV-архива':'The server returned an invalid CSV archive part','Не удалось продолжить выгрузку CSV-архива':'Could not continue downloading the CSV archive','Превышено допустимое число частей архива':'The maximum number of archive parts was exceeded','Архив не содержит записей для выбранного периода':'The archive contains no entries for the selected period','Архив подготовлен. Нажмите «Скачать CSV-архив» под кнопкой экспорта.':'Archive prepared. Click “Download CSV archive” below the export button.','Не удалось подготовить CSV-архив:':'Failed to prepare CSV archive:','Подготовка…':'Preparing…','Получаем архив частями…':'Downloading archive in parts…','устройств ·':'devices ·','на связи':'online','столбцов':'bars','с':'from','до':'to','часов':'hours','нет данных':'no data','записей':'records','Выбрать интервал':'Select interval','Нет записей в выбранном периоде':'No entries in the selected period','последние данные':'latest data','прокрутите для продолжения':'scroll to continue','Не удалось получить статистику:':'Failed to get statistics:','Ошибка чтения истории:':'Error reading history:','Нет ожидающих действий обслуживания.':'No pending maintenance actions.','выполняется — отменить уже нельзя.':'in progress — it can no longer be cancelled.','ожидает следующего успешного опроса устройства.':'waiting for the next successful device poll.','Отменить':'Cancel','Действие отменено.':'Action cancelled.','Не удалось отменить действие.':'Could not cancel the action.','Ошибка отмены:':'Cancellation error:','выполнено:':'completed:','Не удалось проверить состояние отложенных действий:':'Could not check pending action status:','Не удалось выполнить действие:':'Could not perform the action:','Очистить локальный журнал интервалов? Накопленный Matter-счётчик не обнуляется и остаётся монотонным. Текущие показания Tapo продолжат учёт с новой точки.':'Clear the local interval log? The accumulated Matter meter is not reset and remains monotonic. Current Tapo readings will continue from a new baseline.','Запрос на очистку интервалов принят. Накопленное значение счётчика Apple Home сохранится.':'The interval reset request was accepted. The accumulated Apple Home meter value will be preserved.','Удалить архив измерений и записи истории? Накопленные значения энергии останутся без изменений.':'Delete the measurement archive and history records? Accumulated energy values will remain unchanged.','Запрос на очистку истории принят.':'The history clear request was accepted.','Удалить историю, CSV-архив, снимок панели и кэш устройств? Накопленное значение Matter-счётчика и его идентичность сохранятся, чтобы счётчик Apple Home не уменьшился. Плагин останется установленным.':'Delete history, CSV archive, dashboard snapshot and device cache? The accumulated Matter meter value and identity will be preserved so the Apple Home counter does not decrease. The plugin will remain installed.','Запрос на удаление данных принят. После переустановки история не восстановится.':'The data deletion request was accepted. History cannot be restored after reinstallation.','Данные не изменены. При удалении и последующей переустановке плагина они останутся в каталоге Homebridge.':'Data was not changed. It will remain in the Homebridge directory if the plugin is removed and reinstalled.','Данные оставлены без изменений':'Data left unchanged','Скачать CSV-архив':'Download CSV archive'
+  });
+  Object.assign(UI_TEXT.de, {
+    'Прокручиваемый график истории потребления':'Horizontal scrollbarer Verbrauchsverlauf','Столбчатый график потребления энергии за выбранный период':'Balkendiagramm des Energieverbrauchs im ausgewählten Zeitraum','История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.':'Verlauf und Statistiken werden lokal erfasst. Matter-Veröffentlichung und Apple-Home-Kopplung beeinflussen die Datenerfassung nicht.','Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.':'Die Daten werden getrennt vom Plugin-Code im Homebridge-Verzeichnis gespeichert. Verlauf und Cache können gelöscht werden; der kumulierte Matter-Zählerstand bleibt erhalten, damit der registrierte Zähler monoton bleibt.','По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.':'Standardmäßig bleiben die Daten erhalten. Das Löschen erfolgt nach der nächsten erfolgreichen Geräteabfrage.','Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.':'Hier können Sie das Tapo-Konto, die Zeitzone, das Abfrageintervall und die Matter-Veröffentlichung ändern.','Подготовить CSV':'CSV vorbereiten','Авторизация Tapo сохраняется в конфигурации Homebridge.':'Die Tapo-Anmeldedaten werden in der Homebridge-Konfiguration gespeichert.','Настройки Tapo Energy сохранены':'Tapo-Energy-Einstellungen gespeichert','Не удалось сохранить настройки:':'Einstellungen konnten nicht gespeichert werden:','Не удалось загрузить форму настроек:':'Einstellungsformular konnte nicht geladen werden:','Загрузка настроек…':'Einstellungen werden geladen…','В config.schema.json не найдены поля настроек':'Keine Einstellungsfelder in config.schema.json gefunden','устройств ·':'Geräte ·','на связи':'online','столбцов':'Balken','с':'von','до':'bis','часов':'Uhr','нет данных':'keine Daten','записей':'Einträge','Выбрать интервал':'Zeitraum auswählen','Нет записей в выбранном периоде':'Keine Einträge im ausgewählten Zeitraum','последние данные':'neueste Daten','прокрутите для продолжения':'zum Fortfahren scrollen','Отменить':'Abbrechen','Действие отменено.':'Aktion abgebrochen.','Подготовка…':'Wird vorbereitet…','Получаем архив частями…':'Archiv wird in Teilen geladen…','Архив подготовлен. Нажмите «Скачать CSV-архив» под кнопкой экспорта.':'Archiv vorbereitet. Klicken Sie unter der Export-Schaltfläche auf „CSV-Archiv herunterladen“.','Скачать CSV-архив':'CSV-Archiv herunterladen'
+  });
+
+
+  Object.assign(UI_TEXT.en, {
+    '24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 6 месяцев — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.':'24 hours and 7 days show hourly usage; 30, 60 and 90 days show daily usage; 6 months show weekly usage; 1 year shows monthly usage. On phones, scroll the chart horizontally.',
+    'Название платформы':'Platform name','Электронная почта учётной записи Tapo':'Tapo account email','Адрес электронной почты, используемый в приложении Tapo.':'Email address used in the Tapo app.','Пароль учётной записи Tapo':'Tapo account password','Используется только для локальной аутентификации KLAP.':'Used only for local KLAP authentication.','Известные IP-адреса устройств':'Known device IP addresses','Необязательно. Укажите IP-адреса через запятую или с новой строки.':'Optional. Enter IP addresses separated by commas or new lines.','Интервал опроса (секунды)':'Polling interval (seconds)','Частота получения показаний от устройств Tapo.':'How often readings are collected from Tapo devices.','Сканировать локальную сеть /24':'Scan local /24 network','Поиск устройств Tapo в локальной подсети.':'Search for Tapo devices on the local subnet.','Публиковать текущую мощность в приложении «Дом»':'Publish current power to Apple Home','Публиковать сумму текущих показаний мощности совместимых устройств Tapo.':'Publish the sum of current power readings from compatible Tapo devices.','Публиковать накопленную энергию в приложении «Дом»':'Publish accumulated energy to Apple Home','Экспериментально: публиковать дополнительный датчик ElectricalSensor':'Experimental: publish an additional ElectricalSensor','Название виртуальной энергокомпании':'Virtual energy company name','Название виртуального электросчётчика':'Virtual electricity meter name','Название учётной записи электроэнергии':'Electricity account name','Часовой пояс учёта и графика':'Accounting and chart time zone','Автоматически · часовой пояс сервера Homebridge':'Automatic · Homebridge server time zone'
+  });
+  Object.assign(UI_TEXT.de, {
+    '24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 6 месяцев — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.':'24 Stunden und 7 Tage zeigen den stündlichen Verbrauch; 30, 60 und 90 Tage den täglichen Verbrauch; 6 Monate den wöchentlichen Verbrauch; 1 Jahr den monatlichen Verbrauch. Auf dem Smartphone kann das Diagramm horizontal gescrollt werden.',
+    'Название платформы':'Plattformname','Электронная почта учётной записи Tapo':'E-Mail des Tapo-Kontos','Адрес электронной почты, используемый в приложении Tapo.':'E-Mail-Adresse, die in der Tapo-App verwendet wird.','Пароль учётной записи Tapo':'Passwort des Tapo-Kontos','Используется только для локальной аутентификации KLAP.':'Wird nur für die lokale KLAP-Authentifizierung verwendet.','Известные IP-адреса устройств':'Bekannte Geräte-IP-Adressen','Необязательно. Укажите IP-адреса через запятую или с новой строки.':'Optional. IP-Adressen durch Kommas oder Zeilenumbrüche trennen.','Интервал опроса (секунды)':'Abfrageintervall (Sekunden)','Частота получения показаний от устройств Tapo.':'Wie oft Messwerte von Tapo-Geräten abgerufen werden.','Сканировать локальную сеть /24':'Lokales /24-Netzwerk scannen','Поиск устройств Tapo в локальной подсети.':'Tapo-Geräte im lokalen Subnetz suchen.','Публиковать текущую мощность в приложении «Дом»':'Aktuelle Leistung in Apple Home veröffentlichen','Публиковать накопленную энергию в приложении «Дом»':'Gesammelte Energie in Apple Home veröffentlichen','Название виртуальной энергокомпании':'Name des virtuellen Energieversorgers','Название виртуального электросчётчика':'Name des virtuellen Stromzählers','Название учётной записи электроэнергии':'Name des Stromkontos','Часовой пояс учёта и графика':'Zeitzone für Erfassung und Diagramm','Автоматически · часовой пояс сервера Homebridge':'Automatisch · Zeitzone des Homebridge-Servers'
+  });
+
+
+  Object.assign(UI_TEXT.en, {
+    'Скачать архив':'Download archive','История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.':'History and statistics are collected locally. Matter publishing and Apple Home pairing do not affect data collection.','Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.':'Data is stored separately from the plugin code in the Homebridge directory. History and cache can be cleared, but the accumulated Matter meter value is preserved so the registered counter remains monotonic.','По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.':'Data is preserved by default. Deletion takes place after the next successful device poll.','Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.':'Here you can change the Tapo account, time zone, polling interval and Matter publishing settings.','Название платформы':'Platform name','Электронная почта учётной записи Tapo':'Tapo account email','Адрес электронной почты, используемый в приложении Tapo.':'Email address used in the Tapo app.','Пароль учётной записи Tapo':'Tapo account password','Используется только для локальной аутентификации KLAP.':'Used only for local KLAP authentication.','Известные IP-адреса устройств':'Known device IP addresses','Необязательно. Укажите IP-адреса через запятую или с новой строки.':'Optional. Enter IP addresses separated by commas or new lines.','Интервал опроса (секунды)':'Polling interval (seconds)','Частота получения показаний от устройств Tapo.':'How often readings are collected from Tapo devices.','Сканировать локальную сеть /24':'Scan local /24 network','Поиск устройств Tapo в локальной подсети.':'Search for Tapo devices on the local subnet.','Публиковать текущую мощность в приложении «Дом»':'Publish current power to Apple Home','Публиковать сумму текущих показаний мощности совместимых устройств Tapo.':'Publish the sum of current power readings from compatible Tapo devices.','Публиковать накопленную энергию в приложении «Дом»':'Publish accumulated energy to Apple Home','Публиковать сумму сохранённых накопительных счётчиков всех устройств Tapo. Если параметр отключён, обязательный кластер измерения энергии Matter ElectricalMeter сохраняется, но плагин не передаёт и не обновляет накопительные показания.':'Publish the sum of saved cumulative meters from all Tapo devices. If disabled, the required Matter ElectricalMeter energy measurement cluster remains available, but the plugin does not transmit or update cumulative readings.','Экспериментально: публиковать дополнительный датчик ElectricalSensor':'Experimental: publish an additional ElectricalSensor','Необязательный аксессуар для сравнения. При включении рядом с основным счётчиком ElectricalMeter публикуется отдельный датчик Matter ElectricalSensor. По умолчанию отключён.':'Optional accessory for comparison. When enabled, a separate Matter ElectricalSensor is published alongside the main ElectricalMeter. Disabled by default.','Название виртуальной энергокомпании':'Virtual energy company name','Название виртуальной энергокомпании Tapo Energy, отображаемое в приложении «Дом». Это только название; показания поступают исключительно от локальных устройств Tapo по KLAP.':'Name of the Tapo Energy virtual utility shown in Apple Home. This is only a name; readings come exclusively from local Tapo devices over KLAP.','Название виртуального электросчётчика':'Virtual electricity meter name','Название общего счётчика электроэнергии Tapo в приложении «Дом». По умолчанию используется название компании со словом «Счётчик».':'Name of the Tapo electricity meter shown in Apple Home. By default, the company name is used with the word “Meter”.','Название учётной записи электроэнергии':'Electricity account name','Локальное название постоянной виртуальной учётной записи электроэнергии, представленной общим счётчиком Tapo.':'Local name of the persistent virtual electricity account represented by the Tapo aggregate meter.','Часовой пояс учёта и графика':'Accounting and chart time zone','Выберите часовой пояс IANA. Автоматический режим использует часовой пояс сервера Homebridge. Выбранная зона применяется к расчётам, таблице, графику и CSV.':'Choose an IANA time zone. Automatic mode uses the Homebridge server time zone. The selected zone applies to calculations, tables, charts and CSV exports.','Автоматически · часовой пояс сервера Homebridge':'Automatic · Homebridge server time zone'
+  });
+
+
+  Object.assign(UI_TEXT.en, {'24 часа':'24 hours','7 дней':'7 days','30 дней':'30 days','60 дней':'60 days','90 дней':'90 days','6 месяцев':'6 months','1 год':'1 year'});
+  Object.assign(UI_TEXT.de, {'24 часа':'24 Stunden','7 дней':'7 Tage','30 дней':'30 Tage','60 дней':'60 Tage','90 дней':'90 Tage','6 месяцев':'6 Monate','1 год':'1 Jahr'});
+
+
+  Object.assign(UI_TEXT.en, {'с':'from','до':'to','часов':'hours','нет данных':'no data','Нет данных':'No data','записей':'records','последние данные':'latest data','прокрутите для продолжения':'scroll to continue','Выбрать интервал':'Select interval'});
+  Object.assign(UI_TEXT.de, {'с':'von','до':'bis','часов':'Uhr','нет данных':'keine Daten','Нет данных':'Keine Daten','записей':'Einträge','последние данные':'neueste Daten','прокрутите для продолжения':'zum Fortfahren scrollen','Выбрать интервал':'Zeitraum auswählen'});
+  Object.assign(UI_TEXT.fr, {'с':'de','до':'à','часов':'heures','нет данных':'aucune donnée','Нет данных':'Aucune donnée','записей':'enregistrements','последние данные':'dernières données','прокрутите для продолжения':'faire défiler pour continuer','Выбрать интервал':'Sélectionner l’intervalle'});
+  Object.assign(UI_TEXT.es, {'с':'de','до':'a','часов':'horas','нет данных':'sin datos','Нет данных':'Sin datos','записей':'registros','последние данные':'datos más recientes','прокрутите для продолжения':'desplácese para continuar','Выбрать интервал':'Seleccionar intervalo'});
+  Object.assign(UI_TEXT.it, {'с':'dalle','до':'alle','часов':'ore','нет данных':'nessun dato','Нет данных':'Nessun dato','записей':'registrazioni','последние данные':'dati più recenti','прокрутите для продолжения':'scorri per continuare','Выбрать интервал':'Seleziona intervallo'});
+  Object.assign(UI_TEXT.pl, {'с':'od','до':'do','часов':'godz.','нет данных':'brak danych','Нет данных':'Brak danych','записей':'wpisów','последние данные':'najnowsze dane','прокрутите для продолжения':'przewiń, aby kontynuować','Выбрать интервал':'Wybierz przedział'});
+  Object.assign(UI_TEXT.uk, {'с':'з','до':'до','часов':'годин','нет данных':'немає даних','Нет данных':'Немає даних','записей':'записів','последние данные':'останні дані','прокрутите для продолжения':'прокрутіть, щоб продовжити','Выбрать интервал':'Вибрати інтервал'});
+
+  let uiLanguage = 'ru';
+  let uiLocale = 'ru-RU';
+  let detectedLocale = 'ru-RU';
+  function tr(value) {
+    if (typeof value !== 'string') return value;
+    if (uiLanguage === 'ru') return value;
+    return (UI_TEXT[uiLanguage] && UI_TEXT[uiLanguage][value]) || (UI_TEXT.en[value]) || value;
+  }
+  function translateStaticText(rootNode = document.body) {
+    const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const original = node.nodeValue.trim();
+      if (original && tr(original) !== original) node.nodeValue = node.nodeValue.replace(original, tr(original));
+    }
+    for (const element of rootNode.querySelectorAll ? rootNode.querySelectorAll('[aria-label],[title]') : []) {
+      for (const attr of ['aria-label','title']) if (element.hasAttribute(attr)) element.setAttribute(attr, tr(element.getAttribute(attr)));
+    }
+  }
+  async function initializeLanguage() {
+    try {
+      detectedLocale = typeof homebridge.i18nCurrentLang === 'function' ? (await homebridge.i18nCurrentLang() || 'en') : 'en';
+      uiLanguage = detectedLocale.split(/[-_]/)[0].toLowerCase();
+    } catch { detectedLocale = 'en'; uiLanguage = 'en'; }
+    const supported = ['ru','en','de','fr','es','it','pl','uk'];
+    const languageForTranslations = supported.includes(uiLanguage) ? uiLanguage : 'en';
+    uiLocale = ({ru:'ru-RU',en:'en',de:'de-DE',fr:'fr-FR',es:'es-ES',it:'it-IT',pl:'pl-PL',uk:'uk-UA'})[uiLanguage] || detectedLocale;
+    uiLanguage = languageForTranslations;
+    window.TapoLocale = uiLocale;
+    translateStaticText();
+    if (!window.tapoTranslationObserver) {
+      window.tapoTranslationObserver = new MutationObserver(records => {
+        for (const record of records) for (const node of record.addedNodes) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const original = node.nodeValue.trim();
+            if (original && tr(original) !== original) node.nodeValue = node.nodeValue.replace(original, tr(original));
+          } else if (node.nodeType === Node.ELEMENT_NODE) translateStaticText(node);
+        }
+      });
+      window.tapoTranslationObserver.observe(document.body, {childList:true,subtree:true});
+    }
+  }
+
+  const fmt = (value, digits = 2) => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString(uiLocale, { maximumFractionDigits: digits });
   const kwh = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : fmt(Number(value) / 1000, 3) + ' kWh';
   let dashboard = null;
   let lastMaintenanceResultKey = null;
@@ -147,31 +252,31 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   function renderDevices(data) {
     const body = $('devices');
     body.replaceChildren();
-    const devices = [...(data.devices || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ru'));
+    const devices = [...(data.devices || [])].sort((a, b) => String(a.name).localeCompare(String(b.name), uiLocale));
     const selected = $('device-filter').value;
     const known = new Set(devices.map(d => d.id));
     if (selected && !known.has(selected)) $('device-filter').value = '';
     const filter = $('device-filter');
     const old = filter.value;
-    filter.replaceChildren(new Option('Вся установка', ''));
+    filter.replaceChildren(new Option(tr('Все устройства'), ''));
     for (const device of devices) filter.add(new Option(device.name + (device.ip ? ' · ' + device.ip : ''), device.id));
     filter.value = known.has(old) ? old : '';
 
     for (const device of devices) {
-      const tr = document.createElement('tr');
-      cell(tr, device.name || device.id);
-      cell(tr, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
+      const deviceRow = document.createElement('tr');
+      cell(deviceRow, device.name || device.id);
+      cell(deviceRow, [device.model, device.ip].filter(Boolean).join(' · ') || '—');
       const status = device.online ? 'В сети' : (device.lastError ? 'Ошибка связи' : 'Нет данных');
-      cell(tr, status, device.online ? 'text-success' : 'text-warning');
-      cell(tr, Number.isFinite(device.watts) ? fmt(device.watts, 1) + ' W' : '—', 'text-end');
-      cell(tr, Number.isFinite(device.voltage) ? fmt(device.voltage, 1) + ' V' : '—', 'text-end');
-      cell(tr, Number.isFinite(device.current) ? fmt(device.current, 3) + ' A' : '—', 'text-end');
-      cell(tr, kwh(device.todayWh), 'text-end');
-      cell(tr, kwh(device.monthWh), 'text-end');
-      cell(tr, kwh(device.totalWh), 'text-end');
-      body.appendChild(tr);
+      cell(deviceRow, tr(status), device.online ? 'text-success' : 'text-warning');
+      cell(deviceRow, Number.isFinite(device.watts) ? fmt(device.watts, 1) + ' W' : '—', 'text-end');
+      cell(deviceRow, Number.isFinite(device.voltage) ? fmt(device.voltage, 1) + ' V' : '—', 'text-end');
+      cell(deviceRow, Number.isFinite(device.current) ? fmt(device.current, 3) + ' A' : '—', 'text-end');
+      cell(deviceRow, kwh(device.todayWh), 'text-end');
+      cell(deviceRow, kwh(device.monthWh), 'text-end');
+      cell(deviceRow, kwh(device.totalWh), 'text-end');
+      body.appendChild(deviceRow);
     }
-    $('device-count').textContent = devices.length + ' устройств · ' + (data.totals?.onlineCount || 0) + ' на связи';
+    $('device-count').textContent = devices.length + ' ' + tr('устройств ·') + ' ' + (data.totals?.onlineCount || 0) + ' ' + tr('на связи');
   }
 
   function renderDashboard(data) {
@@ -184,7 +289,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     $('total').textContent = kwh(totals.totalWh);
     $('today').textContent = kwh(totals.todayWh);
     $('month').textContent = kwh(totals.monthWh);
-    $('updated').textContent = data.updatedAt ? 'Обновлено: ' + new Date(data.updatedAt).toLocaleString('ru-RU') : 'Ожидаем первый опрос';
+    $('updated').textContent = data.updatedAt ? tr('Обновлено:') + ' ' + new Date(data.updatedAt).toLocaleString(uiLocale) : 'Ожидаем первый опрос';
     renderDevices(data);
   }
 
@@ -199,8 +304,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     chartFrame.querySelector('.chart-y-axis-overlay')?.remove();
     host.replaceChildren();
     const points = Array.isArray(result.points) ? result.points : [];
-    $('period-energy').textContent = 'За период: ' + kwh(result.energyWh);
-    $('history-summary').textContent = fmt(result.sampleCount, 0) + ' записей в архиве';
+    $('period-energy').textContent = kwh(result.energyWh);
 
     const values = points.map(point => Number.isFinite(point.energyWh) ? Math.max(0, point.energyWh) : null);
     const maxValue = Math.max(1, ...values.filter(Number.isFinite));
@@ -265,15 +369,16 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!point) return;
       const date = new Date(point.at);
       const dateLabel = result.range === 'day' || result.range === 'week'
-        ? date.toLocaleString('ru-RU', { day: '2-digit', month: 'long', hour: '2-digit', ...timeZoneOptions }) + '–' + new Date(point.endAt).toLocaleTimeString('ru-RU', { hour: '2-digit', ...timeZoneOptions })
+        ? date.toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' ' + tr('с') + ' ' +
+          date.toLocaleTimeString(uiLocale, { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' ' + tr('до') + ' ' +
+          new Date(point.endAt).toLocaleTimeString(uiLocale, { hour: '2-digit', minute: '2-digit', ...timeZoneOptions }) + ' ' + tr('часов')
         : (result.range === 'halfyear'
-          ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', ...timeZoneOptions })
-          : result.range === 'year' ? date.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric', ...timeZoneOptions })
-            : date.toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions }));
-      const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
+          ? date.toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions }) + ' – ' + new Date(point.endAt - 1).toLocaleDateString(uiLocale, { day: '2-digit', month: 'long', ...timeZoneOptions })
+          : result.range === 'year' ? date.toLocaleDateString(uiLocale, { month: 'long', year: 'numeric', ...timeZoneOptions })
+            : date.toLocaleDateString(uiLocale, { weekday: 'long', day: '2-digit', month: 'long', ...timeZoneOptions }));
+      const amount = point.energyWh === null ? tr('нет данных') : kwh(point.energyWh);
       $('chart-detail-period').textContent = dateLabel;
       $('chart-detail-energy').textContent = amount;
-      $('chart-detail-samples').textContent = 'Записей в архиве за интервал: ' + fmt(point.sampleCount, 0);
       selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
         (values[index] >= 1000 ? kwh(values[index]) : fmt(values[index], 0) + ' Wh');
       const center = barCenterX(index);
@@ -312,11 +417,11 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       rect.setAttribute('role', 'button');
       rect.setAttribute('tabindex', '0');
       rect.setAttribute('data-index', String(index));
-      rect.setAttribute('aria-label', (value === null ? 'Нет данных' : kwh(value)) + ', ' +
-        new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
+      rect.setAttribute('aria-label', (value === null ? tr('Нет данных') : kwh(value)) + ', ' +
+        new Date(point.at).toLocaleString(uiLocale, timeZoneOptions));
       const title = document.createElementNS(svg.namespaceURI, 'title');
-      title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions) + ' · ' +
-        (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' записей';
+      title.textContent = new Date(point.at).toLocaleString(uiLocale, timeZoneOptions) + ' · ' +
+        (value === null ? 'нет данных' : kwh(value)) + ' · ' + point.sampleCount + ' ' + tr('записей');
       rect.appendChild(title);
       rect.addEventListener('click', () => describePoint(index));
       rect.addEventListener('keydown', event => {
@@ -349,7 +454,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       label.setAttribute('role', 'button');
       label.setAttribute('tabindex', '0');
       label.setAttribute('data-index', String(index));
-      label.setAttribute('aria-label', 'Выбрать интервал ' + new Date(point.at).toLocaleString('ru-RU', timeZoneOptions));
+      label.setAttribute('aria-label', tr('Выбрать интервал') + ' ' + new Date(point.at).toLocaleString(uiLocale, timeZoneOptions));
       label.setAttribute('focusable', 'true');
       label.setAttribute('transform', 'translate(' + labelX + ' ' + labelY + ') rotate(-90)');
       const date = new Date(point.at);
@@ -369,12 +474,6 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       });
       svg.appendChild(label);
     }
-    const axisTitle = document.createElementNS(svg.namespaceURI, 'text');
-    axisTitle.setAttribute('x', left); axisTitle.setAttribute('y', height - 7);
-    axisTitle.setAttribute('class', 'chart-label');
-    axisTitle.textContent = result.range === 'day' ? 'Время · часы' : 'Дата';
-    svg.appendChild(axisTitle);
-
     host.appendChild(svg);
 
     // Keep only the Y-axis labels in the sticky overlay. Grid lines live
@@ -409,12 +508,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     viewport.dataset.plotWidth = String(plotWidth);
     viewport.dataset.firstAt = String(result.startAt);
     viewport.dataset.lastAt = String(result.endAt);
-    $('chart-latest').disabled = points.length === 0;
     if (selectedIndex >= 0) describePoint(selectedIndex);
     else {
       $('chart-detail-period').textContent = 'Нет записей в выбранном периоде';
       $('chart-detail-energy').textContent = '—';
-      $('chart-detail-samples').textContent = 'Выберите другой период или устройство.';
       selectedValueLabel.setAttribute('visibility', 'hidden');
     }
     if (jumpToLatest || wasAtLatest) {
@@ -443,21 +540,18 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     const atLatest = viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 3;
     const timeZone = viewport.dataset.timeZone;
     const timeZoneOptions = timeZone ? { timeZone } : {};
-    $('chart-position').textContent = first.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }) + ' – ' +
-      last.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', ...timeZoneOptions }) +
-      (atLatest ? ' · последние данные' : ' · прокрутите для продолжения');
+    $('chart-position').textContent = first.toLocaleDateString(uiLocale, { day: '2-digit', month: '2-digit', ...timeZoneOptions }) + ' – ' +
+      last.toLocaleDateString(uiLocale, { day: '2-digit', month: '2-digit', ...timeZoneOptions }) +
+      (atLatest ? ' · ' + tr('последние данные') : ' · ' + tr('прокрутите для продолжения'));
   }
 
   async function refreshDashboard(loadHistory = false) {
-    $('refresh').disabled = true;
     try {
       const data = await homebridge.request('/dashboard');
       renderDashboard(data);
       if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
-    } finally {
-      $('refresh').disabled = false;
     }
   }
 
@@ -514,7 +608,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         const key = completed.action + ':' + completed.completedAt;
         if (key !== lastMaintenanceResultKey) {
           lastMaintenanceResultKey = key;
-          $('data-management-note').textContent = completed.label + ' выполнено: ' + new Date(completed.completedAt).toLocaleString('ru-RU') + '.';
+          $('data-management-note').textContent = completed.label + ' выполнено: ' + new Date(completed.completedAt).toLocaleString(uiLocale) + '.';
         }
       }
     } catch (error) {
@@ -571,25 +665,26 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const range = $('period').value;
       const deviceId = $('device-filter').value;
       const chunks = [];
-      let offset = 0, exportAt = null;
+      let offset = 0, exportAt = null, archiveEndOffset = null;
       let filename = 'tapo-energy-history.csv', done = false, pages = 0;
       // Keep each Homebridge UI response small; long archives can exceed
       // mobile clients' practical limit for a single JSON response.
       while (!done) {
         const result = await homebridge.request('/export', {
-          range, deviceId, offset, limit: 1500, now: exportAt,
+          range, deviceId, offset, limit: 1500, now: exportAt, archiveEndOffset,
         });
         if (!result || typeof result.csv !== 'string') throw new Error('Сервер вернул некорректную часть CSV-архива');
         if (result.csv) chunks.push(result.csv);
         if (result.filename) filename = result.filename;
         if (exportAt === null && Number.isFinite(result.exportAt)) exportAt = result.exportAt;
+        if (archiveEndOffset === null && Number.isSafeInteger(result.archiveEndOffset)) archiveEndOffset = result.archiveEndOffset;
         const nextOffset = Number(result.nextOffset);
         if (!Number.isSafeInteger(nextOffset) || nextOffset < offset || (!result.done && nextOffset === offset)) {
           throw new Error('Не удалось продолжить выгрузку CSV-архива');
         }
         offset = nextOffset;
         done = result.done === true;
-        if (++pages > 1000) throw new Error('Превышено допустимое число частей архива');
+        if (++pages > 100000) throw new Error('Превышено допустимое число частей архива');
       }
       const csv = chunks.join('');
       if (!csv.trim() || !csv.includes('Дата и время')) throw new Error('Архив не содержит записей для выбранного периода');
@@ -639,7 +734,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         group.className = definition.type === 'boolean' ? 'form-check' : 'mb-1';
         const label = document.createElement('label');
         label.className = definition.type === 'boolean' ? 'form-check-label' : 'form-label';
-        label.textContent = definition.title || key;
+        label.textContent = tr(definition.title || key);
         const hasEnum = Array.isArray(definition.enum) && definition.enum.length > 0;
         const input = document.createElement(hasEnum ? 'select' : 'input');
         input.id = 'tapo-setting-' + key;
@@ -676,7 +771,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         if (definition.description) {
           const help = document.createElement('div');
           help.className = 'form-text';
-          help.textContent = definition.description;
+          help.textContent = tr(definition.description);
           group.appendChild(help);
         }
         controls.set(key, { input, definition });
@@ -688,10 +783,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const save = document.createElement('button');
       save.type = 'submit';
       save.className = 'btn btn-primary';
-      save.textContent = 'Сохранить настройки';
+      save.textContent = tr('Сохранить настройки');
       const note = document.createElement('span');
       note.className = 'small text-muted';
-      note.textContent = 'Авторизация Tapo сохраняется в конфигурации Homebridge.';
+      note.textContent = tr('Авторизация Tapo сохраняется в конфигурации Homebridge.');
       actions.append(save, note);
       form.appendChild(actions);
 
@@ -713,9 +808,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
           else nextBlocks.push(updated);
           await homebridge.updatePluginConfig(nextBlocks);
           await homebridge.savePluginConfig();
-          homebridge.toast.success('Настройки Tapo Energy сохранены');
+          homebridge.toast.success(tr('Настройки Tapo Energy сохранены'));
         } catch (error) {
-          homebridge.toast.error('Не удалось сохранить настройки: ' + error.message);
+          homebridge.toast.error(tr('Не удалось сохранить настройки:') + ' ' + error.message);
         } finally {
           save.disabled = false;
         }
@@ -728,13 +823,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     }
   }
 
-  $('refresh').addEventListener('click', () => refreshDashboard(true));
   $('period').addEventListener('change', () => refreshHistory(true));
   $('device-filter').addEventListener('change', () => refreshHistory(true));
   $('chart-viewport').addEventListener('scroll', updateChartPosition, { passive: true });
-  $('chart-latest').addEventListener('click', () => {
-    $('chart-viewport').scrollTo({ left: $('chart-viewport').scrollWidth, behavior: 'smooth' });
-  });
   $('export').addEventListener('click', exportCsv);
   $('reset-accumulation').addEventListener('click', resetAccumulation);
   $('clear-history').addEventListener('click', clearHistory);
@@ -743,6 +834,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 
 
   homebridge.addEventListener('ready', async () => {
+    await initializeLanguage();
     renderSettingsForm();
     refreshDashboard(true);
     refreshMaintenanceStatus();
