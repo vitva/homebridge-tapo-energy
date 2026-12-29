@@ -35,18 +35,29 @@ test('H100 contact, leak and presence log entries become real state events', () 
 
 test('watcher forwards decoded H100 sensor state from trigger logs to the accessory handler', async () => {
   let calls = 0;
+  let logs = [];
   const hub = {
     async triggerLogs() {
       calls++;
-      return [{ id: 1, event: 'open', timestamp: 123 }];
+      return logs;
     },
   };
+  const originalNow = Date.now;
+  let now = 10000;
+  Date.now = () => now;
   const watcher = new HubWatcher(hub);
   watcher.watch('contact-1', 'contact');
   const received = [];
   watcher.on('event', event => received.push(event));
-  await watcher.pollOnce();
-  assert.equal(calls, 1);
+  try {
+    await watcher.pollOnce(); // establish the cursor without replaying old entries
+    logs = [{ id: 1, event: 'open', timestamp: 123 }];
+    now += 801;
+    await watcher.pollOnce();
+  } finally {
+    Date.now = originalNow;
+  }
+  assert.equal(calls, 2);
   assert.deepEqual(received, [{
     childId: 'contact-1', id: 1, timestamp: 123,
     raw: { id: 1, event: 'open', timestamp: 123 },
