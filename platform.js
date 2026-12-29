@@ -233,9 +233,9 @@ class TapoEnergyPlatform {
           online: child.status !== 'offline',
         });
       }
-      if (!hub.homeReady && this.api.hap?.Categories && this.api.platformAccessory) await this.setupHub(hub, children);
-      else if (!hub.homeReady) hub.homeReady = true;
-      else {
+      if (this.api.hap?.Categories && this.api.platformAccessory) {
+        await this.setupHub(hub, children);
+      } else {
         for (const child of children) {
           const handler = this.homeHandlers.get(child.device_id);
           if (handler) { handler.setReachable(child.status !== 'offline'); handler.updateChild(child); }
@@ -278,7 +278,6 @@ class TapoEnergyPlatform {
   async setupHomeAccessory(dev, info) {
     if (dev.homeReady) return;
     if (!this.api.hap?.Categories || !this.api.platformAccessory || !this.api.registerPlatformAccessories) return;
-    dev.homeReady = true;
     const pref = this.devicePreference(dev.id);
     if (pref.hidden) { this.unregisterHomeAccessory(info.device_id || dev.id); return; }
     const entity = pref.entity || 'auto';
@@ -287,6 +286,7 @@ class TapoEnergyPlatform {
     const name = pref.name || dev.name || dev.model || 'Tapo device';
     if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && !dev.forceHomeKitFallback && ['auto', 'outlet'].includes(entity)) return;
     if (!['plug', 'bulb', 'lightbulb', 'outlet', 'switch', 'fan', 'valve'].includes(kind)) {
+      dev.homeReady = true;
       this.log.debug(`${name} (${dev.model || detected}) has no HomeKit adapter for selected entity "${entity}".`);
       return;
     }
@@ -311,19 +311,38 @@ class TapoEnergyPlatform {
     handler.setInfo({ model: dev.model, serial: dev.mac, firmware: info.fw_ver });
     handler.update(info);
     this.homeHandlers.set(dev.id, handler);
+    dev.homeReady = true;
     this.log.info(`${name}: published in Apple Home as ${kind}.`);
   }
   async setupHub(hub, children) {
-    if (hub.homeReady) return;
-    hub.homeReady = true;
-    hub.childHandlers = [];
-    const watcher = new HubWatcher(hub, { intervalMs: Math.max(150, Number(this.config.buttonPollMs) || 400), debug: m => this.log.debug(m) });
+    const watcher = this.hubWatchers.get(hub.id) || new HubWatcher(hub, {
+      intervalMs: Math.max(150, Number(this.config.buttonPollMs) || 400),
+      debug: m => this.log.debug(m),
+    });
+    hub.childHandlers = hub.childHandlers || [];
+    const present = new Set(children.map(child => child.device_id));
+    for (const childId of [...watcher.children.keys()]) {
+      if (present.has(childId)) continue;
+      watcher.unwatch(childId);
+      this.homeHandlers.delete(childId);
+      this.unregisterHomeAccessory(childId);
+    }
     const Categories = this.api.hap.Categories;
     for (const child of children) {
+      const existing = this.homeHandlers.get(child.device_id);
+      if (existing) {
+        existing.setReachable(child.status !== 'offline');
+        existing.updateChild(child);
+        continue;
+      }
       const detected = kindOf({ model: child.model, category: child.category, type: child.type });
       const pref = this.devicePreference(child.device_id);
       const kind = pref.entity === 'auto' ? detected : pref.entity;
-      if (pref.hidden) { this.unregisterHomeAccessory(child.device_id); continue; }
+      if (pref.hidden) {
+        watcher.unwatch(child.device_id);
+        this.unregisterHomeAccessory(child.device_id);
+        continue;
+      }
       const name = pref.name || child.nickname || child.model || 'Tapo child';
       let handler = null;
       if (kind === 'button') {
@@ -343,16 +362,22 @@ class TapoEnergyPlatform {
       hub.childHandlers.push(handler);
       watcher.watch(child.device_id, kind);
     }
-    if (hub.childHandlers.length) {
-      watcher.on('event', ev => {
-        const handler = this.homeHandlers.get(ev.childId);
-        if (handler) handler.onEvent(ev);
-      });
-      watcher.on('error', () => {});
-      watcher.on('offline', err => this.log.warn(`Hub ${hub.name || hub.model}: child events paused: ${err.message}; retrying.`));
-      this.hubWatchers.set(hub.id, watcher);
+    hub.homeReady = true;
+    if (watcher.children.size) {
+      if (!this.hubWatchers.has(hub.id)) {
+        watcher.on('event', ev => {
+          const handler = this.homeHandlers.get(ev.childId);
+          if (handler) handler.onEvent(ev);
+        });
+        watcher.on('error', () => {});
+        watcher.on('offline', err => this.log.warn(`Hub ${hub.name || hub.model}: child events paused: ${err.message}; retrying.`));
+        this.hubWatchers.set(hub.id, watcher);
+      }
       watcher.start();
-      this.log.info(`Hub ${hub.name || hub.model}: watching ${hub.childHandlers.length} button(s)/sensor(s).`);
+      this.log.info(`Hub ${hub.name || hub.model}: watching ${watcher.children.size} button(s)/sensor(s).`);
+    } else {
+      watcher.stop();
+      this.hubWatchers.delete(hub.id);
     }
   }
   async poll() {
