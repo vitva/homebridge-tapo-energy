@@ -951,7 +951,11 @@
               "type": "string",
               "enum": [
                 "auto",
-                "outlet"
+                "outlet",
+                "lightbulb",
+                "switch",
+                "button",
+                "motion"
               ],
               "default": "auto"
             },
