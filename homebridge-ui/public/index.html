@@ -59,7 +59,7 @@
     <div id="device-publication-status" class="small text-muted mb-2">Загрузка списка устройств…</div>
     <div class="table-responsive">
       <table class="table table-sm align-middle">
-        <thead><tr><th>Устройство</th><th>Сущность</th><th class="text-end">Показывать</th></tr></thead>
+        <thead><tr><th>Устройство</th><th>Сущность</th><th class="text-end">Показывать</th><th class="text-end">Оставить также HomeKit</th></tr></thead>
         <tbody id="device-publication-list"></tbody>
       </table>
     </div>
@@ -596,8 +596,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     return { blocks, index, original, alias };
   }
 
-  function renderDevicePublication(devices, hubChildren = []) {
-    latestDashboardDevices = [...(Array.isArray(devices) ? devices : []), ...(Array.isArray(hubChildren) ? hubChildren.map(child => ({ ...child, isHubChild: true })) : [])];
+  function renderDevicePublication(devices, hubChildren = [], relayChildren = []) {
+    latestDashboardDevices = [...(Array.isArray(devices) ? devices : []), ...(Array.isArray(hubChildren) ? hubChildren.map(child => ({ ...child, isHubChild: true })) : []), ...(Array.isArray(relayChildren) ? relayChildren.map(child => ({ ...child, isRelayChild: true })) : [])];
     const host = $('device-publication-list');
     const status = $('device-publication-status');
     const save = $('save-device-publication');
@@ -624,7 +624,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       title.textContent = dev.name || dev.model || dev.id;
       const sub = document.createElement('div');
       sub.className = 'small text-muted';
-      sub.textContent = (dev.model || 'Tapo') + (dev.isHubChild ? ' · устройство H100' : (dev.online ? ' · в сети' : ' · нет связи'));
+      sub.textContent = (dev.model || 'Tapo') + (dev.isHubChild ? ' · устройство H100' : (dev.isRelayChild ? ' · реле ' + (dev.parentName || '') : (dev.online ? ' · в сети' : ' · нет связи')));
       name.append(title, sub);
       const entityCell = document.createElement('td');
       const entity = document.createElement('select');
@@ -669,9 +669,23 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         note.textContent = 'Для этой модели пока нет адаптера Apple Home';
         visibleCell.append(note);
       }
-      row.append(name, entityCell, visibleCell);
+      const keepCell = document.createElement('td');
+      keepCell.className = 'text-end';
+      let keepHomeKit = null;
+      if (dev.powerCapable === true) {
+        keepHomeKit = document.createElement('input');
+        keepHomeKit.type = 'checkbox';
+        keepHomeKit.className = 'form-check-input';
+        keepHomeKit.checked = pref.keepHomeKit === true;
+        keepHomeKit.setAttribute('aria-label', 'Оставить также аксессуар HomeKit для ' + (dev.name || dev.id));
+        keepCell.append(keepHomeKit);
+      } else {
+        keepCell.textContent = '—';
+        keepCell.className += ' text-muted';
+      }
+      row.append(name, entityCell, visibleCell, keepCell);
       row.dataset.deviceId = dev.id;
-      row._tapoControls = { entity, toggle, supported };
+      row._tapoControls = { entity, toggle, keepHomeKit, supported };
       host.append(row);
     }
     status.textContent = 'Совместимых устройств для публикации: ' + publishable + '. Скрытые устройства продолжают участвовать в учёте энергии.';
@@ -693,6 +707,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         const item = existing.get(id) || { id };
         item.hidden = !controls.toggle.checked;
         if (controls.supported) item.entity = controls.entity.value;
+        if (controls.keepHomeKit) item.keepHomeKit = controls.keepHomeKit.checked;
         existing.set(id, item);
       }
       const updated = { ...current.original, platform: current.original.platform || current.alias, devices: [...existing.values()] };
@@ -719,7 +734,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!devicePublicationConfig) {
         try { devicePublicationConfig = await loadDevicePublicationConfig(); } catch {}
       }
-      renderDevicePublication(data.homeDevices || data.devices || [], data.hubChildren || []);
+      renderDevicePublication(data.homeDevices || data.devices || [], data.hubChildren || [], data.relayChildren || []);
       if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
