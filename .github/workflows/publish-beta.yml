@@ -113,14 +113,24 @@ jobs:
       - run: npm install --ignore-scripts
       - name: Verify package contents
         run: npm pack --dry-run
-      - name: Publish a new beta version only
+      - name: Publish and verify npm registry availability
         run: |
           PACKAGE="homebridge-tapo-energy"
           VERSION="0.1.10-beta.98"
           if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
-            echo "Refusing to retag an existing npm version: $PACKAGE@$VERSION" >&2
-            exit 1
+            echo "$PACKAGE@$VERSION is already visible in npm; skipping publish and leaving dist-tags unchanged."
+          else
+            npm publish --access public --tag beta || echo "Publish command returned non-zero; checking whether npm accepted the upload and is still processing it."
           fi
-          npm publish --access public --tag beta
+          for attempt in $(seq 1 36); do
+            if [ "$(npm view "$PACKAGE@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
+              echo "Verified: $PACKAGE@$VERSION is available from the public npm registry."
+              exit 0
+            fi
+            echo "Waiting for npm to finish processing $PACKAGE@$VERSION (attempt $attempt/36)..."
+            sleep 10
+          done
+          echo "The version was not visible in the public npm registry after 6 minutes." >&2
+          exit 1
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
