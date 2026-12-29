@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const configSchema = require('../config.schema.json');
 const {
   DEVICE_ENTITY_TYPES,
   normalizeDevicePreferences,
@@ -9,6 +10,10 @@ const {
   shouldPublishDevice,
   getDeviceEntityType,
 } = require('../lib/device-preferences');
+
+test('config schema exposes every entity type accepted by device preferences', () => {
+  assert.deepEqual(configSchema.schema.properties.devices.items.properties.entity.enum, DEVICE_ENTITY_TYPES);
+});
 
 test('device preference defaults keep discovered devices visible with automatic entity', () => {
   const preferences = normalizeDevicePreferences([]);
