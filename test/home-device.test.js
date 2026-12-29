@@ -32,7 +32,7 @@ test('HomeDevice uses the existing local KLAP transport for reads, writes and hu
   const info = await dev.getInfo();
   assert.equal(info.nickname, 'Lamp');
   await dev.setInfo({ device_on: true }, { priority: 'control' });
-  assert.deepEqual(await dev.getChildren(), []);
+  assert.equal((await dev.getChildren()).length, 0);
   assert.deepEqual(await dev.triggerLogs('child-1'), []);
   dev.update({ id: 'device-1', ip: '192.0.2.2', model: 'L530', protocol: 'klap' });
   assert.equal(transport.host, '192.0.2.2');
