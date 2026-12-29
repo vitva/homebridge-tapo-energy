@@ -262,6 +262,9 @@ class TapoEnergyPlatform {
         target.onEvent(ev.type === 'toggle' ? { type: 'single' } : ev);
       });
       this.fastLane.start().catch(error => {
+        // A failed setupHub must not leave the auxiliary Matter node or its
+        // pairing-request timer running in the background.
+        void this.fastLane?.stop();
         this.log.warn(`Matter Fast Lane is unavailable; normal H100 event polling remains active: ${error.message}`);
       });
     } else if (this.config.matterFastLane === true) {
