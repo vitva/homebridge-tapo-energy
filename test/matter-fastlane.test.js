@@ -31,6 +31,38 @@ test('Matter loader selects ESM import conditions from nested exports', () => {
   assert.equal(pickImport(null), null);
 });
 
+test('Fast Lane validates persisted receiver and pairing-code lists before restoring', t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-invalid-state-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(storageDir, 'fastlane.json'), JSON.stringify({
+    usedCodes: ['12-34', null, '', '12-34'],
+    receivers: ['aa:bb-cc', null, '', 'AABBCC', 42],
+    status: { paired: false, hubs: [{ nodeId: 'stale' }] },
+  }));
+
+  const lane = new FastLane({ storageDir, log: { debug() {} } });
+
+  assert.deepEqual(lane.saved.usedCodes, ['1234']);
+  assert.deepEqual(lane.saved.receivers, ['AABBCC']);
+  assert.equal(lane.status.paired, false, 'an explicit unpaired state remains authoritative');
+});
+
+test('Fast Lane ignores malformed persisted list fields without crashing startup state loading', t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-malformed-state-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(storageDir, 'fastlane.json'), JSON.stringify({
+    usedCodes: { unexpected: true },
+    receivers: 'not-an-array',
+    status: { hubs: [] },
+  }));
+
+  const lane = new FastLane({ storageDir, log: { debug() {} } });
+
+  assert.deepEqual(lane.saved.usedCodes, []);
+  assert.deepEqual(lane.saved.receivers, []);
+  assert.equal(lane.status.paired, false);
+});
+
 test('Fast Lane writes restart state as a complete atomic snapshot', t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-atomic-state-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
