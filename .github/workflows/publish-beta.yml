@@ -113,14 +113,14 @@ jobs:
       - run: npm install --ignore-scripts
       - name: Verify package contents
         run: npm pack --dry-run
-      - name: Publish beta or move beta tag to existing version
+      - name: Publish a new beta version only
         run: |
           PACKAGE="homebridge-tapo-energy"
           VERSION="0.1.10-beta.98"
           if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
-            npm dist-tag add "$PACKAGE@$VERSION" beta
-          else
-            npm publish --access public --tag beta
+            echo "Refusing to retag an existing npm version: $PACKAGE@$VERSION" >&2
+            exit 1
           fi
+          npm publish --access public --tag beta
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
