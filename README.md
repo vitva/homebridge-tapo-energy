@@ -2,6 +2,14 @@
 
 A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
 
+## Beta 0.1.10-beta.99 — account-scoped Matter identity
+
+- Matter ElectricalMeter UUID now includes the persistent electricity-account ID, matching Evergy's account-scoped identity model.
+- Matter serialNumber now uses the account ID, as in Evergy; the human-readable TAPO account number remains in the account registry.
+- The accessory context explicitly retains utility ID, account ID, meter ID and meter-to-account link.
+- The former installation-wide Matter UUID is retired when restored; this requires commissioning the new account-scoped meter in Apple Home.
+- Energy calculations, history files, cumulative counters and Matter measurement clusters are unchanged.
+
 ## Beta 0.1.10-beta.98 — storage recovery audit
 
 Adds regression coverage for recovery of cumulative counters from the append-only CSV archive, recovery after an interrupted JSON save, and repair of a truncated CSV tail from persisted JSON samples. The Matter meter identity, energy calculations and existing data format are unchanged.
@@ -69,12 +77,12 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.98](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.99](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
 ```sh
-npm install -g ./homebridge-tapo-energy-0.1.10-beta.98.tgz
+npm install -g ./homebridge-tapo-energy-0.1.10-beta.99.tgz
 ```
 
 Requires Homebridge 2.5+ with Matter enabled on the bridge.
