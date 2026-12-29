@@ -179,3 +179,32 @@ test('H100 contact event queue preserves open and close transitions received bet
     global.clearTimeout = originalClearTimeout;
   }
 });
+
+test('H100 sensor stop clears queued transition timers and pending events', () => {
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  let scheduled = [];
+  global.setTimeout = (fn, delay) => {
+    const timer = { fn, delay, unref() {} };
+    scheduled.push(timer);
+    return timer;
+  };
+  global.clearTimeout = timer => {
+    if (timer) scheduled = scheduled.filter(item => item !== timer);
+  };
+  try {
+    const { handler } = makeHarness(ContactAccessory, { open: false });
+    handler.onEvent(normaliseEntry({ event: 'open' }));
+    handler.onEvent(normaliseEntry({ event: 'close' }));
+    assert.equal(scheduled.length, 1);
+    assert.equal(handler.changes.length, 2);
+    handler.stop();
+    assert.equal(scheduled.length, 0);
+    assert.equal(handler.changes.length, 0);
+    assert.equal(handler.logState, null);
+    assert.equal(handler.logUntil, 0);
+  } finally {
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+  }
+});
