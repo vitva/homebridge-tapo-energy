@@ -5,17 +5,31 @@ const { BaseAccessory } = require('./base');
 function battery(acc) {
   const { Service, Characteristic } = acc.hap;
   const b = acc.service(Service.Battery, `${acc.accessory.displayName} Battery`);
-  b.getCharacteristic(Characteristic.StatusLowBattery).onGet(() => (acc.state.lowBattery ? 1 : 0));
-  b.getCharacteristic(Characteristic.BatteryLevel).onGet(() => acc.state.batteryPercent ?? (acc.state.lowBattery ? 10 : 100));
+  b.getCharacteristic(Characteristic.StatusLowBattery).onGet(() => {
+    if (typeof acc.state.lowBattery !== 'boolean') throw acc.commFailure();
+    return acc.value(acc.state.lowBattery ? 1 : 0);
+  });
+  b.getCharacteristic(Characteristic.BatteryLevel).onGet(() => {
+    if (typeof acc.state.batteryPercent === 'number') return acc.value(acc.state.batteryPercent);
+    if (typeof acc.state.lowBattery === 'boolean') return acc.value(acc.state.lowBattery ? 10 : 100);
+    throw acc.commFailure();
+  });
   return b;
 }
 
 function updateBattery(acc, child) {
   const { Characteristic } = acc.hap;
-  acc.state.lowBattery = Boolean(child.at_low_battery);
-  if (typeof child.battery_percentage === 'number') {acc.state.batteryPercent = child.battery_percentage;}
-  acc.batterySvc.updateCharacteristic(Characteristic.StatusLowBattery, acc.state.lowBattery ? 1 : 0);
-  acc.batterySvc.updateCharacteristic(Characteristic.BatteryLevel, acc.state.batteryPercent ?? (acc.state.lowBattery ? 10 : 100));
+  acc.state.lowBattery = typeof child.at_low_battery === 'boolean' ? child.at_low_battery : undefined;
+  acc.state.batteryPercent = typeof child.battery_percentage === 'number' &&
+    Number.isFinite(child.battery_percentage) && child.battery_percentage >= 0 && child.battery_percentage <= 100
+    ? child.battery_percentage : undefined;
+  if (typeof acc.state.lowBattery === 'boolean') {
+    acc.batterySvc.updateCharacteristic(Characteristic.StatusLowBattery, acc.state.lowBattery ? 1 : 0);
+  }
+  if (typeof acc.state.batteryPercent === 'number' || typeof acc.state.lowBattery === 'boolean') {
+    acc.batterySvc.updateCharacteristic(Characteristic.BatteryLevel,
+      acc.state.batteryPercent ?? (acc.state.lowBattery ? 10 : 100));
+  }
 }
 
 /**
