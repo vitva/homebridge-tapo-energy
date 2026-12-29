@@ -1,0 +1,134 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { TapoEnergyPlatform } = require('../platform');
+
+function fakeHap() {
+  const Service = Object.fromEntries([
+    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan',
+  ].map(name => [name, { name }]));
+  const Characteristic = Object.fromEntries([
+    'Manufacturer', 'Model', 'SerialNumber', 'FirmwareRevision', 'On',
+    'CurrentPosition', 'TargetPosition', 'PositionState', 'HoldPosition', 'ObstructionDetected',
+  ].map(name => [name, { name }]));
+  Object.assign(Characteristic.PositionState, { DECREASING: 0, INCREASING: 1, STOPPED: 2 });
+  const Categories = { SWITCH: 1, WINDOW_COVERING: 2, OUTLET: 3, LIGHTBULB: 4, FAN: 5 };
+  class FakeService {
+    constructor(type, name, subtype) { this.type = type; this.name = name; this.subtype = subtype; this.chars = new Map(); }
+    getCharacteristic(type) {
+      if (!this.chars.has(type)) {
+        const c = { value: undefined, onGet(fn) { this.get = fn; return this; }, onSet(fn) { this.set = fn; return this; } };
+        this.chars.set(type, c);
+      }
+      return this.chars.get(type);
+    }
+    updateCharacteristic(type, value) { this.getCharacteristic(type).value = value; return this; }
+    setCharacteristic(type, value) { this.updateCharacteristic(type, value); return this; }
+    removeCharacteristic(type) { this.chars.delete(type); }
+    testCharacteristic(type) { return this.chars.has(type); }
+  }
+  class FakeAccessory {
+    constructor(displayName, UUID, category) {
+      this.displayName = displayName; this.UUID = UUID; this.category = category;
+      this.context = {}; this.services = [];
+    }
+    getService(type) { return this.services.find(s => s.type === type); }
+    addService(type, name, subtype) { const s = new FakeService(type, name, subtype); this.services.push(s); return s; }
+    removeService(service) { this.services = this.services.filter(s => s !== service); }
+  }
+  return { Service, Characteristic, Categories, FakeAccessory };
+}
+
+function makePlatform(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-relay-platform-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const events = new EventEmitter();
+  const hap = fakeHap();
+  const registered = [];
+  const unregistered = [];
+  const api = {
+    user: { storagePath: () => directory },
+    on: events.on.bind(events),
+    hap: { ...hap, uuid: { generate: value => 'uuid:' + value } },
+    platformAccessory: hap.FakeAccessory,
+    registerPlatformAccessories: async (_plugin, _platform, accessories) => registered.push(...accessories),
+    unregisterPlatformAccessories: async (_plugin, _platform, accessories) => unregistered.push(...accessories),
+  };
+  const log = { error(){}, warn(){}, info(){}, debug(){} };
+  const platform = new TapoEnergyPlatform(log, { email: 'test@example.invalid', password: 'test' }, api);
+  platform.matterEnabled = () => false;
+  t.after(() => platform.stop());
+  return { platform, api, registered, unregistered, hap };
+}
+
+function s112Parent() {
+  const children = [
+    { device_id: 's112-relay-a', nickname: 'Pump', category: 'plug.relaymodel.sub-plug', device_on: false, position: 1, fw_ver: '1.4.1' },
+    { device_id: 's112-relay-b', nickname: 'Heater', category: 'plug.relaymodel.sub-plug', device_on: true, position: 2, fw_ver: '1.4.1' },
+  ];
+  const calls = [];
+  const parent = {
+    id: 's112-parent', name: 'S112', model: 'S112', mac: 'AA:BB:CC:DD:EE:FF',
+    ip: '192.0.2.10', rec: { id: 's112-parent', model: 'S112', mac: 'AA:BB:CC:DD:EE:FF' },
+    info: { device_id: 's112-parent', fw_ver: '1.4.1', device_mode: 'switch' },
+    getChildren: async () => Object.assign(children.map(c => ({ ...c })), { complete: true }),
+    childCall: async (id, requests, options) => {
+      calls.push({ id, requests, options });
+      return requests.map(request => {
+        if (request.method === 'set_device_info') return { method: request.method, error_code: 0, result: {} };
+        if (request.method === 'get_energy_usage') return { method: request.method, error_code: 0, result: { current_power: 12000, today_energy_mwh: id.endsWith('a') ? 1000 : 2000, month_energy_mwh: 5000 } };
+        if (request.method === 'get_current_power') return { method: request.method, error_code: 0, result: { current_power: 12000 } };
+        if (request.method === 'get_emeter_data') return { method: request.method, error_code: 0, result: { power_mw: 12000 } };
+        return { method: request.method, error_code: -1001 };
+      });
+    },
+  };
+  return { parent, children, calls };
+}
+
+test('S112 publishes two independent HomeKit switches and records per-relay energy', async t => {
+  const { platform, registered, hap } = makePlatform(t);
+  const { parent, calls } = s112Parent();
+
+  assert.equal(await platform.setupRelayBox(parent, parent.info), true);
+  assert.deepEqual([...parent.relayBox.keys()], ['s112-relay-a', 's112-relay-b']);
+  assert.ok(platform.homeHandlers.has('s112-relay-a'));
+  assert.ok(platform.homeHandlers.has('s112-relay-b'));
+  assert.equal(registered.length, 2);
+  assert.equal(registered[0].context.parentId, 's112-parent');
+
+  const handler = platform.homeHandlers.get('s112-relay-a');
+  await handler.svc.getCharacteristic(hap.Characteristic.On).set(true);
+  assert.ok(calls.some(c => c.id === 's112-relay-a' && c.requests[0].method === 'set_device_info'));
+  assert.equal(handler.state.on, true);
+
+  await platform.pollRelayTelemetry();
+  assert.equal(platform.store.counters.has('s112-relay-a'), true);
+  assert.equal(platform.store.counters.has('s112-relay-b'), true);
+  assert.equal(platform.store.counters.get('s112-relay-a').started, true);
+  assert.equal(platform.store.counters.get('s112-relay-b').started, true);
+  assert.equal(platform.relayDevices.get('s112-relay-a').reading.watts, 12);
+  assert.equal(platform.relayDevices.get('s112-relay-b').reading.watts, 12);
+});
+
+test('relay energy polling groups channels by parent so neither channel starves', async t => {
+  const { platform } = makePlatform(t);
+  const parent = { id: 'one-parent' };
+  const counts = new Map();
+  for (const id of ['relay-one', 'relay-two']) {
+    platform.relayDevices.set(id, {
+      id, kind: 'switch', parent, energyCapable: true, powerCapable: true,
+      getEnergy: async () => {
+        counts.set(id, (counts.get(id) || 0) + 1);
+        return { watts: 5, todayWh: 1, monthWh: 2 };
+      },
+    });
+  }
+  await platform.pollRelayTelemetry();
+  assert.equal(counts.get('relay-one'), 1);
+  assert.equal(counts.get('relay-two'), 1);
+});
