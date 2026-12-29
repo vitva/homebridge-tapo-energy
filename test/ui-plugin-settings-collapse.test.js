@@ -13,8 +13,19 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
   const periodLabel = html.indexOf('Потребление за период');
   const archiveCount = html.indexOf('id="history-summary"');
   const chartViewport = html.indexOf('id="chart-viewport"');
-  assert.ok(periodLabel >= 0 && archiveCount > periodLabel && archiveCount < chartViewport,
-    'archive record count is displayed under period consumption and before the chart');
+  const chartPosition = html.indexOf('id="chart-position"');
+  const chartCaption = html.indexOf('id="chart-caption"');
+  const chartDetail = html.indexOf('id="chart-detail"');
+  const deviceTable = html.indexOf('<tbody id="devices"></tbody>');
+  assert.ok(chartViewport >= 0 && periodLabel > chartViewport && archiveCount > periodLabel &&
+    chartPosition > archiveCount && chartCaption > chartPosition,
+    'period consumption, archive count and latest-data position are displayed below the chart and before its caption');
+  assert.ok(chartDetail > chartCaption && chartDetail < deviceTable,
+    'selected interval card is moved above the devices table');
+  assert.ok(html.indexOf('for="period"') < chartCaption && html.indexOf('for="device-filter"') < chartCaption,
+    'period and device filters are placed above the chart caption');
+  assert.ok(html.indexOf('id="export"') > chartCaption,
+    'archive download remains in its existing section after the chart card');
   assert.ok(!html.includes('chart-latest') && !html.includes('К последним данным'),
     'the jump-to-latest button is removed');
   assert.ok(!html.includes('>Tapo Energy</h3>'));
@@ -22,7 +33,6 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
 
   const detailsStart = html.indexOf('<details id="plugin-settings"');
   const summary = html.indexOf('<summary class="h5 mb-0">Настройки плагина</summary>');
-  const deviceTable = html.indexOf('<tbody id="devices"></tbody>');
   const maintenance = html.indexOf('id="reset-accumulation"');
   const settings = html.indexOf('id="settings-form"');
   const detailsEnd = html.indexOf('</details>', detailsStart);
