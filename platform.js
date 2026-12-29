@@ -14,7 +14,7 @@ const { HubWatcher } = require('./lib/hubwatch');
 const { PlugAccessory } = require('./accessories/plug');
 const { BulbAccessory } = require('./accessories/bulb');
 const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
-const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('./accessories/hub-devices');
+const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory, HubAlarmAccessory } = require('./accessories/hub-devices');
 const { SimpleAccessory } = require('./accessories/simple');
 const { GarageAccessory } = require('./accessories/garage');
 const { RelayAccessory, BlindAccessory } = require('./accessories/relay');
@@ -56,7 +56,7 @@ class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
     this.devices = new Map(); this.homeDevices = new Map(); this.relayDevices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
-    this.cachedAccessories = new Map(); this.homeHandlers = new Map(); this.hubWatchers = new Map(); this.garages = new Map();
+    this.cachedAccessories = new Map(); this.homeHandlers = new Map(); this.hubWatchers = new Map(); this.hubAlarmHandlers = new Map(); this.garages = new Map();
     this.fastLane = null; this.fastLaneHandlers = new Map();
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
@@ -230,6 +230,8 @@ class TapoEnergyPlatform {
     clearInterval(this.matterPowerTimer);
     clearInterval(this.saveTimer);
     for (const watcher of this.hubWatchers.values()) watcher.stop();
+    for (const handler of this.hubAlarmHandlers.values()) handler.stop();
+    this.hubAlarmHandlers.clear();
     if (this.fastLane) void this.fastLane.stop();
     this.store.save(true);
   }
@@ -351,6 +353,7 @@ class TapoEnergyPlatform {
       if (hub.transport && typeof hub.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(hub.transport);
       const hubInfo = typeof hub.getInfo === 'function' ? await hub.getInfo() : {};
       hub.name = hubInfo.nickname || hub.name || hub.model || 'Tapo hub';
+      this.setupHubAlarm(hub, hubInfo);
       const children = await hub.getChildren();
       hub.children = children;
       const currentChildIds = new Set(children.map(child => child.device_id));
@@ -380,8 +383,43 @@ class TapoEnergyPlatform {
     } catch (error) {
       hub.lastChildrenError = error.message;
       for (const handler of hub.childHandlers || []) handler.setReachable(false);
+      this.hubAlarmHandlers.get(hub.id)?.setReachable(false);
       this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
     }
+  }
+  setupHubAlarm(hub, info = hub.info || {}) {
+    const preference = this.devicePreference(hub.id);
+    const mode = preference.entity;
+    const existing = this.hubAlarmHandlers.get(hub.id);
+    if (preference.hidden || !['switch', 'alarm'].includes(mode)) {
+      existing?.stop();
+      this.hubAlarmHandlers.delete(hub.id);
+      this.homeHandlers.delete(hub.id);
+      this.unregisterHomeAccessory(hub.id);
+      return;
+    }
+    if (existing?.mode === mode) {
+      existing.setReachable(true);
+      existing.update(info);
+      return;
+    }
+    existing?.stop();
+    this.hubAlarmHandlers.delete(hub.id);
+    const Categories = this.api.hap.Categories;
+    const Service = this.api.hap.Service;
+    const accessory = this.accessoryFor(hub.id, preference.name || `${hub.name || hub.model || 'Tapo H100'} Siren`, Categories.SWITCH);
+    const staleType = mode === 'switch' ? Service.SecuritySystem : Service.Switch;
+    if (staleType) {
+      const stale = accessory.getService(staleType);
+      if (stale) accessory.removeService(stale);
+    }
+    const handler = new HubAlarmAccessory(this, accessory, hub, mode);
+    handler.setInfo({ model: hub.model, serial: hub.mac, firmware: info.fw_ver });
+    handler.setReachable(true);
+    handler.update(info);
+    this.hubAlarmHandlers.set(hub.id, handler);
+    this.homeHandlers.set(hub.id, handler);
+    this.log.info(`${hub.name || hub.model || hub.id}: H100 siren published in Apple Home as ${mode === 'switch' ? 'switch' : 'security system'}.`);
   }
   uuid(deviceId) { return this.api.hap.uuid.generate(String(deviceId)); }
   accessoryFor(deviceId, name, category, parentId) {
