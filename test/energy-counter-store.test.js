@@ -145,14 +145,16 @@ test('recovers the latest cumulative counter from the append-only CSV when JSON 
   });
 });
 
-test('recovers a sample appended to CSV when Homebridge stops before the next JSON save', () => {
-  withDirectory(directory => {
+test('recovers a sample appended to CSV when Homebridge stops before the next JSON save', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-crash-recovery-'));
+  try {
     const first = new EnergyStore(directory);
     const counter = first.counter('plug-crash');
     counter.update({ todayWh: 10, monthWh: 100 }, new Date('2026-12-24T10:00:00.000Z'));
     first.record('plug-crash', { watts: 100, todayWh: 10, monthWh: 100 }, 100);
     first.save(true);
 
+    await new Promise(resolve => setTimeout(resolve, 5));
     counter.update({ todayWh: 13, monthWh: 103 }, new Date('2026-12-24T11:00:00.000Z'));
     first.record('plug-crash', { watts: 130, todayWh: 13, monthWh: 103 }, 103);
     // Deliberately skip first.save(true): CSV is ahead of the persisted JSON state.
@@ -160,16 +162,20 @@ test('recovers a sample appended to CSV when Homebridge stops before the next JS
     const restored = new EnergyStore(directory);
     assert.equal(restored.counter('plug-crash').totalWh, 103);
     assert.equal(restored.counter('plug-crash').lastMonth, 103);
-  });
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
-test('repairs a truncated CSV tail from the last persisted JSON sample without losing earlier rows', () => {
-  withDirectory(directory => {
+test('repairs a truncated CSV tail from the last persisted JSON sample without losing earlier rows', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-tail-recovery-'));
+  try {
     const store = new EnergyStore(directory);
     const counter = store.counter('plug-tail');
     counter.update({ todayWh: 10, monthWh: 100 }, new Date('2026-12-24T10:00:00.000Z'));
     store.record('plug-tail', { watts: 100, todayWh: 10, monthWh: 100 }, 100);
     store.save(true);
+    await new Promise(resolve => setTimeout(resolve, 5));
     counter.update({ todayWh: 12, monthWh: 102 }, new Date('2026-12-24T11:00:00.000Z'));
     store.record('plug-tail', { watts: 120, todayWh: 12, monthWh: 102 }, 102);
     store.save(true);
@@ -184,5 +190,7 @@ test('repairs a truncated CSV tail from the last persisted JSON sample without l
     assert.match(repaired, /"plug-tail","100"/);
     assert.match(repaired, /"plug-tail","120","230","12","102","102",""/);
     assert.equal(restored.counter('plug-tail').totalWh, 102);
-  });
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
