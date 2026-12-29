@@ -286,7 +286,7 @@ class TapoEnergyPlatform {
     if (pref.hidden) { this.unregisterHomeAccessory(info.device_id || dev.id); return; }
     const entity = pref.entity || 'auto';
     const detected = dev.kind || kindOf(dev.rec || dev);
-    const kind = entity === 'auto' ? (detected === 'switch' ? 'outlet' : detected) : entity;
+    const kind = entity === 'auto' ? detected : entity;
     const name = pref.name || dev.name || dev.model || 'Tapo device';
     if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && !dev.forceHomeKitFallback && ['auto', 'outlet'].includes(entity)) {
       dev.homeReady = true;
