@@ -1,10 +1,5 @@
 <div class="container-fluid p-3">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-      <h3 class="mb-1">Tapo Energy</h3>
-      <div class="text-muted small">Локальная статистика устройств и общий счётчик электроэнергии</div>
-    </div>
-  </div>
+  <h5 class="mb-3">Общий счётчик электроэнергии</h5>
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
   <section id="dashboard" hidden>
@@ -38,7 +33,11 @@
         <div><label class="form-label small mb-1" for="export">Скачать архив</label><button id="export" class="btn btn-sm btn-outline-secondary d-block">Подготовить архив</button><div id="export-download" class="mt-2"></div></div>
       </div>
     </div>
+  </section>
 
+  <details id="plugin-settings" class="mb-3">
+    <summary class="h5 mb-0">Настройки плагина</summary>
+    <div class="pt-3">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
       <div><h5 class="mb-1">Устройства</h5><div class="small text-muted" id="device-count">—</div></div>
       <div class="small text-muted" id="updated">—</div>
@@ -50,7 +49,6 @@
       </table>
     </div>
     <div class="small text-muted mt-2">История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.</div>
-  </section>
 
   <hr class="my-4">
   <h5>Данные плагина</h5>
@@ -65,10 +63,10 @@
   </div>
   <div class="small text-muted mb-3" id="data-management-note">По умолчанию данные сохраняются. Удаление выполняется при следующем успешном опросе устройства.</div>
   <div id="maintenance-pending" class="small mb-3" aria-live="polite"></div>
-  <hr class="my-4">
-  <h5>Настройки плагина</h5>
   <p class="text-muted small">Здесь можно изменить параметры учётной записи Tapo, часовой пояс, интервал опроса и публикацию Matter.</p>
   <div id="settings-form"></div>
+    </div>
+  </details>
 </div>
 
 <style>
