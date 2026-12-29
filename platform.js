@@ -834,6 +834,10 @@ class TapoEnergyPlatform {
             if (dev.relayBox?.size) {
               const children = await dev.getChildren();
               if (children.complete !== false) {
+                const liveLayout = JSON.stringify(usedRelays(children, dev.info || {}).map(c => [c.device_id, relayKind(c)]));
+                if (liveLayout !== dev.relayLayout && usedRelays(children, dev.info || {}).length) {
+                  await this.setupRelayBox(dev, dev.info || {}, children);
+                }
                 for (const child of children) {
                   const relay = dev.relayBox.get(child.device_id);
                   if (!relay) continue;
