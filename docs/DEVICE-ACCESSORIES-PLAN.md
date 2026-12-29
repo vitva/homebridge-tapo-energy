@@ -51,9 +51,11 @@ Start with models already confirmed in the project's user test scope: P110M, S11
 The current runtime work now ports the core Tapo Hub HomeKit accessory lifecycle into Tapo Energy and adds user-selectable on/off entity representations:
 
 - Per-device visibility and entity preference controls are added to the plugin UI and stored in the platform config.
-- Existing Tapo Hub accessory handlers are reused for direct plugs/switches, bulbs (brightness, colour and colour temperature), H100 child buttons (single/double press and rotation events), and motion sensors.
+- Existing Tapo Hub accessory behavior is reused/adapted for direct plugs/switches, bulbs (brightness, colour and colour temperature), H100 child buttons (single/double press and rotation events), motion, contact, leak, climate (temperature + humidity + battery) and presence sensors.
 - Additional explicit entity choices `switch`, `fan`, and `valve` use dedicated on/off HomeKit service adapters; a valve exposes Active/InUse and a generic valve type, while a fan exposes on/off only. No unsupported speed/position capability is invented.
-- The Tapo Hub trigger-log watcher is reused for H100 child events. H100 children are discovered independently and are not inserted into the energy-device registry.
+- The Tapo Hub trigger-log watcher is reused for H100 child events, including button presses, motion, contact, leak and presence state changes. H100 children are discovered independently and are not inserted into the energy-device registry.
+- The plugin UI uses tighter spacing for device visibility/entity controls, with a compact mobile layout.
+- S112 child relays and roller-shutter mode are still pending; they require dedicated child command handling and per-channel state/energy ownership before publication.
 - The outlet publishes live on/off, active power (mW) and cumulative energy (mWh), and accepts on/off writes through the existing authenticated local KLAP transport.
 - Hiding an outlet unregisters its Home app representation but does not stop polling, remove its counter, alter the aggregate ElectricalMeter, or touch CSV history.
 - H100 hubs and their children are kept outside the energy-device map and counters. Child reads and commands use the existing KLAP transport and the Tapo Hub `control_child` request format.
