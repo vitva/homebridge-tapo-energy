@@ -426,7 +426,9 @@ class TapoEnergyPlatform {
         else this.devices.delete(rec.id);
       }
       for (const dev of this.devices.values()) await this.readDevice(dev);
-      for (const dev of this.homeDevices.values()) if (dev.kind !== 'plug') await this.readHomeDevice(dev);
+      for (const dev of this.homeDevices.values()) {
+        if (!['plug', 'unknown'].includes(dev.kind)) await this.readHomeDevice(dev);
+      }
       for (const hub of this.hubs.values()) {
         if (!hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000) {
           await this.readHubChildren(hub);
