@@ -1016,6 +1016,7 @@ class TapoEnergyPlatform {
           try {
             if (dev.relayBox?.size) {
               const children = await dev.getChildren();
+              dev.lastChildrenError = null;
               if (children.complete !== false) {
                 this.traceRelayInventory(dev, children);
                 const liveLayout = JSON.stringify(usedRelays(children, dev.info || {}).map(c => [c.device_id, relayKind(c)]));
@@ -1060,6 +1061,12 @@ class TapoEnergyPlatform {
             }
           } catch (error) {
             if (handler) handler.setReachable(false);
+            if (dev.relayBox?.size) {
+              dev.lastChildrenError = error.message;
+              for (const childId of dev.relayBox.keys()) {
+                this.homeHandlers.get(childId)?.setReachable(false);
+              }
+            }
             this.log.debug(`${dev.name || dev.model || dev.id}: HomeKit state refresh failed: ${error.message}`);
           }
         }),
