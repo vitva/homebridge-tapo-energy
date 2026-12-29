@@ -136,18 +136,20 @@ class PresenceAccessory extends HubSensorAccessory {
 
 /** H100 siren: expose either a two-way Switch or a HomeKit SecuritySystem. */
 class HubAlarmAccessory extends BaseAccessory {
-  constructor(platform, accessory, hub, mode = 'alarm', options = {}) {
+  constructor(platform, accessory, hub, mode = 'alarm') {
     super(platform, accessory, hub);
     this.mode = mode;
-    this.publishSwitch = mode === 'alarm' && options.publishSwitch === true;
     this.stopped = false;
     this.alarmAcknowledged = accessory.context.alarmAcknowledged === true;
     this.lastAlarmState = undefined;
     this.pollFailures = 0;
+    this.automationSwitchHandler = null;
     const { Service, Characteristic } = this.hap;
     if (mode === 'switch') {
       this.svc = this.service(Service.Switch, accessory.displayName);
-      this.bindSwitchService(this.svc);
+      this.svc.getCharacteristic(Characteristic.On)
+        .onGet(() => this.value(Boolean(this.state.on)))
+        .onSet(async value => this.setSiren(Boolean(value)));
     } else {
       this.svc = this.service(Service.SecuritySystem, accessory.displayName);
       this.current = this.svc.getCharacteristic(Characteristic.SecuritySystemCurrentState)
@@ -162,10 +164,6 @@ class HubAlarmAccessory extends BaseAccessory {
           await this.pollAlarmState();
         });
       target.updateValue(Characteristic.SecuritySystemTargetState.DISARM);
-      if (this.publishSwitch) {
-        this.switchSvc = this.service(Service.Switch, `${accessory.displayName} Automation Switch`, 'alarm-switch');
-        this.bindSwitchService(this.switchSvc);
-      }
       this.updateSecurityState(false);
     }
     this.pollTimer = setInterval(() => void this.pollAlarmState(), 1000);
@@ -173,11 +171,21 @@ class HubAlarmAccessory extends BaseAccessory {
     void this.pollAlarmState();
   }
 
-  bindSwitchService(service) {
-    const { Characteristic } = this.hap;
-    service.getCharacteristic(Characteristic.On)
-      .onGet(() => this.value(Boolean(this.state.alarmActive && !this.alarmAcknowledged)))
-      .onSet(async value => this.setSiren(Boolean(value)));
+  setAutomationSwitch(handler) {
+    this.automationSwitchHandler = handler || null;
+    this.automationSwitchHandler?.setReachable(this.reachable);
+    this.automationSwitchHandler?.update();
+  }
+
+  isAlarmOn() {
+    return this.mode === 'switch'
+      ? Boolean(this.state.on)
+      : Boolean(this.state.alarmActive && !this.alarmAcknowledged);
+  }
+
+  setReachable(ok) {
+    super.setReachable(ok);
+    this.automationSwitchHandler?.setReachable(ok);
   }
 
   async setSiren(on) {
@@ -190,9 +198,13 @@ class HubAlarmAccessory extends BaseAccessory {
     this.alarmAcknowledged = !on;
     this.persistAcknowledgement();
     this.state.alarmActive = on;
-    if (this.mode === 'switch') this.state.on = on;
-    else this.updateSecurityState(on);
-    if (this.mode === 'switch') this.svc.updateCharacteristic(this.hap.Characteristic.On, on);
+    if (this.mode === 'switch') {
+      this.state.on = on;
+      this.svc.updateCharacteristic(this.hap.Characteristic.On, on);
+    } else {
+      this.updateSecurityState(on);
+    }
+    this.automationSwitchHandler?.update();
     this.platform.devicePolled(this.device, 'soon');
   }
 
@@ -216,7 +228,6 @@ class HubAlarmAccessory extends BaseAccessory {
     if (typeof alarmActive === 'boolean') this.state.alarmActive = alarmActive;
     const state = this.securityState();
     this.current.updateValue(state);
-    if (this.switchSvc) this.switchSvc.updateCharacteristic(this.hap.Characteristic.On, Boolean(this.state.alarmActive && !this.alarmAcknowledged));
     return state;
   }
 
@@ -235,6 +246,7 @@ class HubAlarmAccessory extends BaseAccessory {
     } else {
       this.updateSecurityState(active);
     }
+    this.automationSwitchHandler?.update();
     if (this.lastAlarmState !== active) {
       this.log.info(`[${this.name}] H100 siren state: ${active ? 'TRIGGERED' : 'cleared'}${info.in_alarm_source ? ` (source: ${info.in_alarm_source})` : ''}.`);
     }
@@ -247,9 +259,6 @@ class HubAlarmAccessory extends BaseAccessory {
     const poll = (async () => {
       try {
         const info = await this.device.getInfo();
-        // A mode change, hide operation or platform shutdown can retire this
-        // handler while the network request is in flight. Never let a late
-        // response mutate an accessory that is no longer active.
         if (this.stopped) return;
         this.pollFailures = 0;
         this.setReachable(true);
@@ -269,8 +278,29 @@ class HubAlarmAccessory extends BaseAccessory {
     if (this.stopped) return;
     this.stopped = true;
     clearInterval(this.pollTimer);
+    this.automationSwitchHandler?.setReachable(false);
   }
 }
 
-module.exports = { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory, HubAlarmAccessory };
+class HubAlarmSwitchAccessory extends BaseAccessory {
+  constructor(platform, accessory, alarmHandler) {
+    super(platform, accessory, alarmHandler.device);
+    this.alarmHandler = alarmHandler;
+    const { Service, Characteristic } = this.hap;
+    this.svc = this.service(Service.Switch, accessory.displayName);
+    this.svc.getCharacteristic(Characteristic.On)
+      .onGet(() => this.value(this.alarmHandler.isAlarmOn()))
+      .onSet(async value => this.alarmHandler.setSiren(Boolean(value)));
+  }
+
+  update() {
+    if (this.alarmHandler) this.svc.updateCharacteristic(this.hap.Characteristic.On, this.alarmHandler.isAlarmOn());
+  }
+
+  stop() {
+    this.alarmHandler = null;
+  }
+}
+
+module.exports = { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory, HubAlarmAccessory, HubAlarmSwitchAccessory };
 
