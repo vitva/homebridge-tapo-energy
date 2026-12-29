@@ -139,3 +139,43 @@ test('H100 child event state wins over a lagging inventory snapshot for four sec
     Date.now = originalNow;
   }
 });
+
+test('H100 contact event queue preserves open and close transitions received between inventory polls', () => {
+  const originalNow = Date.now;
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  let now = 200000;
+  let scheduled = [];
+  Date.now = () => now;
+  global.setTimeout = (fn, delay) => {
+    const timer = { fn, delay, unref() {} };
+    scheduled.push(timer);
+    return timer;
+  };
+  global.clearTimeout = timer => {
+    if (timer) scheduled = scheduled.filter(item => item !== timer);
+  };
+  try {
+    const { handler, services, Characteristic } = makeHarness(ContactAccessory, { open: false });
+    const contact = services.get('ContactSensor').getCharacteristic(Characteristic.ContactSensorState);
+    handler.onEvent(normaliseEntry({ event: 'open' }));
+    handler.onEvent(normaliseEntry({ event: 'close' }));
+    assert.equal(contact.getter(), 1, 'first transition is published immediately');
+    assert.equal(handler.changes.length, 2, 'both transitions remain queued');
+    const first = scheduled[0];
+    assert.equal(first.delay, 1000);
+    now += 1000;
+    first.fn();
+    assert.equal(contact.getter(), 0, 'the second transition is published after the first display window');
+    assert.equal(handler.changes.length, 1);
+    const second = scheduled[0];
+    now += 1000;
+    second.fn();
+    assert.equal(handler.changes.length, 0);
+    assert.equal(handler.logState, null);
+  } finally {
+    Date.now = originalNow;
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+  }
+});
