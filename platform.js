@@ -29,7 +29,7 @@ class TapoEnergyPlatform {
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
     this.devicePreferences = normalizeDevicePreferences(this.config.devices);
-    this.stopped = false; this.busy = false;
+    this.stopped = false; this.busy = false; this.homeStateBusy = false;
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
@@ -132,7 +132,7 @@ class TapoEnergyPlatform {
       : Boolean(this.api.matter);
     return Boolean(enabled && this.api.matter);
   }
-  stop() { this.stopped = true; clearInterval(this.pollTimer); clearInterval(this.saveTimer); for (const watcher of this.hubWatchers.values()) watcher.stop(); this.store.save(true); }
+  stop() { this.stopped = true; clearInterval(this.pollTimer); clearInterval(this.homeStateTimer); clearInterval(this.saveTimer); for (const watcher of this.hubWatchers.values()) watcher.stop(); this.store.save(true); }
   async start() {
     if (!this.accounts.length) return;
     if (!this.matterEnabled()) this.log.warn('Matter is not enabled for this bridge. Tapo readings will still be collected and saved.');
@@ -140,6 +140,7 @@ class TapoEnergyPlatform {
     this.removeHiddenHomeAccessories();
     await this.poll();
     this.pollTimer = setInterval(() => void this.poll(), Math.max(10, Number(this.config.pollSeconds) || 30) * 1000);
+    this.homeStateTimer = setInterval(() => void this.pollHomeStates(), 3000);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
   }
   loadDeviceCache() {
@@ -427,6 +428,44 @@ class TapoEnergyPlatform {
       const handler = this.homeHandlers.get(dev.id);
       if (handler) handler.setReachable(false);
       this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
+    }
+  }
+  /** Refresh Home app on/off state separately from the slower energy sampling loop. */
+  async pollHomeStates() {
+    if (this.homeStateBusy || this.stopped) return;
+    this.homeStateBusy = true;
+    try {
+      for (const dev of this.homeDevices.values()) {
+        const handler = this.homeHandlers.get(dev.id);
+        const preference = this.devicePreference(dev.id);
+        const matterUuid = dev.powerCapable === true && !preference.hidden &&
+          ['auto', 'outlet'].includes(preference.entity) && this.matterEnabled()
+          ? this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet`) : null;
+        if (!handler && !(matterUuid && this.matterRegistered.has(matterUuid))) continue;
+        try {
+          if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
+          const info = await dev.getInfo();
+          dev.info = info;
+          dev.name = info.nickname || dev.model || dev.id;
+          dev.lastSeen = new Date().toISOString();
+          if (handler) {
+            handler.setReachable(true);
+            handler.update(info);
+          } else if (matterUuid) {
+            const on = Boolean(info.device_on);
+            const previous = this.deviceMatterValues.get(matterUuid) || {};
+            if (previous.on !== on) {
+              await this.api.matter.updateAccessoryState(matterUuid, 'onOff', { onOff: on });
+              this.deviceMatterValues.set(matterUuid, { ...previous, on });
+            }
+          }
+        } catch (error) {
+          if (handler) handler.setReachable(false);
+          this.log.debug(`${dev.name || dev.model || dev.id}: HomeKit state refresh failed: ${error.message}`);
+        }
+      }
+    } finally {
+      this.homeStateBusy = false;
     }
   }
   async readDevice(dev) {
