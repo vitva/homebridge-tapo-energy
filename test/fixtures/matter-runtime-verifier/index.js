@@ -5,7 +5,6 @@ const path = require('node:path');
 
 const PLUGIN = 'homebridge-matter-runtime-verifier';
 const PLATFORM = 'MatterRuntimeVerifier';
-const METER_UUID_SEED = 'homebridge-tapo-energy:electric-account:matter:ElectricalMeter';
 
 module.exports = (api) => {
   api.registerPlatform(PLUGIN, PLATFORM, class MatterRuntimeVerifier {
@@ -29,7 +28,10 @@ module.exports = (api) => {
         return;
       }
       try {
-        const uuid = api.hap.uuid.generate(METER_UUID_SEED);
+        const accountFile = path.join(api.user.storagePath(), 'tapo-energy', 'utility-account.json');
+        const accountState = JSON.parse(fs.readFileSync(accountFile, 'utf8'));
+        if (!accountState.accountId) throw new Error('Persisted electricity account ID is missing');
+        const uuid = api.hap.uuid.generate(`${PLUGIN}:${accountState.accountId}:matter:ElectricalMeter`);
         const initialEnergy = await api.matter.getAccessoryState(uuid, 'electricalEnergyMeasurement');
         if (!initialEnergy?.cumulativeEnergyImported) return;
 
