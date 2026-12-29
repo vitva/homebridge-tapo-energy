@@ -1090,7 +1090,22 @@ class TapoEnergyPlatform {
               result = response.result || {};
               powerMw = result.current_power;
             }
-            if (!Number.isFinite(powerMw) || powerMw < 0) return;
+            const clearLivePower = async () => {
+              dev.reading = null;
+              const previous = this.deviceMatterValues.get(uuid) || {};
+              if (previous.power !== null && previous.power !== undefined) {
+                try {
+                  await this.api.matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', { activePower: null });
+                  this.deviceMatterValues.set(uuid, { ...previous, power: null });
+                } catch (publishError) {
+                  this.log.debug(`${dev.name || dev.model || dev.id}: could not clear Matter power: ${publishError.message}`);
+                }
+              }
+            };
+            if (!Number.isFinite(powerMw) || powerMw < 0) {
+              await clearLivePower();
+              return;
+            }
             if (method === 'get_emeter_data') dev.emeterSupported = true;
             const watts = powerMw / 1000;
             dev.reading = { ...(dev.reading || {}), watts };
@@ -1101,6 +1116,16 @@ class TapoEnergyPlatform {
               this.deviceMatterValues.set(uuid, { ...previous, power: activePower });
             }
           } catch (error) {
+            dev.reading = null;
+            const previous = this.deviceMatterValues.get(uuid) || {};
+            if (previous.power !== null && previous.power !== undefined) {
+              try {
+                await this.api.matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', { activePower: null });
+                this.deviceMatterValues.set(uuid, { ...previous, power: null });
+              } catch (publishError) {
+                this.log.debug(`${dev.name || dev.model || dev.id}: could not clear Matter power: ${publishError.message}`);
+              }
+            }
             this.log.debug(`${dev.name || dev.model || dev.id}: Matter power refresh failed: ${error.message}`);
           }
         }),
