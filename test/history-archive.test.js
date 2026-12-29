@@ -9,7 +9,7 @@ const { HistoryArchive } = require('../lib/history-archive');
 
 const HEADER = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n';
 const row = (at, id, month, total) =>
-  \`"\${at}","\${id}","100","230","1","\${month}","\${total}","0.5"\n\`;
+  `"${at}","${id}","100","230","1","${month}","${total}","0.5"\n`;
 
 function fixture() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-history-index-'));
