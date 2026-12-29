@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { once } = require('node:events');
 const { HistoryArchive } = require('../lib/history-archive');
+const { exportHistory } = require('../lib/csv-export');
 
 const ROWS = 1_500_003;
 const DEVICES = 9;
@@ -51,6 +52,35 @@ async function main() {
     const refreshMs = Date.now() - refreshStarted;
     if (second.indexedBytes !== bytes) throw new Error('No-op refresh changed the indexed byte position');
 
+    // Traverse the complete archive using the same byte cursor as the UI.
+    // Count rows page by page without retaining the generated export in memory.
+    const exportStarted = Date.now();
+    let offset = 0;
+    let archiveEndOffset = null;
+    let exportedRows = 0;
+    let exportPages = 0;
+    let done = false;
+    while (!done) {
+      const page = await exportHistory({
+        directory, range: 'year', now, offset, limit: 5000, archiveEndOffset,
+      });
+      if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset < offset || page.nextOffset > bytes) {
+        throw new Error(`Invalid export cursor ${page.nextOffset} after ${offset}`);
+      }
+      if (page.nextOffset === offset && !page.done) throw new Error('Export cursor did not advance');
+      const lines = page.csv.split('\n').filter(Boolean);
+      exportedRows += lines.length - (exportPages === 0 && lines.length >= 2 ? 2 : 0);
+      if (exportPages === 0) archiveEndOffset = page.archiveEndOffset;
+      if (page.archiveEndOffset !== archiveEndOffset) throw new Error('Export archive boundary changed between pages');
+      offset = page.nextOffset;
+      done = page.done;
+      exportPages++;
+      if (exportPages > Math.ceil(ROWS / 5000) + 2) throw new Error('Export pagination exceeded expected page count');
+    }
+    const exportMs = Date.now() - exportStarted;
+    if (exportedRows !== ROWS) throw new Error(`Exported ${exportedRows} of ${ROWS} source rows`);
+    if (offset !== bytes) throw new Error(`Export stopped at byte ${offset} of ${bytes}`);
+
     console.log(JSON.stringify({
       rows: ROWS,
       devices: DEVICES,
@@ -59,6 +89,9 @@ async function main() {
       baselines: first.baselines.length,
       initialIndexMs: buildMs,
       noAppendRefreshMs: refreshMs,
+      exportPages,
+      exportedRows,
+      fullExportMs: exportMs,
       result: 'PASS',
     }, null, 2));
   } finally {
