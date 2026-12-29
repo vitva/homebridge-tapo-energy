@@ -33,8 +33,10 @@ test('beta publishing workflow is pinned to the package version and merge target
   assert.ok(workflow.includes('beta/storage-matter-audit-beta98'));
   assert.ok(workflow.includes('beta/account-scoped-matter-identity-beta99'));
   assert.ok(workflow.includes('beta/account-scoped-matter-identity-beta100'));
+  assert.ok(workflow.includes('beta/archive-index-export-beta101'));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/device-filter-all-devices-label-beta95'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/account-scoped-matter-identity-beta100'"));
+  assert.ok(workflow.includes("github.ref == 'refs/heads/beta/archive-index-export-beta101'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/selected-interval-time-energy-line-beta94'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/selected-interval-card-date-time-beta93'"));
   assert.ok(workflow.includes("github.ref == 'refs/heads/beta/ui-selected-interval-card-width-beta92'"));
