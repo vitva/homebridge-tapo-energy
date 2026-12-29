@@ -48,12 +48,14 @@ Start with models already confirmed in the project's user test scope: P110M, S11
 
 ## Current milestone
 
-The first runtime slice is now implemented on this feature branch:
+The current runtime work now includes an initial H100 child-inventory layer in addition to the first Matter outlet slice:
 
 - Per-device visibility and entity preference controls are added to the plugin UI and stored in the platform config.
 - The initial supported entity is a Matter `OnOffOutlet` for devices that actually report live power through the existing KLAP energy path.
 - The outlet publishes live on/off, active power (mW) and cumulative energy (mWh), and accepts on/off writes through the existing authenticated local KLAP transport.
 - Hiding an outlet unregisters its Home app representation but does not stop polling, remove its counter, alter the aggregate ElectricalMeter, or touch CSV history.
-- Unsupported devices remain visible in the discovery/settings inventory but cannot be enabled as an outlet until their model-specific accessory adapter exists.
+- H100 hubs are retained from LAN discovery in a separate registry; paginated `get_child_device_list` responses are decoded and exposed in the dashboard inventory. Hubs and children are not inserted into the energy-device map or counters.
+- H100 child commands have an isolated `control_child` helper with nested response validation and protocol tests. Child accessories are not yet published or controllable from Apple Home.
+- Unsupported direct devices remain visible in the discovery/settings inventory but cannot be enabled as an outlet until their model-specific accessory adapter exists.
 
 This is deliberately not yet a full Tapo Hub port. Bulbs, hub children (H100/S200D), fan/valve entity adapters, and generic HAP accessory types remain future phases. No real-device or Apple Home commissioning test has been performed yet. The beta.101 branch and npm dist-tags remain untouched.
