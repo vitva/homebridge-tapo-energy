@@ -33,8 +33,8 @@ function makeHarness(mode, { getInfo = async () => ({ in_alarm: false }), soundA
     displayName: 'H100 Siren',
     context: {},
     getService(type) { return services.get(type); },
-    getServiceById(type) { return services.get(type); },
-    addService(type) { const svc = service(); services.set(type, svc); return svc; },
+    getServiceById(type, subtype) { return services.get(subtype ? `${type}:${subtype}` : type); },
+    addService(type, name, subtype) { const svc = service(); services.set(subtype ? `${type}:${subtype}` : type, svc); return svc; },
     removeService(type) { services.delete(type); },
   };
   const platform = {
@@ -143,6 +143,33 @@ test('H100 SecuritySystem reports ALARM_TRIGGERED and DISARM stops siren with pe
     assert.equal(currentState.value, 4);
   } finally {
     handler.stop();
+  }
+});
+
+
+test('H100 SecuritySystem can expose an optional synchronized Switch service for automations', async () => {
+  const calls = [];
+  const { handler, services } = makeHarness('alarm', {
+    getInfo: async () => ({ in_alarm: false }),
+    soundAlarm: async on => { calls.push(on); return {}; },
+  });
+  handler.stop();
+  const combined = new HubAlarmAccessory(handler.platform, handler.accessory, handler.device, 'alarm', { publishSwitch: true });
+  try {
+    await combined.pollAlarmState();
+    const alarm = services.get('SecuritySystem');
+    const automationSwitch = services.get('Switch:alarm-switch');
+    assert.ok(alarm);
+    assert.ok(automationSwitch);
+    combined.update({ in_alarm: true });
+    assert.equal(automationSwitch.getCharacteristic('On').value, true);
+    assert.equal([...alarm.chars.values()][0].value, 4);
+    await automationSwitch.getCharacteristic('On').setHandler(false);
+    assert.deepEqual(calls, [false]);
+    assert.equal(automationSwitch.getCharacteristic('On').value, false);
+    assert.equal([...alarm.chars.values()][0].value, 1);
+  } finally {
+    combined.stop();
   }
 });
 
