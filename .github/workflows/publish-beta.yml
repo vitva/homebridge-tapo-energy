@@ -9,6 +9,7 @@ on:
       - beta/chart-label-alignment-csv-beta63
       - beta/ui-maintenance-controls-beta83
       - beta/plugin-settings-collapse-beta84
+      - beta/device-table-locale-shadow-fix-beta97
   workflow_dispatch:
   push:
     branches:
