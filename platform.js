@@ -437,6 +437,8 @@ class TapoEnergyPlatform {
       info.nickname = require('./lib/home-device').decode(info.nickname);
       dev.info = info;
       dev.name = info.nickname || dev.model || 'Tapo device';
+      dev.lastSeen = new Date().toISOString();
+      dev.lastError = null;
       dev.kind = kindOf(dev.rec || dev);
       if (!['plug', 'unknown'].includes(dev.kind)) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
