@@ -502,7 +502,7 @@ class TapoEnergyPlatform {
         const preference = this.devicePreference(dev.id);
         const matterUuid = dev.powerCapable === true && !preference.hidden &&
           ['auto', 'outlet'].includes(preference.entity) && this.matterEnabled()
-          ? this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet`) : null;
+          ? this.matterOutletUuid(dev) : null;
         if (!handler && !(matterUuid && this.matterRegistered.has(matterUuid))) continue;
         try {
           if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
