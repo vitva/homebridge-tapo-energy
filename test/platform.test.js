@@ -436,6 +436,10 @@ test('publishes an individual energy-capable Tapo device as a Matter outlet and 
   await outlet.handlers.onOff.off();
   assert.deepEqual(sent, [{ method: 'set_device_info', params: { device_on: false } }]);
   assert.deepEqual(calls.updated.find(call => call[1] === 'onOff')[2], { onOff: false });
+
+  await platform.syncMatter();
+  assert.equal(calls.updated.filter(call => call[0] === outlet.UUID && call[1] === 'onOff').length, 1,
+    'the next poll must not repeat the on/off event already sent by the control handler');
 });
 
 test('hiding an individual Matter outlet does not remove its energy counter or aggregate meter contribution', async () => {
