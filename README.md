@@ -1,6 +1,6 @@
 # Tapo Energy — Local Edition
 
-A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
+A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP or TPAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.** KLAP is used when Third-Party Compatibility is enabled; newer local TPAP authentication is supported when it is disabled.
 
 ## Individual Matter outlet parity with Tapo Hub
 
