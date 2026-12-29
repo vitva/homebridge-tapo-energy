@@ -9,7 +9,7 @@ const { TapoEnergyPlatform } = require('../platform');
 
 function fakeHap() {
   const Service = Object.fromEntries([
-    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan',
+    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan', 'Fanv2',
   ].map(name => [name, { name }]));
   const Characteristic = Object.fromEntries([
     'Manufacturer', 'Model', 'SerialNumber', 'FirmwareRevision', 'On',
@@ -154,4 +154,32 @@ test('S112 relays can publish independent Matter power and cumulative energy end
   assert.notEqual(outlets[0].UUID, outlets[1].UUID);
   assert.ok(outlets.every(a => a.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy > 0));
   assert.ok(outlets.every(a => a.context.parentId === 's112-parent'));
+});
+
+test('S112 switches change to one calibrated WindowCovering only after the new mode is seen twice', async t => {
+  const { platform, registered, unregistered, hap } = makePlatform(t);
+  const { parent, children, calls } = s112Parent();
+  await platform.setupRelayBox(parent, parent.info);
+  assert.deepEqual([...parent.relayBox.keys()], ['s112-relay-a', 's112-relay-b']);
+
+  const motor = {
+    device_id: 's112-motor', nickname: 'Curtain', category: 'plug.relaymodel.sub-motor',
+    position: 3, current_pos: 0, target_pos: 0, motor_status: 'pause', full_action_time: 20000,
+  };
+  const motorChildren = [...children.map(c => ({ ...c })), motor];
+  parent.info.device_mode = 'motor';
+  await platform.setupRelayBox(parent, parent.info, Object.assign(motorChildren, { complete: true }));
+  assert.deepEqual([...parent.relayBox.keys()], ['s112-relay-a', 's112-relay-b'], 'one unexpected inventory must not remove switches');
+  await platform.setupRelayBox(parent, parent.info, Object.assign(motorChildren, { complete: true }));
+
+  assert.deepEqual([...parent.relayBox.keys()], ['s112-motor']);
+  assert.equal(platform.homeHandlers.has('s112-relay-a'), false);
+  assert.equal(platform.homeHandlers.has('s112-relay-b'), false);
+  const blind = platform.homeHandlers.get('s112-motor');
+  assert.ok(blind);
+  await blind.svc.getCharacteristic(hap.Characteristic.TargetPosition).set(70);
+  assert.ok(calls.some(c => c.id === 's112-motor' && c.requests[0].params.motor_target_pos === 70));
+  assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-a'));
+  assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-b'));
+  assert.ok(registered.some(a => a.UUID === 'uuid:s112-motor'));
 });
