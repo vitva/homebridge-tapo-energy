@@ -29,7 +29,7 @@ class BulbAccessory extends BaseAccessory {
     this.merger = new WriteMerger((p) => this.apply(p));
 
     this.svc.getCharacteristic(Characteristic.On)
-      .onGet(() => this.value(Boolean(this.state.on)))
+      .onGet(() => this.readOn())
       .onSet((v) => this.merger.push({ device_on: Boolean(v) }));
     if (this.hasBrightness) {
       this.svc.getCharacteristic(Characteristic.Brightness)
@@ -61,6 +61,11 @@ class BulbAccessory extends BaseAccessory {
       this.adaptive = new this.hap.AdaptiveLightingController(this.svc, { controllerMode: this.hap.AdaptiveLightingControllerMode.AUTOMATIC });
       accessory.configureController(this.adaptive);
     }
+  }
+
+  readOn() {
+    if (typeof this.state.on !== 'boolean') throw this.commFailure();
+    return this.value(this.state.on);
   }
 
   get adapting() {
@@ -127,7 +132,9 @@ class BulbAccessory extends BaseAccessory {
     const wasOn = this.state.on;
     this.merge(info);
     if (this.adapting && this.wantK && info.device_on && info.color_temp !== undefined) {this.followAdaptive(info, wasOn);}
-    this.svc.updateCharacteristic(Characteristic.On, Boolean(this.state.on));
+    if (typeof this.state.on === 'boolean') {
+      this.svc.updateCharacteristic(Characteristic.On, this.state.on);
+    }
     if (this.hasBrightness && this.state.brightness !== undefined) {this.svc.updateCharacteristic(Characteristic.Brightness, this.state.brightness);}
     if (this.hasColor && this.state.hue !== undefined) {
       // while it is white, a lamp still reports its last colour: show the white's own tint, like Home does
