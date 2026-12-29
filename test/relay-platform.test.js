@@ -132,3 +132,26 @@ test('relay energy polling groups channels by parent so neither channel starves'
   assert.equal(counts.get('relay-one'), 1);
   assert.equal(counts.get('relay-two'), 1);
 });
+
+test('S112 relays can publish independent Matter power and cumulative energy endpoints', async t => {
+  const { platform, api, registered } = makePlatform(t);
+  const { parent } = s112Parent();
+  platform.config.matterEnergyMode = 'individual';
+  platform.config.publishEnergy = true;
+  api.matter = {
+    deviceTypes: { OnOffOutlet: 'OnOffOutlet' },
+    registerPlatformAccessories: async (_plugin, _platform, accessories) => registered.push(...accessories),
+    updateAccessoryState: async () => {},
+    unregisterPlatformAccessories: async () => {},
+  };
+  platform.matterEnabled = () => true;
+  await platform.setupRelayBox(parent, parent.info);
+  await platform.pollRelayTelemetry();
+  const wanted = new Set();
+  await platform.syncMatterDeviceAccessories(wanted);
+  const outlets = registered.filter(a => a.deviceType === 'OnOffOutlet');
+  assert.equal(outlets.length, 2);
+  assert.notEqual(outlets[0].UUID, outlets[1].UUID);
+  assert.ok(outlets.every(a => a.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy > 0));
+  assert.ok(outlets.every(a => a.context.parentId === 's112-parent'));
+});
