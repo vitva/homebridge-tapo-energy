@@ -139,6 +139,7 @@ class HubAlarmAccessory extends BaseAccessory {
   constructor(platform, accessory, hub, mode = 'alarm') {
     super(platform, accessory, hub);
     this.mode = mode;
+    this.stopped = false;
     this.alarmAcknowledged = accessory.context.alarmAcknowledged === true;
     this.lastAlarmState = undefined;
     this.pollFailures = 0;
@@ -236,14 +237,20 @@ class HubAlarmAccessory extends BaseAccessory {
   }
 
   async pollAlarmState() {
+    if (this.stopped) return;
     if (this.pollPromise) return this.pollPromise;
     const poll = (async () => {
       try {
         const info = await this.device.getInfo();
+        // A mode change, hide operation or platform shutdown can retire this
+        // handler while the network request is in flight. Never let a late
+        // response mutate an accessory that is no longer active.
+        if (this.stopped) return;
         this.pollFailures = 0;
         this.setReachable(true);
         this.update(info);
       } catch (error) {
+        if (this.stopped) return;
         this.pollFailures++;
         if (this.pollFailures >= 3) this.setReachable(false);
         this.log.debug(`[${this.name}] H100 alarm state poll failed: ${error.message}`);
@@ -253,7 +260,11 @@ class HubAlarmAccessory extends BaseAccessory {
     try { await poll; } finally { if (this.pollPromise === poll) this.pollPromise = null; }
   }
 
-  stop() { clearInterval(this.pollTimer); }
+  stop() {
+    if (this.stopped) return;
+    this.stopped = true;
+    clearInterval(this.pollTimer);
+  }
 }
 
 module.exports = { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory, HubAlarmAccessory };
