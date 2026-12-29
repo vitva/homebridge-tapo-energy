@@ -73,6 +73,11 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
     html.includes("presence: [['presence', 'Датчик присутствия']]"),
     'H100 child sensor families can be selected in the publication UI');
 
+  assert.ok(html.includes("publishAlarmSwitch.checked = pref.publishAlarmSwitch === true") &&
+    html.includes("publishAlarmSwitch.disabled = selectedEntity !== 'alarm'") &&
+    html.includes("if (controls.publishAlarmSwitch) item.publishAlarmSwitch = controls.publishAlarmSwitch.checked"),
+    'the H100 automation switch is independently optional, only enabled for alarm mode, and persisted per hub');
+
   const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.schema.json'), 'utf8'));
   const properties = schema.schema.properties;
   for (const key of ['name', 'email', 'password', 'hosts', 'pollSeconds', 'sweep', 'publishPower',
