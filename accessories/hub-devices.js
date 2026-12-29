@@ -6,6 +6,7 @@ const { battery, updateBattery } = require('./sensors');
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const celsius = (value, child) => /^f/i.test(String(child.temp_unit || '')) ? (value - 32) * 5 / 9 : value;
+const EVENT_LIST_LAG_MS = 4000;
 
 /** Shared H100 child sensor base. Missing measurements stay unavailable; they are never fabricated as zero. */
 class HubSensorAccessory extends BaseAccessory {
@@ -13,19 +14,30 @@ class HubSensorAccessory extends BaseAccessory {
     super(platform, accessory, hub);
     this.childId = child.device_id;
     this.lastChild = { ...child };
+    this.eventOverlay = null;
+    this.eventUntil = 0;
     this.batterySvc = battery(this);
   }
 
   updateChild(child) {
     this.lastChild = { ...child };
+    const eventIsNewer = Date.now() < this.eventUntil && this.eventOverlay;
+    if (!eventIsNewer) this.eventOverlay = null;
+    const snapshot = eventIsNewer ? { ...child, ...this.eventOverlay } : child;
     this.state = {};
+    // Battery flags come from the current inventory snapshot; event payloads may omit them.
     updateBattery(this, child);
-    this.read(child);
+    this.read(snapshot);
   }
 
   onEvent(event) {
-    if (event.type !== 'state') return;
-    this.lastChild = { ...this.lastChild, ...(event.state || {}) };
+    if (event.type !== 'state' || !event.state || typeof event.state !== 'object') return;
+    // The H100 child inventory can lag behind its event stream. Keep event fields
+    // authoritative for a short window so an older list response cannot undo a
+    // just-reported contact/leak/climate/presence transition.
+    this.eventOverlay = { ...(this.eventOverlay || {}), ...event.state };
+    this.eventUntil = Date.now() + EVENT_LIST_LAG_MS;
+    this.lastChild = { ...this.lastChild, ...event.state };
     this.state = {};
     updateBattery(this, this.lastChild);
     this.read(this.lastChild);
