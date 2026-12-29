@@ -7,7 +7,11 @@ const { EnergyStore } = require('./lib/energy');
 const { resolveTimeZone } = require('./lib/time-zone');
 const { createUtilityAccount } = require('./lib/utility-account');
 const { normalizeDevicePreferences, getDevicePreference } = require('./lib/device-preferences');
-const { getChildDevices } = require('./lib/hub-client');
+const { createHomeDevice, kindOf } = require('./lib/home-device');
+const { HubWatcher } = require('./lib/hubwatch');
+const { PlugAccessory } = require('./accessories/plug');
+const { BulbAccessory } = require('./accessories/bulb');
+const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
@@ -20,6 +24,7 @@ class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
     this.devices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
+    this.cachedAccessories = new Map(); this.homeHandlers = new Map(); this.hubWatchers = new Map();
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
     this.devicePreferences = normalizeDevicePreferences(this.config.devices);
@@ -43,6 +48,7 @@ class TapoEnergyPlatform {
     api.on('didFinishLaunching', () => this.start().catch(e => this.log.error(`Startup failed: ${e.message}`)));
     api.on('shutdown', () => this.stop());
   }
+  configureAccessory(accessory) { this.cachedAccessories.set(accessory.UUID, accessory); }
   configureMatterAccessory(accessory) { this.matterRestored.set(accessory.UUID, accessory); }
   devicePreference(deviceId) { return getDevicePreference(this.devicePreferences, deviceId); }
   async setMatterDevicePower(dev, on) {
@@ -118,7 +124,7 @@ class TapoEnergyPlatform {
       : Boolean(this.api.matter);
     return Boolean(enabled && this.api.matter);
   }
-  stop() { this.stopped = true; clearInterval(this.pollTimer); clearInterval(this.saveTimer); this.store.save(true); }
+  stop() { this.stopped = true; clearInterval(this.pollTimer); clearInterval(this.saveTimer); for (const watcher of this.hubWatchers.values()) watcher.stop(); this.store.save(true); }
   async start() {
     if (!this.accounts.length) return;
     if (!this.matterEnabled()) this.log.warn('Matter is not enabled for this bridge. Tapo readings will still be collected and saved.');
@@ -132,7 +138,7 @@ class TapoEnergyPlatform {
       const records = JSON.parse(fs.readFileSync(this.deviceCacheFile, 'utf8'));
       for (const rec of records) {
         if (!rec || !rec.id || !rec.ip || rec.protocol !== 'klap' || isTapoHub(rec) || this.devices.has(rec.id)) continue;
-        this.devices.set(rec.id, { ...rec, transport: new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }) });
+        this.devices.set(rec.id, createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts })));
       }
     } catch {}
   }
@@ -199,31 +205,120 @@ class TapoEnergyPlatform {
   }
   async readHubChildren(hub) {
     try {
-      if (typeof hub.transport.authenticate === 'function') {
-        await this.utilityAccount.authenticateDevice(hub.transport);
-      }
-      const children = await getChildDevices(hub.transport);
-      const currentIds = new Set();
+      const children = await hub.getChildren();
+      hub.children = children;
       for (const child of children) {
-        currentIds.add(child.device_id);
         this.hubChildren.set(child.device_id, {
-          ...child,
-          id: child.device_id,
-          hubId: hub.id,
+          ...child, id: child.device_id, hubId: hub.id,
           hubName: hub.name || hub.model || 'Tapo hub',
           model: child.model || 'Tapo child device',
           name: child.nickname || child.model || 'Tapo child device',
-          online: child.online,
+          online: child.status !== 'offline',
         });
       }
-      for (const [id, child] of this.hubChildren) {
-        if (child.hubId === hub.id && !currentIds.has(id)) this.hubChildren.delete(id);
+      if (!hub.homeReady) await this.setupHub(hub, children);
+      else {
+        for (const child of children) {
+          const handler = this.homeHandlers.get(child.device_id);
+          if (handler) { handler.setReachable(child.status !== 'offline'); handler.updateChild(child); }
+        }
       }
       hub.childrenCheckedAt = Date.now();
       hub.lastChildrenError = null;
     } catch (error) {
       hub.lastChildrenError = error.message;
       this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
+    }
+  }
+  uuid(deviceId) { return this.api.hap.uuid.generate(String(deviceId)); }
+  accessoryFor(deviceId, name, category) {
+    const uuid = this.uuid(deviceId);
+    let accessory = this.cachedAccessories.get(uuid);
+    if (!accessory) {
+      accessory = new this.api.platformAccessory(name, uuid, category);
+      accessory.context.deviceId = deviceId;
+      this.api.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+      this.cachedAccessories.set(uuid, accessory);
+      this.log.info(`Added "${name}" to Apple Home.`);
+    }
+    return accessory;
+  }
+  unregisterHomeAccessory(deviceId) {
+    const uuid = this.uuid(deviceId);
+    const accessory = this.cachedAccessories.get(uuid);
+    if (!accessory) return;
+    this.cachedAccessories.delete(uuid);
+    this.api.unregisterPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+    this.log.info(`Removed hidden "${accessory.displayName}" from Apple Home.`);
+  }
+  async setupHomeAccessory(dev, info) {
+    if (dev.homeReady) return;
+    dev.homeReady = true;
+    const pref = this.devicePreference(dev.id);
+    if (pref.hidden) { this.unregisterHomeAccessory(info.device_id || dev.id); return; }
+    const entity = pref.entity || 'auto';
+    const detected = dev.kind || kindOf(dev.rec || dev);
+    const kind = entity === 'auto' ? detected : entity;
+    const Categories = this.api.hap.Categories;
+    const hkId = info.device_id || dev.id;
+    const name = pref.name || dev.name || dev.model || 'Tapo device';
+    let handler = null;
+    if (kind === 'hub') {
+      await this.setupHub(dev, await dev.getChildren());
+      return;
+    }
+    if (kind === 'plug' || kind === 'outlet' || kind === 'switch') {
+      handler = new PlugAccessory(this, this.accessoryFor(hkId, name, Categories.OUTLET), dev);
+    } else if (kind === 'bulb' || kind === 'lightbulb') {
+      handler = new BulbAccessory(this, this.accessoryFor(hkId, name, Categories.LIGHTBULB), dev, info);
+    } else {
+      this.log.debug(`${name} (${dev.model || detected}) has no HomeKit adapter for selected entity "${entity}".`);
+      return;
+    }
+    handler.setInfo({ model: dev.model, serial: dev.mac, firmware: info.fw_ver });
+    handler.update(info);
+    this.homeHandlers.set(dev.id, handler);
+    this.log.info(`${name}: published in Apple Home as ${kind}.`);
+  }
+  async setupHub(hub, children) {
+    if (hub.homeReady) return;
+    hub.homeReady = true;
+    hub.childHandlers = [];
+    const watcher = new HubWatcher(hub, { intervalMs: Math.max(150, Number(this.config.buttonPollMs) || 400), debug: m => this.log.debug(m) });
+    const Categories = this.api.hap.Categories;
+    for (const child of children) {
+      const kind = kindOf({ model: child.model, category: child.category, type: child.type });
+      const pref = this.devicePreference(child.device_id);
+      if (pref.hidden) { this.unregisterHomeAccessory(child.device_id); continue; }
+      const name = pref.name || child.nickname || child.model || 'Tapo child';
+      let handler = null;
+      if (kind === 'button') {
+        handler = new ButtonAccessory(this, this.accessoryFor(child.device_id, name, Categories.PROGRAMMABLE_SWITCH), hub, child, {
+          turnButtons: true,
+          nameFor: c => this.devicePreference(c.device_id).name || c.nickname || c.model,
+        });
+      } else if (kind === 'motion') {
+        handler = new MotionAccessory(this, this.accessoryFor(child.device_id, name, Categories.SENSOR), hub, child);
+      } else {
+        this.log.debug(`${name} (${child.model}) on H100: no HomeKit adapter for ${kind}.`);
+        continue;
+      }
+      handler.setInfo({ model: child.model, serial: child.mac, firmware: child.fw_ver });
+      handler.updateChild(child);
+      this.homeHandlers.set(child.device_id, handler);
+      hub.childHandlers.push(handler);
+      watcher.watch(child.device_id, kind);
+    }
+    if (hub.childHandlers.length) {
+      watcher.on('event', ev => {
+        const handler = this.homeHandlers.get(ev.childId);
+        if (handler) handler.onEvent(ev);
+      });
+      watcher.on('error', () => {});
+      watcher.on('offline', err => this.log.warn(`Hub ${hub.name || hub.model}: child events paused: ${err.message}; retrying.`));
+      this.hubWatchers.set(hub.id, watcher);
+      watcher.start();
+      this.log.info(`Hub ${hub.name || hub.model}: watching ${hub.childHandlers.length} button(s)/sensor(s).`);
     }
   }
   async poll() {
@@ -245,7 +340,7 @@ class TapoEnergyPlatform {
         if (isTapoHub(rec)) {
           let hub = this.hubs.get(rec.id);
           if (!hub) {
-            hub = { ...rec, name: rec.nickname || rec.model, transport: new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }) };
+            hub = createHomeDevice({ ...rec, name: rec.nickname || rec.model }, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
             this.hubs.set(rec.id, hub);
           } else {
             hub.ip = rec.ip;
@@ -256,7 +351,7 @@ class TapoEnergyPlatform {
         }
         let dev = this.devices.get(rec.id);
         if (!dev) {
-          dev = { ...rec, transport: new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }) };
+          dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
           this.devices.set(rec.id, dev);
         } else { dev.ip = rec.ip; dev.transport.setHost(rec.ip); Object.assign(dev, rec); }
       }
@@ -297,6 +392,17 @@ class TapoEnergyPlatform {
       // KLAP credentials remain in Homebridge config; the account registry stores generated IDs only.
       if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
       const info = await request('get_device_info');
+      info.nickname = require('./lib/home-device').decode(info.nickname);
+      dev.info = info;
+      dev.name = info.nickname || dev.model || 'Tapo device';
+      dev.kind = kindOf(dev.rec || dev);
+      await this.setupHomeAccessory(dev, info);
+      const handler = this.homeHandlers.get(dev.id);
+      if (handler) { handler.setReachable(true); handler.update(info); }
+      if (!['plug'].includes(dev.kind)) {
+        dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
+        return;
+      }
       const energy = await request('get_energy_usage');
       // Optional live electrical telemetry. A device that does not implement
       // get_emeter_data must continue to work with its existing energy data.
