@@ -666,7 +666,7 @@ class TapoEnergyPlatform {
     const restoredMeter = this.matterRestored.get(uuid);
     const previousMeterMode = this.lastMatterValues.get(uuid)?.publicationMode ||
       restoredMeter?.context?.matterEnergyPublicationMode ||
-      (this.config.publishEnergy === false ? 'power-only' : 'account-energy');
+      (this.config.publishEnergy !== false && matterEnergyMode === 'account' ? 'account-energy' : 'legacy-unknown');
     // Matter feature maps are fixed when an endpoint is commissioned. Recreate
     // the same account endpoint when its cumulative-energy feature is toggled.
     if ((this.matterRegistered.has(uuid) || restoredMeter) && previousMeterMode !== meterPublicationMode) {
