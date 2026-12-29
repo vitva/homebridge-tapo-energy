@@ -214,6 +214,64 @@ test('Fast Lane removes hub routes and pairing state when a hub is decommissione
   assert.equal(decommissionListener, undefined, 'the decommission listener is detached');
 });
 
+test('Fast Lane does not restore routes when a hub is decommissioned during setup', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-decommission-race-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  let reconnectListener;
+  let decommissionListener;
+  let finishReceiver;
+  let bindingWrites = 0;
+  const changed = {
+    on: callback => { reconnectListener = callback; },
+    off: callback => { if (reconnectListener === callback) reconnectListener = undefined; },
+  };
+  const decommissioned = {
+    on: callback => { decommissionListener = callback; },
+    off: callback => { if (decommissionListener === callback) decommissionListener = undefined; },
+  };
+  const endpoint = {
+    number: 7,
+    state: {
+      descriptor: { clientList: [8] },
+      bridgedDeviceBasicInformation: { serialNumber: 'AA:BB', nodeLabel: 'Button' },
+      binding: { binding: [] },
+    },
+    setStateOf: async () => { bindingWrites++; },
+  };
+  const hub = {
+    lifecycle: { isOnline: true, isSeeded: true, isConnected: true, connectionStateChanged: changed, decommissioned },
+    state: {
+      commissioning: { peerAddress: { nodeId: 123, fabricIndex: 1 } },
+      basicInformation: { productName: 'H100' },
+      descriptor: { partsList: [7] },
+    },
+    endpoints: { require: () => endpoint },
+  };
+  lane.M = { BindingClient: {}, types: { EndpointNumber: value => value, ClusterId: value => value } };
+  lane.node = {
+    peers: { commissioned: [hub] },
+    state: {
+      operationalCredentials: { fabrics: [{ fabricIndex: 1, nodeId: 55 }] },
+      accessControl: { acl: [{ fabricIndex: 1, privilege: 3, subjects: [123] }] },
+    },
+  };
+  lane.receiver = async () => new Promise(resolve => { finishReceiver = () => resolve({ number: 2 }); });
+  lane.watchHub(hub);
+  const setup = lane.setupHub(hub);
+  await Promise.resolve();
+  lane.node.peers.commissioned = [];
+  decommissionListener();
+  finishReceiver();
+  await setup;
+
+  assert.equal(bindingWrites, 0, 'a removed hub receives no late binding writes');
+  assert.equal(lane.bound.size, 0, 'a removed hub cannot regain a local button route');
+  assert.deepEqual(lane.status.hubs, []);
+  assert.equal(lane.status.paired, false);
+  assert.equal(reconnectListener, undefined);
+});
+
 test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation', async t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-reconnect-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
