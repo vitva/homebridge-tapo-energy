@@ -10,14 +10,16 @@ const { normalizeDevicePreferences } = require('../lib/device-preferences');
 
 function fakeHap() {
   const Service = Object.fromEntries([
-    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan', 'Fanv2',
+    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan', 'Fanv2', 'GarageDoorOpener',
   ].map(name => [name, { name }]));
   const Characteristic = Object.fromEntries([
     'Manufacturer', 'Model', 'SerialNumber', 'FirmwareRevision', 'On',
-    'CurrentPosition', 'TargetPosition', 'PositionState', 'HoldPosition', 'ObstructionDetected',
+    'CurrentPosition', 'TargetPosition', 'PositionState', 'HoldPosition', 'ObstructionDetected', 'CurrentDoorState', 'TargetDoorState',
   ].map(name => [name, { name }]));
   Object.assign(Characteristic.PositionState, { DECREASING: 0, INCREASING: 1, STOPPED: 2 });
-  const Categories = { SWITCH: 1, WINDOW_COVERING: 2, OUTLET: 3, LIGHTBULB: 4, FAN: 5 };
+  Object.assign(Characteristic.CurrentDoorState, { OPEN: 0, CLOSED: 1, OPENING: 2, CLOSING: 3 });
+  Object.assign(Characteristic.TargetDoorState, { OPEN: 0, CLOSED: 1 });
+  const Categories = { SWITCH: 1, WINDOW_COVERING: 2, OUTLET: 3, LIGHTBULB: 4, FAN: 5, GARAGE_DOOR_OPENER: 6 };
   class FakeService {
     constructor(type, name, subtype) { this.type = type; this.name = name; this.subtype = subtype; this.chars = new Map(); }
     getCharacteristic(type) {
@@ -95,7 +97,8 @@ test('S112 publishes two independent HomeKit switches and records per-relay ener
   const { platform, registered, hap } = makePlatform(t);
   const { parent, calls } = s112Parent();
 
-  assert.equal(await platform.setupRelayBox(parent, parent.info), true);
+  assert.equal(await platform.setupHomeAccessory(parent, parent.info), undefined);
+  assert.equal(parent.homeReady, true);
   assert.deepEqual([...parent.relayBox.keys()], ['s112-relay-a', 's112-relay-b']);
   assert.ok(platform.homeHandlers.has('s112-relay-a'));
   assert.ok(platform.homeHandlers.has('s112-relay-b'));
@@ -190,4 +193,46 @@ test('S112 switches change to one calibrated WindowCovering only after the new m
   assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-a'));
   assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-b'));
   assert.ok(registered.some(a => a.UUID === 'uuid:s112-motor'));
+});
+
+test('S110E garage mode requires a live T110 sensor and never double-presses the opener', async t => {
+  const { platform, registered, hap } = makePlatform(t);
+  platform.devicePreferences = normalizeDevicePreferences([{ id: 's110e', garageSensorId: 't110-contact' }]);
+  const sensor = { reachable: true, state: { contact: 0 } };
+  platform.homeHandlers.set('t110-contact', sensor);
+  let presses = 0;
+  const device = {
+    id: 's110e', name: 'Garage opener', model: 'S110E', mac: 'AA:BB:CC:DD:EE:FF',
+    kind: 'switch', rec: { id: 's110e', model: 'S110E', mac: 'AA:BB:CC:DD:EE:FF' },
+    getChildren: async () => Object.assign([], { complete: true }),
+    setInfo: async params => { presses++; assert.deepEqual(params, { device_on: true }); return {}; },
+  };
+  const info = { device_id: 's110e', device_on: false, is_pulse_mode: 1, fw_ver: '1.0.0' };
+  await platform.setupHomeAccessory(device, info);
+  const garage = platform.garages.get('t110-contact');
+  assert.ok(garage);
+  assert.equal(registered.some(a => a.UUID === 'uuid:s110e:garage'), true);
+  assert.equal(registered.some(a => a.UUID === 'uuid:s110e'), false);
+
+  const target = hap.Characteristic.TargetDoorState;
+  await garage.svc.getCharacteristic(target).set(target.OPEN);
+  assert.equal(presses, 1);
+  assert.equal(garage.now(), hap.Characteristic.CurrentDoorState.OPENING);
+
+  sensor.state.contact = 1;
+  garage.sensorChanged();
+  assert.equal(garage.now(), hap.Characteristic.CurrentDoorState.OPEN);
+  await garage.move(target.OPEN);
+  assert.equal(presses, 1, 'already-open doors must not receive another pulse');
+
+  sensor.reachable = false;
+  await assert.rejects(garage.move(target.CLOSED));
+  assert.equal(presses, 1, 'an unavailable contact sensor must block movement');
+  sensor.reachable = true;
+  await garage.move(target.CLOSED);
+  assert.equal(presses, 2);
+  sensor.state.contact = 0;
+  garage.sensorChanged();
+  assert.equal(garage.now(), hap.Characteristic.CurrentDoorState.CLOSED);
+  garage.stop();
 });
