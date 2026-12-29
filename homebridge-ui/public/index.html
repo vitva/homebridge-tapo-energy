@@ -671,19 +671,20 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       // mobile clients' practical limit for a single JSON response.
       while (!done) {
         const result = await homebridge.request('/export', {
-          range, deviceId, offset, limit: 1500, now: exportAt,
+          range, deviceId, offset, limit: 1500, now: exportAt, archiveEndOffset,
         });
         if (!result || typeof result.csv !== 'string') throw new Error('Сервер вернул некорректную часть CSV-архива');
         if (result.csv) chunks.push(result.csv);
         if (result.filename) filename = result.filename;
         if (exportAt === null && Number.isFinite(result.exportAt)) exportAt = result.exportAt;
+        if (archiveEndOffset === null && Number.isSafeInteger(result.archiveEndOffset)) archiveEndOffset = result.archiveEndOffset;
         const nextOffset = Number(result.nextOffset);
         if (!Number.isSafeInteger(nextOffset) || nextOffset < offset || (!result.done && nextOffset === offset)) {
           throw new Error('Не удалось продолжить выгрузку CSV-архива');
         }
         offset = nextOffset;
         done = result.done === true;
-        if (++pages > 1000) throw new Error('Превышено допустимое число частей архива');
+        if (++pages > 100000) throw new Error('Превышено допустимое число частей архива');
       }
       const csv = chunks.join('');
       if (!csv.trim() || !csv.includes('Дата и время')) throw new Error('Архив не содержит записей для выбранного периода');
