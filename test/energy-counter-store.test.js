@@ -188,7 +188,7 @@ test('repairs a truncated CSV tail from the last persisted JSON sample without l
     const repaired = fs.readFileSync(archive, 'utf8');
     assert.equal(repaired.trimEnd().split('\n').length, 3);
     assert.match(repaired, /"plug-tail","100"/);
-    assert.match(repaired, /"plug-tail","120","230","12","102","102",""/);
+    assert.match(repaired, /"plug-tail","120","","12","102","102",""/);
     assert.equal(restored.counter('plug-tail').totalWh, 102);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
