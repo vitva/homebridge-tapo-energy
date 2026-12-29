@@ -997,6 +997,12 @@
               "type": "boolean",
               "default": false
             },
+            "publishAlarmSwitch": {
+              "title": "Публиковать дополнительный выключатель сирены H100",
+              "type": "boolean",
+              "default": false,
+              "description": "Добавляет отдельную службу Switch к карточке охранной системы H100 для автоматизаций Apple Home. По умолчанию выключено."
+            },
             "garageSensorId": {
               "type": "string",
               "default": "",
