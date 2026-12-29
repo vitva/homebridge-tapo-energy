@@ -457,3 +457,82 @@ test('hiding an individual Matter outlet does not remove its energy counter or a
   assert.equal(accountMeter.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 250000);
   assert.equal(platform.store.counters.get('dev-hidden-outlet').totalWh, 250);
 });
+
+
+test('declares per-outlet cumulative energy before the first baseline and fills it later', async () => {
+  const { platform, calls } = makePlatform();
+  platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
+  const dev = {
+    id: 'dev-outlet-no-baseline', name: 'Plug without initial energy', model: 'P110M',
+    powerCapable: true, reading: { watts: 18 }, info: { device_on: true },
+    transport: { send: async () => ({ error_code: 0, result: {} }) },
+  };
+  platform.devices.set(dev.id, dev);
+
+  await platform.syncMatter();
+  const outlet = calls.registered.flatMap(call => call[2])
+    .find(item => item.deviceType === 'OnOffOutlet');
+  assert.ok(outlet);
+  assert.deepEqual(outlet.clusters.electricalEnergyMeasurement, {
+    cumulativeEnergyImported: { energy: 0 },
+  });
+
+  const counter = platform.store.counter(dev.id);
+  counter.update({ todayWh: 2, monthWh: 12 });
+  dev.totalWh = 12;
+  await platform.syncMatter();
+
+  const energyUpdate = calls.updated.find(call =>
+    call[0] === outlet.UUID && call[1] === 'electricalEnergyMeasurement');
+  assert.ok(energyUpdate, 'the first real baseline must populate the already-declared feature');
+  assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 12000);
+});
+
+test('throttles individual Matter outlet energy reports to one per minute like Tapo Hub', async () => {
+  const { platform, calls } = makePlatform();
+  platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
+  const counter = platform.store.counter('dev-outlet-throttle');
+  counter.update({ todayWh: 5, monthWh: 50 });
+  const dev = {
+    id: 'dev-outlet-throttle', name: 'Metered plug', model: 'P110M',
+    powerCapable: true, reading: { watts: 10 }, totalWh: 50,
+    info: { device_on: true },
+    transport: { send: async () => ({ error_code: 0, result: {} }) },
+  };
+  platform.devices.set(dev.id, dev);
+
+  const realNow = Date.now;
+  let clock = 1_800_000_000_000;
+  Date.now = () => clock;
+  try {
+    await platform.syncMatter();
+    const outlet = calls.registered.flatMap(call => call[2])
+      .find(item => item.deviceType === 'OnOffOutlet');
+    assert.ok(outlet);
+    assert.equal(outlet.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 50000);
+
+    dev.totalWh = 51;
+    clock += 1_000;
+    await platform.syncMatter();
+    assert.equal(calls.updated.filter(call =>
+      call[0] === outlet.UUID && call[1] === 'electricalEnergyMeasurement').length, 1);
+
+    dev.totalWh = 52;
+    clock += 30_000;
+    await platform.syncMatter();
+    assert.equal(calls.updated.filter(call =>
+      call[0] === outlet.UUID && call[1] === 'electricalEnergyMeasurement').length, 1,
+    'a second energy event inside the minute must be suppressed');
+
+    dev.totalWh = 53;
+    clock += 30_000;
+    await platform.syncMatter();
+    const energyUpdates = calls.updated.filter(call =>
+      call[0] === outlet.UUID && call[1] === 'electricalEnergyMeasurement');
+    assert.equal(energyUpdates.length, 2);
+    assert.equal(energyUpdates[1][2].cumulativeEnergyImported.energy, 53000);
+  } finally {
+    Date.now = realNow;
+    platform.stop();
+  }
+});
