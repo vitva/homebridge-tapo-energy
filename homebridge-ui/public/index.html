@@ -636,6 +636,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         switch: [['outlet', 'Розетка'], ['switch', 'Переключатель'], ['fan', 'Вентилятор'], ['valve', 'Кран']],
         button: [['button', 'Кнопка']],
         motion: [['motion', 'Датчик движения']],
+        contact: [['contact', 'Датчик открытия']],
+        leak: [['leak', 'Датчик протечки']],
+        climate: [['climate', 'Температура и влажность']],
+        presence: [['presence', 'Датчик присутствия']],
       };
       const supported = dev.powerCapable === true || Boolean(entityOptions[dev.kind]);
       const options = [['auto', 'Автоматически'], ...(entityOptions[dev.kind] || (dev.powerCapable ? entityOptions.plug : []))];
