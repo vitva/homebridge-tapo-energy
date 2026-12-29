@@ -8,6 +8,7 @@ const { sha256Crypt } = require('../lib/transport/sha-crypt');
 const { SessionTransport, refused } = require('../lib/transport/session');
 const { TapoError, parseAnswer } = require('../lib/transport/klap');
 const { TpapTransport } = require('../lib/transport/tpap');
+const { AesTransport } = require('../lib/transport/aes');
 const { TapoEnergyPlatform } = require('../platform');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -112,4 +113,10 @@ test('platform constructs TPAP with the discovered local port, TLS and owner bin
   assert.equal(transport.tls, true);
   assert.equal(transport.owner, md5(account.email));
   assert.deepEqual(transport.accounts, [{ email: account.email, password: account.password }]);
+  const aes = platform.createTransport({
+    protocol: 'aes', ip: '192.0.2.45', port: 80, mac: '34:EA:34:5A:C0:DE',
+    owner: md5(account.email), loginVersion: 2,
+  });
+  assert.ok(aes instanceof AesTransport);
+  assert.equal(aes.loginVersion, 2);
 });
