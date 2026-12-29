@@ -15,6 +15,7 @@ const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
 const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('./accessories/hub-devices');
 const { SimpleAccessory } = require('./accessories/simple');
 const { RelayAccessory, BlindAccessory } = require('./accessories/relay');
+const { FanAccessory } = require('./accessories/fan');
 const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays, METERED } = require('./lib/relays');
 const { FastLane, normSerial } = require('./lib/matter/fastlane');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
@@ -509,8 +510,8 @@ class TapoEnergyPlatform {
         const accessory = this.accessoryFor(child.device_id, relay.name, category, parent.id);
         accessory.category = category;
         const Service = this.api.hap.Service;
-        const service = { blind: 'WindowCovering', plug: 'Outlet', switch: 'Switch', light: 'Lightbulb', fan: 'Fan' }[kind];
-        for (const other of ['WindowCovering', 'Outlet', 'Switch', 'Lightbulb', 'Fan']) {
+        const service = { blind: 'WindowCovering', plug: 'Outlet', switch: 'Switch', light: 'Lightbulb', fan: 'Fanv2' }[kind];
+        for (const other of ['WindowCovering', 'Outlet', 'Switch', 'Lightbulb', 'Fanv2']) {
           if (other !== service && Service[other]) {
             const stale = accessory.getService(Service[other]);
             if (stale) accessory.removeService(stale);
@@ -520,7 +521,7 @@ class TapoEnergyPlatform {
         if (kind === 'blind') handler = new BlindAccessory(this, accessory, relay);
         else if (kind === 'plug') handler = new PlugAccessory(this, accessory, relay);
         else if (kind === 'light') handler = new BulbAccessory(this, accessory, relay, child);
-        else if (kind === 'fan') handler = new SimpleAccessory(this, accessory, relay, 'fan');
+        else if (kind === 'fan') handler = new FanAccessory(this, accessory, relay);
         else handler = new RelayAccessory(this, accessory, relay);
         handler.setInfo({ model: relay.model, serial: relay.mac, firmware: relay.fw_ver });
         handler.update(child);
