@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('../accessories/hub-devices');
 const { MotionAccessory } = require('../accessories/sensors');
+const { normaliseEntry } = require('../lib/hubwatch');
 
 function makeHarness(Type, child, device = {}) {
   const services = new Map();
@@ -125,7 +126,7 @@ test('H100 child event state wins over a lagging inventory snapshot for four sec
   try {
     const { handler, services, Characteristic } = makeHarness(ContactAccessory, { open: false });
     const contact = services.get('ContactSensor').getCharacteristic(Characteristic.ContactSensorState);
-    handler.onEvent({ type: 'state', state: { open: true } });
+    handler.onEvent(normaliseEntry({ event: 'open' }));
     assert.equal(contact.getter(), 1, 'event is applied immediately');
 
     handler.updateChild({ device_id: 'child-1', open: false });
