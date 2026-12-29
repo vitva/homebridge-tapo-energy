@@ -499,8 +499,11 @@ class TapoEnergyPlatform {
       }
       const telemetryDue = dev => {
         const preference = this.devicePreference(dev.id);
-        const matterOutlet = dev.powerCapable === true && this.matterEnabled() &&
-          !preference.hidden && ['auto', 'outlet'].includes(preference.entity);
+        const matterUuid = dev.powerCapable === true ? this.matterOutletUuid(dev) : null;
+        const matterOutlet = Boolean(matterUuid && this.matterEnabled() &&
+          !preference.hidden && ['auto', 'outlet'].includes(preference.entity) &&
+          !dev.forceHomeKitFallback &&
+          (this.matterRegistered.has(matterUuid) || this.matterRestored.has(matterUuid)));
         const interval = matterOutlet ? this.matterPollIntervalMs : this.nonMatterPollIntervalMs;
         const last = this.deviceTelemetryAt.get(dev.id) || 0;
         return now - last >= interval;
