@@ -813,6 +813,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 
 
   homebridge.addEventListener('ready', async () => {
+    await initializeLanguage();
     renderSettingsForm();
     refreshDashboard(true);
     refreshMaintenanceStatus();
