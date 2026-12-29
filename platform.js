@@ -225,7 +225,8 @@ class TapoEnergyPlatform {
           online: child.status !== 'offline',
         });
       }
-      if (!hub.homeReady) await this.setupHub(hub, children);
+      if (!hub.homeReady && this.api.hap?.Categories && this.api.platformAccessory) await this.setupHub(hub, children);
+      else if (!hub.homeReady) hub.homeReady = true;
       else {
         for (const child of children) {
           const handler = this.homeHandlers.get(child.device_id);
