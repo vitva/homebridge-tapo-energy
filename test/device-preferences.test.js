@@ -1,0 +1,53 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  DEVICE_ENTITY_TYPES,
+  normalizeDevicePreferences,
+  getDevicePreference,
+  shouldPublishDevice,
+  getDeviceEntityType,
+} = require('../lib/device-preferences');
+
+test('device preference defaults keep discovered devices visible with automatic entity', () => {
+  const preferences = normalizeDevicePreferences([]);
+  assert.deepEqual(getDevicePreference(preferences, 'device-1'), {
+    id: 'device-1', hidden: false, entity: 'auto',
+  });
+  assert.equal(shouldPublishDevice(preferences, 'device-1'), true);
+  assert.equal(getDeviceEntityType(preferences, 'device-1'), 'auto');
+});
+
+test('hidden preference affects publication only and remains keyed by stable device id', () => {
+  const preferences = normalizeDevicePreferences([
+    { id: ' device-1 ', hidden: true, entity: 'outlet', name: 'Kitchen plug' },
+  ]);
+  assert.equal(shouldPublishDevice(preferences, 'device-1'), false);
+  assert.deepEqual(getDevicePreference(preferences, 'device-1'), {
+    id: 'device-1', hidden: true, entity: 'outlet', name: 'Kitchen plug',
+  });
+  assert.equal(shouldPublishDevice(preferences, 'device-2'), true);
+});
+
+test('unsupported entity values safely fall back to automatic detection', () => {
+  const preferences = normalizeDevicePreferences([
+    { id: 'device-1', entity: 'arbitrary-service', hidden: false },
+  ]);
+  assert.equal(getDeviceEntityType(preferences, 'device-1'), 'auto');
+  assert.ok(DEVICE_ENTITY_TYPES.includes('valve'));
+  assert.ok(DEVICE_ENTITY_TYPES.includes('fan'));
+});
+
+test('invalid and duplicate entries are handled deterministically', () => {
+  const preferences = normalizeDevicePreferences([
+    null,
+    {},
+    { id: 12, hidden: true },
+    { id: 'device-1', hidden: true },
+    { id: 'device-1', hidden: false, entity: 'lightbulb' },
+  ]);
+  assert.equal(preferences.size, 1);
+  assert.equal(shouldPublishDevice(preferences, 'device-1'), true);
+  assert.equal(getDeviceEntityType(preferences, 'device-1'), 'lightbulb');
+});
