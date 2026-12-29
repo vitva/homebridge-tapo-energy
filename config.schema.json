@@ -991,6 +991,11 @@
               "type": "boolean",
               "default": false
             },
+            "garageSensorId": {
+              "type": "string",
+              "default": "",
+              "maxLength": 256
+            },
             "entity": {
               "type": "string",
               "enum": [
