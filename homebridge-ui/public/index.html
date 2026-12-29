@@ -611,7 +611,6 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         switch: [['switch', 'Переключатель']],
         button: [['button', 'Кнопка']],
         motion: [['motion', 'Датчик движения']],
-        contact: [['contact', 'Датчик открытия']],
       };
       const supported = dev.powerCapable === true || Boolean(entityOptions[dev.kind]);
       const options = [['auto', 'Автоматически'], ...(entityOptions[dev.kind] || (dev.powerCapable ? entityOptions.plug : []))];
