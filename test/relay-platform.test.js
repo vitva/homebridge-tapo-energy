@@ -242,11 +242,11 @@ test('S110E garage mode requires a live T110 sensor and never double-presses the
 test('H100 contact sensor clears stale state when a complete child record omits its reading', async t => {
   const { platform, api, hap } = makePlatform(t);
   let garageUpdates = 0;
-  platform.garages.set('t110-contact', { sensorChanged: () => { garageUpdates++; } });
   const accessory = new api.platformAccessory('Door contact', 'uuid:t110-contact', hap.Categories.SENSOR);
   const handler = new ContactAccessory(platform, accessory, { id: 'h100' }, {
     device_id: 't110-contact', open: true, battery_level: 80,
   });
+  platform.garages.set('t110-contact', { sensorChanged: () => { garageUpdates++; } });
   handler.updateChild({ device_id: 't110-contact', open: true, battery_level: 80 });
   const characteristic = handler.svc.getCharacteristic(hap.Characteristic.ContactSensorState);
   assert.equal(characteristic.get(), 1);
