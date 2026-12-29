@@ -26,6 +26,30 @@ function makePlatform(config = {}, storagePath = fs.mkdtempSync(path.join(os.tmp
   return { platform, calls };
 }
 
+
+test('reads H100 child inventory without adding children to the energy-device counters', async () => {
+  const { platform } = makePlatform();
+  const hub = {
+    id: 'hub-100', model: 'H100', name: 'Hall hub', ip: '192.0.2.50',
+    transport: { send: async request => ({
+      error_code: 0,
+      result: { sum: 1, child_device_list: [{
+        device_id: 's200d-child', nickname: Buffer.from('Wall button').toString('base64'),
+        model: 'S200D', category: 'button', status: 'online',
+      }] },
+    }) },
+  };
+  platform.hubs.set(hub.id, hub);
+  await platform.readHubChildren(hub);
+  const child = platform.hubChildren.get('s200d-child');
+  assert.equal(child.name, 'Wall button');
+  assert.equal(child.hubId, 'hub-100');
+  assert.equal(child.online, true);
+  assert.equal(platform.devices.has('s200d-child'), false);
+  assert.equal(platform.store.counters.has('s200d-child'), false);
+  assert.equal(hub.lastChildrenError, null);
+});
+
 test('reads actual KLAP energy and live electrical telemetry without changing the transport path', async () => {
   const { platform } = makePlatform();
   const calls = [];
