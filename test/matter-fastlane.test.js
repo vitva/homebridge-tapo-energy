@@ -488,6 +488,7 @@ test('Fast Lane does not restore routes when a hub is decommissioned during setu
     setStateOf: async () => { bindingWrites++; },
   };
   const hub = {
+    fabricIndexOnPeer: 3,
     lifecycle: { isOnline: true, isSeeded: true, isConnected: true, connectionStateChanged: changed, decommissioned },
     state: {
       commissioning: { peerAddress: { nodeId: 123, fabricIndex: 1 } },
