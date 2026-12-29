@@ -14,6 +14,7 @@ const { BulbAccessory } = require('./accessories/bulb');
 const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
 const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('./accessories/hub-devices');
 const { SimpleAccessory } = require('./accessories/simple');
+const { FastLane, normSerial } = require('./lib/matter/fastlane');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
 function decodeTapoText(value) {
   if (typeof value !== 'string' || !value) return value || '';
@@ -42,6 +43,7 @@ class TapoEnergyPlatform {
     this.log = log; this.config = config || {}; this.api = api;
     this.devices = new Map(); this.homeDevices = new Map(); this.hubs = new Map(); this.hubChildren = new Map(); this.matterRestored = new Map(); this.matterRegistered = new Set();
     this.cachedAccessories = new Map(); this.homeHandlers = new Map(); this.hubWatchers = new Map();
+    this.fastLane = null; this.fastLaneHandlers = new Map();
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
     this.devicePreferences = normalizeDevicePreferences(this.config.devices);
@@ -188,6 +190,7 @@ class TapoEnergyPlatform {
     clearInterval(this.matterPowerTimer);
     clearInterval(this.saveTimer);
     for (const watcher of this.hubWatchers.values()) watcher.stop();
+    if (this.fastLane) void this.fastLane.stop();
     this.store.save(true);
   }
   async start() {
@@ -201,6 +204,24 @@ class TapoEnergyPlatform {
     this.pollTimer = setInterval(() => void this.poll(), this.pollIntervalMs);
     this.homeStateTimer = setInterval(() => void this.pollHomeStates(), 3000);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
+    // The optional Fast Lane is a separate Matter node/fabric. It is never required
+    // for normal HomeKit, KLAP, or energy operation.
+    if (this.config.matterFastLane === true) {
+      this.fastLane = new FastLane({
+        storageDir: path.join(this.directory, 'matter-fastlane'),
+        port: Math.max(1024, Math.min(65535, Number(this.config.matterFastLanePort) || 5560)),
+        pairingCode: this.config.matterFastLanePairingCode || '',
+        log: this.log,
+      });
+      this.fastLane.on('event', ev => {
+        const target = this.fastLaneHandlers.get(normSerial(ev.serial));
+        if (!target) return;
+        target.onEvent(ev.type === 'toggle' ? { type: 'single' } : ev);
+      });
+      this.fastLane.start().catch(error => {
+        this.log.warn(`Matter Fast Lane is unavailable; normal H100 event polling remains active: ${error.message}`);
+      });
+    }
   }
   loadDeviceCache() {
     try {
@@ -390,6 +411,9 @@ class TapoEnergyPlatform {
     for (const childId of [...watcher.children.keys()]) {
       if (present.has(childId)) continue;
       watcher.unwatch(childId);
+      for (const [serial, handler] of this.fastLaneHandlers) {
+        if (handler.childId === childId) this.fastLaneHandlers.delete(serial);
+      }
       this.homeHandlers.delete(childId);
       this.unregisterHomeAccessory(childId);
     }
@@ -398,9 +422,18 @@ class TapoEnergyPlatform {
       const pref = this.devicePreference(child.device_id);
       if (pref.hidden) {
         watcher.unwatch(child.device_id);
+        for (const [serial, handler] of this.fastLaneHandlers) {
+          if (handler.childId === child.device_id) this.fastLaneHandlers.delete(serial);
+        }
         this.homeHandlers.delete(child.device_id);
         this.unregisterHomeAccessory(child.device_id);
         continue;
+      }
+      if (child.mac && kindOf({ model: child.model, category: child.category, type: child.type }) === 'button') {
+        this.fastLaneHandlers.set(normSerial(child.mac), { childId: child.device_id, onEvent: ev => {
+          const active = this.homeHandlers.get(child.device_id);
+          if (active) active.onEvent(ev);
+        } });
       }
       const existing = this.homeHandlers.get(child.device_id);
       if (existing) {
