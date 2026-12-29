@@ -23,7 +23,11 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
     'selected interval card is displayed immediately above the history chart');
   assert.ok(html.includes("new Option(tr('Все устройства'), '')") && !html.includes("new Option('Вся установка', '')"),
     'the device filter uses the label Все устройства for the all-devices option');
-  assert.ok(html.includes('6 месяцев — по неделям') && !html.includes('180 дней — по неделям'),\n    'the chart caption describes the six-month view as six months');\n  assert.ok(html.includes('homebridge.i18nCurrentLang') && html.includes('window.TapoLocale = uiLocale'),\n    'the custom UI detects the Homebridge language and sets the locale for formatting');\n  assert.ok(html.includes("$('period-energy').textContent = kwh(result.energyWh);"),
+  assert.ok(html.includes('6 месяцев — по неделям') && !html.includes('180 дней — по неделям'),
+    'the chart caption describes the six-month view as six months');
+  assert.ok(html.includes('homebridge.i18nCurrentLang') && html.includes('window.TapoLocale = uiLocale'),
+    'the custom UI detects the Homebridge language and sets the locale for formatting');
+  assert.ok(html.includes("$('period-energy').textContent = kwh(result.energyWh);"),
     'period energy is displayed without the За период prefix');
   assert.ok(!html.includes('history-summary') && !html.includes('записей в архиве') &&
     !html.includes('chart-detail-samples'),
