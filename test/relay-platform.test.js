@@ -330,6 +330,41 @@ test('S112 child with a missing state is No Response until a fresh state arrives
 });
 
 
+
+test('repeated H100 child refreshes update existing sensor handlers without relay references', async t => {
+  const { platform, api, hap } = makePlatform(t);
+  const hub = {
+    id: 'h100-existing-child', name: 'H100', model: 'H100', childHandlers: [],
+    triggerLogs: async () => [],
+  };
+  const child = {
+    device_id: 't110-existing', model: 'T110', category: 'sensor.contact', status: 'online',
+    open: true, battery_percentage: 85,
+  };
+  const accessory = new api.platformAccessory('Door contact', 'uuid:t110-existing', hap.Categories.SENSOR);
+  const handler = new ContactAccessory(platform, accessory, hub, child);
+  platform.homeHandlers.set(child.device_id, handler);
+
+  await platform.setupHub(hub, [child]);
+  const characteristic = handler.svc.getCharacteristic(hap.Characteristic.ContactSensorState);
+  assert.equal(characteristic.get(), 1, 'existing H100 sensor remains readable after refresh');
+
+  const missing = { ...child };
+  delete missing.open;
+  await platform.setupHub(hub, [missing]);
+  assert.throws(() => characteristic.get(),
+    error => error.status === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
+    'missing sensor readings must become No Response, not retain an old value');
+
+  await platform.setupHub(hub, [{ ...child, open: false }]);
+  assert.equal(characteristic.get(), 0, 'a fresh reading restores the existing sensor');
+
+  await platform.setupHub(hub, [{ ...child, status: 'offline' }]);
+  assert.throws(() => characteristic.get(),
+    error => error.status === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
+    'an explicitly offline H100 child must report No Response');
+});
+
 test('missing or offline S112 state never overwrites the last Matter OnOff value', async t => {
   const { platform, api } = makePlatform(t);
   const { parent, children } = s112Parent();
