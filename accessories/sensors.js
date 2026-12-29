@@ -134,6 +134,7 @@ class MotionAccessory extends BaseAccessory {
     super(platform, accessory, device);
     const { Service, Characteristic } = this.hap;
     this.childId = child.device_id;
+    this.fromList = !device.hasLogs;
     this.svc = this.service(Service.MotionSensor, accessory.displayName);
     this.svc.getCharacteristic(Characteristic.MotionDetected).onGet(() => Boolean(this.state.motion));
     this.batterySvc = battery(this);
@@ -155,6 +156,10 @@ class MotionAccessory extends BaseAccessory {
 
   updateChild(child) {
     updateBattery(this, child);
+    // Hubs without an event log report motion in their child inventory instead.
+    if (this.fromList && typeof child.detected === 'boolean' && child.detected !== Boolean(this.state.motion)) {
+      this.setMotion(child.detected);
+    }
   }
 }
 
