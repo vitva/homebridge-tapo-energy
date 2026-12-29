@@ -316,3 +316,17 @@ test('stopped H100 automation switch rejects writes as No Response', async () =>
   assert.equal(handler.automationSwitchHandler, null);
   handler.stop();
 });
+
+
+test('stopped H100 alarm handler rejects a pending new siren command', async () => {
+  let resolveCommand;
+  const { handler } = makeHarness('alarm', {
+    soundAlarm: () => new Promise(resolve => { resolveCommand = resolve; }),
+  });
+  const pending = handler.setSiren(true);
+  await new Promise(resolve => setImmediate(resolve));
+  handler.stop();
+  resolveCommand({});
+  await assert.rejects(pending, error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+  assert.equal(handler.state.alarmActive, undefined);
+});
