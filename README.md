@@ -98,7 +98,7 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.102](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
+**Latest published beta:** [Tapo Energy Local Edition 0.1.10-beta.103](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
