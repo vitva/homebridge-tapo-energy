@@ -92,7 +92,7 @@ class TapoEnergyPlatform {
     const password = String(this.config.password || '');
     this.accounts = legacyAccounts.length ? legacyAccounts.map(a => ({ email: String(a.email).trim(), password: String(a.password) })) : (email && password ? [{ email, password }] : []);
     this.hosts = Array.isArray(this.config.hosts) ? this.config.hosts : String(this.config.hosts || '').split(/[\s,;]+/).filter(Boolean);
-    if (!this.accounts.length) this.log.error('Configure the Tapo account email and password. Credentials are used only for local KLAP authentication.');
+    if (!this.accounts.length) this.log.error('Configure the Tapo account email and password. Credentials are used only for local device authentication (KLAP, TPAP or AES); no Tapo cloud login is performed.');
     api.on('didFinishLaunching', () => this.start().catch(e => this.log.error(`Startup failed: ${e.message}`)));
     api.on('shutdown', () => this.stop());
   }
