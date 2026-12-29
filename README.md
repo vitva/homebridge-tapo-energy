@@ -30,10 +30,18 @@ Fixes a JavaScript variable collision that prevented the dashboard statistics re
 
 Tapo H100/H200 hubs and devices identified by Tapo as hubs are excluded during UDP discovery. Previously cached hubs are removed from the device registry before polling, so the plugin no longer attempts energy requests against devices that do not provide energy telemetry. Supported plugs, cumulative counters, Matter meter identity, history and chart behavior are unchanged.
 
+## Polling cadence
+
+- HomeKit on/off and accessory state refresh: every 3 seconds.
+- Full device telemetry and energy sampling: every 10 seconds by default (configurable from 10 to 600 seconds).
+- UDP device discovery: every 2 minutes, independently of telemetry sampling.
+- H100 child-device reconciliation: every 60 seconds.
+- Cumulative Matter energy reports remain rate-limited to at most once per minute; the local energy counters and hourly archive continue to be maintained independently of Matter publication.
+
 ## What it does
 
 - Discovers supported Tapo energy devices on the LAN using UDP discovery (or probes configured IP addresses). Tapo H100/H200 hubs and other devices identified as hubs are filtered out before KLAP polling because they do not provide energy measurements.
-- Repeats UDP broadcast discovery on every polling cycle and probes configured plus previously known IP addresses. Newly found KLAP devices are added by stable Tapo device ID to the shared device registry and persisted in `devices.json`; rediscovery updates a changed IP instead of creating a duplicate. Temporary absence does not delete the device's cumulative energy counter.
+- Repeats UDP discovery every two minutes and probes configured plus previously known IP addresses. Telemetry polling continues every 10 seconds by default between discovery rounds. Newly found KLAP devices are added by stable Tapo device ID to the shared device registry and persisted in `devices.json`; rediscovery updates a changed IP instead of creating a duplicate. Temporary absence does not delete the device's cumulative energy counter.
 - Newly discovered devices with valid energy telemetry are added to the local ledger. Once the account meter has been initialized, a newly added device's historical month-to-date baseline is excluded from the aggregate Matter total; only consumption measured after its first successful sample contributes. This prevents a false upward jump when adding devices.
 - Authenticates locally using the configured Tapo account credentials; there is no cloud login or cloud API.
 - Publishes supported Tapo devices separately from the virtual energy meter. Direct plugs/outlets, switches, and bulbs use HomeKit accessories; H100 child S200 buttons and T100 motion sensors are exposed through the hub's local child-control and trigger-log API. Supported power-capable plugs can instead use an individual Matter outlet with on/off and electrical measurements, while the installation-wide ElectricalMeter remains separate.
