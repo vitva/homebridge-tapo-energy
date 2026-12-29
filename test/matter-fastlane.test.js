@@ -186,6 +186,20 @@ test('Fast Lane adds only missing Matter bindings and preserves other destinatio
   ], 'the existing binding list is not mutated');
 });
 
+
+test('Fast Lane treats identical binding destinations in different fabrics as distinct', () => {
+  const foreignFabric = { node: 55, endpoint: 17, cluster: 6, fabricIndex: 2 };
+  const wanted = { node: 55, endpoint: 17, cluster: 6, fabricIndex: 1 };
+
+  assert.deepEqual(missingBindings([foreignFabric], [wanted]), [wanted]);
+  assert.deepEqual(mergeReceiverBindings(
+    [foreignFabric],
+    [wanted],
+    55,
+    1,
+    new Set(['17']),
+  ), [foreignFabric, wanted]);
+});
 test('Fast Lane replaces stale owned receiver bindings but preserves other destinations', () => {
   const current = [
     { node: 44, endpoint: 2, cluster: 6, fabricIndex: 1 },
