@@ -323,10 +323,11 @@ test('stopped H100 alarm handler rejects a pending new siren command', async () 
   const { handler } = makeHarness('alarm', {
     soundAlarm: () => new Promise(resolve => { resolveCommand = resolve; }),
   });
+  const initialAlarmState = handler.state.alarmActive;
   const pending = handler.setSiren(true);
   await new Promise(resolve => setImmediate(resolve));
   handler.stop();
   resolveCommand({});
   await assert.rejects(pending, error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
-  assert.equal(handler.state.alarmActive, undefined);
+  assert.equal(handler.state.alarmActive, initialAlarmState);
 });
