@@ -31,3 +31,18 @@ test('continues to discover supported Tapo energy plugs', () => {
   assert.equal(found.owner, 'A1B2C3D4');
 
 });
+
+test('discovers TPAP devices with their local TLS port, PAKE offer and owner hash', () => {
+  const plug = {
+    device_id: 'plug-tpap', device_type: 'SMART.TAPOPLUG', device_model: 'P110(EU)',
+    owner: 'A1B2C3D4', tpap: { port: 443, tls: 1, pake: [2, 5], user_hash_type: 1 },
+    mgt_encrypt_schm: { encrypt_type: 'TPAP', http_port: 80, is_support_https: true },
+  };
+  const found = parseTapo(packet(plug), '192.168.1.21');
+  assert.equal(found.protocol, 'tpap');
+  assert.equal(found.port, 443);
+  assert.equal(found.https, true);
+  assert.deepEqual(found.pake, [2, 5]);
+  assert.equal(found.userHash, 1);
+  assert.equal(found.owner, 'A1B2C3D4');
+});
