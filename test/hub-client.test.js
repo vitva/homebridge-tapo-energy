@@ -19,6 +19,7 @@ test('decodes H100 child names and reads all pages', async () => {
     ] } };
   } };
   const children = await getChildDevices(transport);
+  assert.equal(children.complete, true);
   assert.deepEqual(children.map(child => child.device_id), ['child-1', 'child-2', 'child-3']);
   assert.equal(children[0].nickname, 'Button');
   assert.equal(children[1].online, false);
@@ -31,7 +32,9 @@ test('stops child enumeration on an empty page and respects maximum page count',
     calls++;
     return { error_code: 0, result: { sum: 50, child_device_list: [] } };
   } };
-  assert.deepEqual(await getChildDevices(transport), []);
+  const children = await getChildDevices(transport);
+  assert.deepEqual(children, []);
+  assert.equal(children.complete, true);
   assert.equal(calls, 1);
 });
 
