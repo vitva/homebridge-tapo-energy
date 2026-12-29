@@ -161,6 +161,7 @@ test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation',
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
   const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
   let listener;
+  let removed = false;
   let setups = 0;
   let finishSetup;
   const hub = {
@@ -168,7 +169,10 @@ test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation',
     lifecycle: {
       isConnected: false,
       isSeeded: false,
-      connectionStateChanged: { on: callback => { listener = callback; } },
+      connectionStateChanged: {
+        on: callback => { listener = callback; },
+        off: callback => { if (listener === callback) removed = true; },
+      },
     },
   };
   lane.setupHubInternal = async () => {
@@ -199,4 +203,5 @@ test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation',
   finishSetup();
   await new Promise(resolve => setImmediate(resolve));
   await lane.stop();
+  assert.equal(removed, true, 'shutdown detaches the Matter lifecycle observer');
 });
