@@ -63,20 +63,27 @@ test('continues draining the KLAP queue after one request fails', async () => {
   assert.deepEqual(started, ['broken-read', 'set_device_info', 'next-background-read']);
 });
 
-test('preserves FIFO order among control writes while they jump ahead of background reads', async () => {
+test('preserves FIFO order among control writes while they jump ahead of queued background reads', async () => {
   const transport = new KlapTransport({ host: '127.0.0.1', accounts: [] });
   const started = [];
+  let releaseActive;
   transport._send = async request => {
     started.push(request.method);
+    if (request.method === 'active-background') {
+      await new Promise(resolve => { releaseActive = resolve; });
+    }
     return { error_code: 0 };
   };
 
-  await Promise.all([
-    transport.send({ method: 'background-1' }),
-    transport.send({ method: 'control-1' }, { priority: 'control' }),
-    transport.send({ method: 'background-2' }),
-    transport.send({ method: 'control-2' }, { priority: 'control' }),
-  ]);
+  const active = transport.send({ method: 'active-background' });
+  await new Promise(resolve => setImmediate(resolve));
+  const background = transport.send({ method: 'background-2' });
+  const control1 = transport.send({ method: 'control-1' }, { priority: 'control' });
+  const control2 = transport.send({ method: 'control-2' }, { priority: 'control' });
 
-  assert.deepEqual(started, ['control-1', 'control-2', 'background-1', 'background-2']);
+  assert.deepEqual(started, ['active-background'], 'priority cannot interrupt an in-flight KLAP request');
+  releaseActive();
+  await Promise.all([active, background, control1, control2]);
+
+  assert.deepEqual(started, ['active-background', 'control-1', 'control-2', 'background-2']);
 });
