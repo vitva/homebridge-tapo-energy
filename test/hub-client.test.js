@@ -33,7 +33,7 @@ test('stops child enumeration on an empty page and respects maximum page count',
     return { error_code: 0, result: { sum: 50, child_device_list: [] } };
   } };
   const children = await getChildDevices(transport);
-  assert.deepEqual(children, []);
+  assert.equal(children.length, 0);
   assert.equal(children.complete, true);
   assert.equal(calls, 1);
 });
