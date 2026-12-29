@@ -258,6 +258,37 @@ test('Fast Lane serializes ACL updates so concurrent hubs retain each other', as
   assert.deepEqual(subjects.sort(), ['101', '202']);
 });
 
+test('Fast Lane creates one receiver endpoint for concurrent requests of the same button', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-receiver-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = Object.create(FastLane.prototype);
+  lane.receivers = new Map();
+  lane.receiverSetup = new Map();
+  lane.saved = { receivers: [] };
+  lane.RxDevice = {};
+  lane.writeState = () => {};
+  let adds = 0;
+  let finishAdd;
+  const endpoint = { number: 2 };
+  lane.node = {
+    add: async () => {
+      adds++;
+      await new Promise(resolve => { finishAdd = resolve; });
+      return endpoint;
+    },
+  };
+
+  const first = lane.receiver('AABBCC');
+  const second = lane.receiver('AABBCC');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(adds, 1, 'concurrent requests share one Matter endpoint creation');
+  finishAdd();
+
+  assert.strictEqual(await first, endpoint);
+  assert.strictEqual(await second, endpoint);
+  assert.deepEqual(lane.saved.receivers, ['AABBCC']);
+});
+
 test('Fast Lane coalesces setup by peer identity, not a reusable node ID', async t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-peer-identity-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
