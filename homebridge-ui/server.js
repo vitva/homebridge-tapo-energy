@@ -77,7 +77,7 @@ const { HistoryArchive } = require('../lib/history-archive');
       // appended since the previous request. The compact hourly map is bounded
       // to the longest chart window plus a recovery margin.
       const history = mergeHistorySources([], saved?.intervals || [], {
-        range, deviceId, now, timeZone, baselines, archiveHours: archive.hours,
+        range, deviceId, now, timeZone, baselines, archiveSegments: archive.segments,
       });
       return { ...history, timeZone };
     }
