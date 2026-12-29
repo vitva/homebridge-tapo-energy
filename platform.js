@@ -117,6 +117,11 @@ class TapoEnergyPlatform {
         });
       } catch (e) {
         this.log.warn(`${dev.name || dev.model || dev.id}: could not publish Matter outlet: ${e.message}`);
+        dev.forceHomeKitFallback = true;
+        dev.homeReady = false;
+        try { await this.setupHomeAccessory(dev, dev.info || {}); } catch (fallbackError) {
+          this.log.warn(`${dev.name || dev.model || dev.id}: HomeKit outlet fallback failed: ${fallbackError.message}`);
+        }
       }
     }
   }
@@ -277,7 +282,7 @@ class TapoEnergyPlatform {
     const entity = pref.entity || 'auto';
     const detected = dev.kind || kindOf(dev.rec || dev);
     const kind = entity === 'auto' ? detected : entity;
-    if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && ['auto', 'outlet'].includes(entity)) return;
+    if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && !dev.forceHomeKitFallback && ['auto', 'outlet'].includes(entity)) return;
     if (!['plug', 'switch', 'bulb', 'lightbulb', 'outlet'].includes(kind)) {
       this.log.debug(`${name} (${dev.model || detected}) has no HomeKit adapter for selected entity "${entity}".`);
       return;
