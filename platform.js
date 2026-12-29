@@ -718,7 +718,12 @@ class TapoEnergyPlatform {
         for (const relay of relays) {
           try {
             const reading = await relay.getEnergy();
-            if (reading.watts === null && reading.todayWh === null && reading.monthWh === null) continue;
+            if (reading.watts === null && reading.todayWh === null && reading.monthWh === null) {
+              // A successful but empty response is not a live power sample.
+              // Never leave the previous watts visible in Matter or the dashboard.
+              relay.reading = null;
+              continue;
+            }
             relay.energyCapable = true;
             relay.powerCapable = reading.watts !== null || reading.todayWh !== null;
             relay.reading = reading;
@@ -737,6 +742,11 @@ class TapoEnergyPlatform {
             const handler = this.homeHandlers.get(relay.id);
             if (handler?.updateEnergy) handler.updateEnergy(reading);
           } catch (error) {
+            // Match Tapo Hub beta.3: an unplugged relay must not keep reporting
+            // the watts from its last successful sample. Persistent energy
+            // counters are deliberately untouched.
+            relay.reading = null;
+            relay.lastError = error.message;
             this.log.debug((relay.name || relay.id) + ': relay energy read failed: ' + error.message);
           } finally {
             this.relayTelemetryAt.set(relay.id, Date.now());
