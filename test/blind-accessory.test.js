@@ -54,8 +54,8 @@ test('S112 blind does not invent a closed position after startup, even with a sa
   }
 });
 
-test('S112 blind publishes calibrated position, target, direction and obstruction only from valid fields', () => {
-  const { handler, get, hap } = makeBlind();
+test('S112 blind publishes calibrated position, target, direction and obstruction only from valid fields', async () => {
+  const { handler, get, hap, calls } = makeBlind();
   handler.update(calibratedOpen);
   assert.equal(get('CurrentPosition')(), 35);
   assert.equal(get('TargetPosition')(), 80);
@@ -65,10 +65,9 @@ test('S112 blind publishes calibrated position, target, direction and obstructio
   handler.update({ ...calibratedOpen, current_pos: undefined });
   assert.throws(() => get('CurrentPosition')(), failure);
   assert.equal(get('TargetPosition')(), 80, 'a valid target remains available independently');
-  const before = handler.device.setInfo;
-  assert.equal(typeof before, 'function');
   assert.equal(handler.moving, true);
-  assert.throws(() => handler.command(55), failure, 'a calibrated move needs a confirmed current position');
+  await assert.rejects(handler.command(55), failure, 'a calibrated move needs a confirmed current position');
+  assert.equal(calls.length, 0, 'no motor command is sent without a confirmed position');
 
   handler.update({ ...calibratedOpen, motor_stuck: undefined });
   assert.throws(() => get('ObstructionDetected')(), failure);
