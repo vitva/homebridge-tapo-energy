@@ -143,7 +143,8 @@ class BlindAccessory extends BaseAccessory {
     if (!info?.device_id) return;
     const s = this.state;
     const fullTime = Number(info.full_action_time);
-    s.calibrated = Number.isFinite(fullTime) && fullTime >= 0 ? fullTime > 0 : undefined;
+    s.calibrated = info.full_action_time !== undefined && info.full_action_time !== null &&
+      info.full_action_time !== '' && Number.isFinite(fullTime) && fullTime >= 0 ? fullTime > 0 : undefined;
     const stuck = info.motor_stuck;
     s.stuck = typeof stuck === 'boolean' ? stuck
       : stuck === 0 || stuck === 1 ? Boolean(stuck) : undefined;
