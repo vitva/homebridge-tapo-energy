@@ -383,7 +383,6 @@ class TapoEnergyPlatform {
     } catch (error) {
       hub.lastChildrenError = error.message;
       for (const handler of hub.childHandlers || []) handler.setReachable(false);
-      this.hubAlarmHandlers.get(hub.id)?.setReachable(false);
       this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
     }
   }
