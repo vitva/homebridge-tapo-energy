@@ -21,13 +21,13 @@ test('identifies H100/H200 hubs while retaining them for child discovery', () =>
 
 test('continues to discover supported Tapo energy plugs', () => {
   const plug = {
-    device_id: 'plug-110', device_type: 'SMART.TAPOPLUG', device_model: 'P110M',
+    device_id: 'plug-110', device_type: 'SMART.TAPOPLUG', device_model: 'P110M', owner: 'A1B2C3D4',
     mgt_encrypt_schm: { encrypt_type: 'KLAP', http_port: 80 },
   };
   const found = parseTapo(packet(plug), '192.168.1.20');
   assert.equal(found.id, 'plug-110');
   assert.equal(found.model, 'P110M');
   assert.equal(found.protocol, 'klap');
-  assert.equal(found.owner, '');
+  assert.equal(found.owner, 'A1B2C3D4');
 
 });
