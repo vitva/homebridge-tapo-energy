@@ -7,19 +7,20 @@ const os = require('node:os');
 const path = require('node:path');
 const { TapoEnergyPlatform } = require('../platform');
 const { normalizeDevicePreferences } = require('../lib/device-preferences');
+const { ContactAccessory } = require('../accessories/hub-devices');
 
 function fakeHap() {
   const Service = Object.fromEntries([
-    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan', 'Fanv2', 'GarageDoorOpener',
+    'AccessoryInformation', 'Switch', 'WindowCovering', 'Outlet', 'Lightbulb', 'Fan', 'Fanv2', 'GarageDoorOpener', 'ContactSensor', 'BatteryService',
   ].map(name => [name, { name }]));
   const Characteristic = Object.fromEntries([
     'Manufacturer', 'Model', 'SerialNumber', 'FirmwareRevision', 'On',
-    'CurrentPosition', 'TargetPosition', 'PositionState', 'HoldPosition', 'ObstructionDetected', 'CurrentDoorState', 'TargetDoorState',
+    'CurrentPosition', 'TargetPosition', 'PositionState', 'HoldPosition', 'ObstructionDetected', 'CurrentDoorState', 'TargetDoorState', 'ContactSensorState', 'BatteryLevel', 'StatusLowBattery', 'ChargingState',
   ].map(name => [name, { name }]));
   Object.assign(Characteristic.PositionState, { DECREASING: 0, INCREASING: 1, STOPPED: 2 });
   Object.assign(Characteristic.CurrentDoorState, { OPEN: 0, CLOSED: 1, OPENING: 2, CLOSING: 3 });
   Object.assign(Characteristic.TargetDoorState, { OPEN: 0, CLOSED: 1 });
-  const Categories = { SWITCH: 1, WINDOW_COVERING: 2, OUTLET: 3, LIGHTBULB: 4, FAN: 5, GARAGE_DOOR_OPENER: 6 };
+  const Categories = { SWITCH: 1, WINDOW_COVERING: 2, OUTLET: 3, LIGHTBULB: 4, FAN: 5, GARAGE_DOOR_OPENER: 6, SENSOR: 7 };
   class FakeService {
     constructor(type, name, subtype) { this.type = type; this.name = name; this.subtype = subtype; this.chars = new Map(); }
     getCharacteristic(type) {
@@ -34,6 +35,7 @@ function fakeHap() {
     removeCharacteristic(type) { this.chars.delete(type); }
     testCharacteristic(type) { return this.chars.has(type); }
   }
+  class FakeHapStatusError extends Error { constructor(status) { super('HAP status ' + status); this.status = status; } }
   class FakeAccessory {
     constructor(displayName, UUID, category) {
       this.displayName = displayName; this.UUID = UUID; this.category = category;
@@ -43,7 +45,7 @@ function fakeHap() {
     addService(type, name, subtype) { const s = new FakeService(type, name, subtype); this.services.push(s); return s; }
     removeService(service) { this.services = this.services.filter(s => s !== service); }
   }
-  return { Service, Characteristic, Categories, FakeAccessory };
+  return { Service, Characteristic, Categories, FakeAccessory, HapStatusError: FakeHapStatusError, HAPStatus: { SERVICE_COMMUNICATION_FAILURE: -70402 } };
 }
 
 function makePlatform(t) {
@@ -235,4 +237,26 @@ test('S110E garage mode requires a live T110 sensor and never double-presses the
   garage.sensorChanged();
   assert.equal(garage.now(), hap.Characteristic.CurrentDoorState.CLOSED);
   garage.stop();
+});
+
+test('H100 contact sensor clears stale state when a complete child record omits its reading', async t => {
+  const { platform, api, hap } = makePlatform(t);
+  let garageUpdates = 0;
+  platform.garages.set('t110-contact', { sensorChanged: () => { garageUpdates++; } });
+  const accessory = new api.platformAccessory('Door contact', 'uuid:t110-contact', hap.Categories.SENSOR);
+  const handler = new ContactAccessory(platform, accessory, { id: 'h100' }, {
+    device_id: 't110-contact', open: true, battery_level: 80,
+  });
+  handler.updateChild({ device_id: 't110-contact', open: true, battery_level: 80 });
+  const characteristic = handler.svc.getCharacteristic(hap.Characteristic.ContactSensorState);
+  assert.equal(characteristic.get(), 1);
+
+  handler.updateChild({ device_id: 't110-contact', status: 'online' });
+  assert.throws(() => characteristic.get(), error => error.status === hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+  assert.equal(handler.state.battery, undefined);
+  assert.equal(garageUpdates, 2, 'the linked garage door must also become unknown');
+
+  handler.onEvent({ type: 'state', state: { open: false } });
+  assert.equal(characteristic.get(), 0);
+  assert.equal(garageUpdates, 3);
 });
