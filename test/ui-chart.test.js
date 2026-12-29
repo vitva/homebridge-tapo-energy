@@ -211,7 +211,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
   assert.ok(html.includes('#chart .axis-label.is-week-boundary{fill:var(--tapo-chart-boundary)!important;font-weight:700}'));
   assert.ok(html.includes('#chart .axis-label.is-month-boundary{fill:var(--tapo-chart-month-boundary)!important;font-weight:700}'));
   assert.ok(html.includes("viewport.dataset.timeZone = chartTimeZone || '';"));
-  assert.ok(html.includes("title.textContent = new Date(point.at).toLocaleString('ru-RU', timeZoneOptions)"));
+  assert.ok(html.includes("title.textContent = new Date(point.at).toLocaleString(uiLocale, timeZoneOptions)"));
   assert.ok(html.includes("window.TapoChartLayout.formatAxisLabel(date, result.range, timeZoneOptions, previousDate, new Date(point.endAt))"));
   assert.ok(!html.includes("label.setAttribute('y', height - 31);"));
 });
