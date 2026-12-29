@@ -39,7 +39,7 @@ function fnv1a(value) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-test('maintenance controls remain present and chart navigation is wired', () => {
+test('maintenance controls remain present and chart auto-positioning is wired', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
   assert.match(html, /id="reset-accumulation"/);
   assert.match(html, /id="clear-history"/);
@@ -56,7 +56,9 @@ test('maintenance controls remain present and chart navigation is wired', () => 
   assert.match(extractFunction(html, 'refreshHistory'), /jumpToLatest/);
   assert.match(html, /id="chart-viewport"/);
   assert.match(html, /scrollLeft/);
-  assert.match(html, /chart-latest/);
+  assert.match(extractFunction(html, 'renderChart'), /wasAtLatest/);
+  assert.match(extractFunction(html, 'renderChart'), /viewport\.scrollLeft = viewport\.scrollWidth/);
+  assert.doesNotMatch(html, /chart-latest|К последним данным/);
 });
 
 test('server history endpoint reads the release CSV archive and export uses formatted CSV helper', () => {
