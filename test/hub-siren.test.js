@@ -298,3 +298,21 @@ test('H100 siren recognizes a retrigger after one delayed pre-stop snapshot', as
     handler.stop();
   }
 });
+
+
+test('stopped H100 automation switch rejects writes as No Response', async () => {
+  const { handler, platform } = makeHarness('alarm', { getInfo: async () => ({ in_alarm: false }) });
+  const switchServices = new Map();
+  const switchAccessory = {
+    displayName: 'H100 Siren Switch', context: {},
+    getService(type) { return switchServices.get(type); },
+    addService(type) { const svc = service(); switchServices.set(type, svc); return svc; },
+    removeService(type) { switchServices.delete(type); },
+  };
+  const automation = new HubAlarmSwitchAccessory(platform, switchAccessory, handler);
+  const on = switchServices.get('Switch').getCharacteristic('On');
+  automation.stop();
+  await assert.rejects(on.setHandler(true), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+  assert.equal(handler.automationSwitchHandler, null);
+  handler.stop();
+});
