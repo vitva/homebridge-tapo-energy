@@ -177,6 +177,7 @@ class HubAlarmAccessory extends BaseAccessory {
     this.mode = mode;
     this.stopped = false;
     this.alarmAcknowledged = accessory.context.alarmAcknowledged === true;
+    this.staleActiveReads = 0;
     this.lastAlarmState = undefined;
     this.pollFailures = 0;
     this.automationSwitchHandler = null;
@@ -234,8 +235,10 @@ class HubAlarmAccessory extends BaseAccessory {
       throw this.commFailure();
     }
     this.alarmAcknowledged = !on;
+    this.staleActiveReads = on ? 0 : 1;
     this.persistAcknowledgement();
     this.state.alarmActive = on;
+    if (!on) this.lastAlarmState = false;
     if (this.mode === 'switch') {
       this.state.on = on;
       this.svc.updateCharacteristic(this.hap.Characteristic.On, on);
@@ -273,9 +276,21 @@ class HubAlarmAccessory extends BaseAccessory {
   update(info) {
     if (typeof info?.in_alarm !== 'boolean') return;
     const active = info.in_alarm;
-    if (active === false && this.alarmAcknowledged) {
-      this.alarmAcknowledged = false;
-      this.persistAcknowledgement();
+    if (active === false) {
+      this.staleActiveReads = 0;
+      if (this.alarmAcknowledged) {
+        this.alarmAcknowledged = false;
+        this.persistAcknowledgement();
+      }
+    } else if (this.alarmAcknowledged) {
+      // A stop command can be followed by one delayed pre-stop H100 snapshot.
+      // Ignore that single stale read, but allow a subsequent active reading
+      // to represent a genuinely retriggered siren even without an observed clear.
+      if (this.staleActiveReads > 0) this.staleActiveReads--;
+      else {
+        this.alarmAcknowledged = false;
+        this.persistAcknowledgement();
+      }
     }
     this.state.alarmActive = active;
     if (this.mode === 'switch') {
