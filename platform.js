@@ -845,6 +845,7 @@ class TapoEnergyPlatform {
       const handler = this.homeHandlers.get(dev.id);
       if (handler) { handler.setReachable(true); handler.update(info); }
     } catch (e) {
+      if (e.code === 'LOGIN_CHANGED') this.lastDiscoveryAt = 0;
       dev.lastError = e.message;
       const handler = this.homeHandlers.get(dev.id);
       if (handler) handler.setReachable(false);
