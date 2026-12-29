@@ -197,6 +197,45 @@ test('S112 switches change to one calibrated WindowCovering only after the new m
   assert.ok(registered.some(a => a.UUID === 'uuid:s112-motor'));
 });
 
+
+test('S112 roller mode supports uncalibrated end stops, hold-to-stop and calibrated positions', async t => {
+  const { platform, hap } = makePlatform(t);
+  const { parent, calls } = s112Parent();
+  parent.info.device_mode = 'motor';
+  const motor = {
+    device_id: 's112-blind', nickname: 'Blind', category: 'plug.relaymodel.sub-motor',
+    position: 1, current_pos: 0, target_pos: 0, motor_status: 'pause',
+    full_action_time: 0, max_action_time: 30, motor_stuck: 0,
+  };
+  await platform.setupRelayBox(parent, parent.info, Object.assign([motor], { complete: true }));
+  const blind = platform.homeHandlers.get(motor.device_id);
+  assert.ok(blind);
+
+  const target = blind.svc.getCharacteristic(hap.Characteristic.TargetPosition);
+  await target.set(70);
+  assert.ok(calls.some(c => c.id === motor.device_id && c.requests[0].params.motor_status === 'open'),
+    'without calibration, an intermediate target must map to a full end stop');
+  assert.equal(blind.state.target, 100);
+
+  await blind.svc.getCharacteristic(hap.Characteristic.HoldPosition).set(true);
+  assert.ok(calls.some(c => c.id === motor.device_id && c.requests[0].params.motor_status === 'pause'),
+    'HoldPosition must send the Tapo pause command');
+  assert.equal(blind.state.position, 50, 'an uncalibrated stop between ends is represented as an unknown midpoint');
+  assert.equal(blind.positionState(), hap.Characteristic.PositionState.STOPPED);
+
+  blind.update({ ...motor, full_action_time: 20000, motor_status: 'open', current_pos: 20, target_pos: 70, motor_stuck: 1 });
+  assert.equal(blind.state.position, 20);
+  assert.equal(blind.state.target, 70);
+  assert.equal(blind.positionState(), hap.Characteristic.PositionState.INCREASING);
+  assert.equal(blind.state.stuck, true);
+
+  blind.update({ ...motor, full_action_time: 20000, motor_status: 'pause', current_pos: 70, target_pos: 70, motor_stuck: 0 });
+  assert.equal(blind.state.position, 70);
+  assert.equal(blind.state.target, 70);
+  assert.equal(blind.positionState(), hap.Characteristic.PositionState.STOPPED);
+  assert.equal(blind.state.stuck, false);
+});
+
 test('S110E garage mode requires a live T110 sensor and never double-presses the opener', async t => {
   const { platform, registered, hap } = makePlatform(t);
   platform.devicePreferences = normalizeDevicePreferences([{ id: 's110e', garageSensorId: 't110-contact' }]);
