@@ -12,17 +12,23 @@ class HubSensorAccessory extends BaseAccessory {
   constructor(platform, accessory, hub, child) {
     super(platform, accessory, hub);
     this.childId = child.device_id;
+    this.lastChild = { ...child };
     this.batterySvc = battery(this);
   }
 
   updateChild(child) {
+    this.lastChild = { ...child };
+    this.state = {};
     updateBattery(this, child);
     this.read(child);
   }
 
   onEvent(event) {
     if (event.type !== 'state') return;
-    this.read(event.state || {});
+    this.lastChild = { ...this.lastChild, ...(event.state || {}) };
+    this.state = {};
+    updateBattery(this, this.lastChild);
+    this.read(this.lastChild);
   }
 
   show(service, characteristic, key) {
@@ -51,8 +57,8 @@ class ContactAccessory extends HubSensorAccessory {
   read(child) {
     if (typeof child.open === 'boolean') {
       this.set(this.svc, this.hap.Characteristic.ContactSensorState, 'contact', child.open ? 1 : 0);
-      this.platform.garages?.get(this.childId)?.sensorChanged();
     }
+    this.platform.garages?.get(this.childId)?.sensorChanged();
   }
 }
 
