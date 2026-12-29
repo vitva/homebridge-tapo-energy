@@ -41,6 +41,10 @@ function makeHarness(mode, { getInfo = async () => ({ in_alarm: false }), soundA
     api: {
       hap: {
         Service: { Switch: 'Switch', SecuritySystem: 'SecuritySystem', AccessoryInformation: 'AccessoryInformation' },
+        HapStatusError: class HapStatusError extends Error {
+          constructor(status) { super(status); this.status = status; }
+        },
+        HAPStatus: { SERVICE_COMMUNICATION_FAILURE: 'SERVICE_COMMUNICATION_FAILURE' },
         Characteristic: {
           On: 'On',
           SecuritySystemCurrentState: { AWAY_ARM: 1, ALARM_TRIGGERED: 4 },
@@ -216,8 +220,7 @@ test('H100 siren treats a response without in_alarm as unavailable and recovers'
 
     await handler.pollAlarmState();
     assert.equal(handler.reachable, false);
-    assert.equal(on.getHandler(), undefined); // the accessory getter must not expose stale state
-    assert.throws(() => on.getHandler(), /SERVICE_COMMUNICATION_FAILURE/);
+    assert.throws(() => on.getHandler(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
 
     response = { in_alarm: false };
     await handler.pollAlarmState();
