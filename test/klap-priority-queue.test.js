@@ -41,3 +41,42 @@ test('same-priority KLAP requests preserve FIFO order', async () => {
   ]);
   assert.deepEqual(started, ['read-1', 'read-2', 'read-3']);
 });
+
+
+test('continues draining the KLAP queue after one request fails', async () => {
+  const transport = new KlapTransport({ host: '127.0.0.1', accounts: [] });
+  const started = [];
+  transport._send = async request => {
+    started.push(request.method);
+    if (request.method === 'broken-read') throw new Error('simulated transport failure');
+    return { error_code: 0, result: { method: request.method } };
+  };
+
+  const failed = transport.send({ method: 'broken-read' });
+  const control = transport.send({ method: 'set_device_info' }, { priority: 'control' });
+  const background = transport.send({ method: 'next-background-read' });
+
+  await assert.rejects(failed, /simulated transport failure/);
+  const [controlResult, backgroundResult] = await Promise.all([control, background]);
+  assert.equal(controlResult.result.method, 'set_device_info');
+  assert.equal(backgroundResult.result.method, 'next-background-read');
+  assert.deepEqual(started, ['broken-read', 'set_device_info', 'next-background-read']);
+});
+
+test('preserves FIFO order among control writes while they jump ahead of background reads', async () => {
+  const transport = new KlapTransport({ host: '127.0.0.1', accounts: [] });
+  const started = [];
+  transport._send = async request => {
+    started.push(request.method);
+    return { error_code: 0 };
+  };
+
+  await Promise.all([
+    transport.send({ method: 'background-1' }),
+    transport.send({ method: 'control-1' }, { priority: 'control' }),
+    transport.send({ method: 'background-2' }),
+    transport.send({ method: 'control-2' }, { priority: 'control' }),
+  ]);
+
+  assert.deepEqual(started, ['control-1', 'control-2', 'background-1', 'background-2']);
+});
