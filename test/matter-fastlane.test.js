@@ -31,6 +31,22 @@ test('Matter loader selects ESM import conditions from nested exports', () => {
   assert.equal(pickImport(null), null);
 });
 
+test('Fast Lane writes restart state as a complete atomic snapshot', t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-atomic-state-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {} } });
+  lane.saved.receivers.push('AABBCC');
+  lane.status = { state: 'running', paired: true, hubs: [{ nodeId: '123' }] };
+
+  lane.writeState();
+
+  const state = JSON.parse(fs.readFileSync(lane.stateFile, 'utf8'));
+  assert.deepEqual(state.receivers, ['AABBCC']);
+  assert.equal(state.status.paired, true);
+  assert.deepEqual(state.status.hubs, [{ nodeId: '123' }]);
+  assert.equal(fs.existsSync(`${lane.stateFile}.tmp`), false, 'temporary snapshot is renamed away');
+});
+
 test('Fast Lane persists paired status from commissioned Matter peers', t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-status-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
