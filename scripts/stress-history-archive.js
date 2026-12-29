@@ -34,7 +34,9 @@ async function main() {
     console.log(`Generating ${ROWS.toLocaleString('en-US')} CSV rows across ${DEVICES} devices...`);
     await writeLargeArchive(file);
     const bytes = fs.statSync(file).size;
-    const now = Date.parse('2026-12-01T00:00:00.000Z');
+    // Keep "now" close enough to the final generated sample for the 24-hour
+    // query window to contain data (the archive spans about 58 days).
+    const now = Date.parse('2026-11-28T12:00:00.000Z');
     const archive = new HistoryArchive({ retentionDays: 400 });
 
     const started = Date.now();
