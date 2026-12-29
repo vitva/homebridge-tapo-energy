@@ -43,20 +43,20 @@ test('plug does not fabricate off or not-in-use when device_on is absent', () =>
   const handler = fixture();
   const on = handler.svc.getCharacteristic('On');
   const inUse = handler.svc.getCharacteristic('OutletInUse');
-  assert.throws(() => on.getter(), /HAP status/);
-  assert.throws(() => inUse.getter(), /HAP status/);
+  assert.throws(() => on.getter(), /-70402/);
+  assert.throws(() => inUse.getter(), /-70402/);
   handler.update({ device_on: true });
   assert.equal(on.getter(), true);
   assert.equal(inUse.getter(), true);
   handler.update({ nickname: 'missing state' });
-  assert.throws(() => on.getter(), /HAP status/);
-  assert.throws(() => inUse.getter(), /HAP status/);
+  assert.throws(() => on.getter(), /-70402/);
+  assert.throws(() => inUse.getter(), /-70402/);
 });
 
 test('failed plug command does not publish the requested state', async () => {
   const handler = fixture();
   handler.update({ device_on: false });
   handler.device.setInfo = async () => { throw new Error('device offline'); };
-  await assert.rejects(handler.svc.getCharacteristic('On').setter(true), /HAP status/);
+  await assert.rejects(handler.svc.getCharacteristic('On').setter(true), /-70402/);
   assert.equal(handler.readOn(), false);
 });
