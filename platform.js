@@ -659,6 +659,22 @@ class TapoEnergyPlatform {
     // are combined for the account-level meter shown in Apple Home.
     // Match Evergy: each account owns a stable, account-scoped Matter meter identity.
     const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${this.utilityAccount.account.id}:matter:ElectricalMeter`);
+    const matterEnergyMode = this.config.matterEnergyMode === 'individual' ? 'individual' : 'account';
+    const publishEnergy = this.config.publishEnergy !== false;
+    const publishAccountEnergy = publishEnergy && matterEnergyMode === 'account';
+    const meterPublicationMode = publishAccountEnergy ? 'account-energy' : 'power-only';
+    const restoredMeter = this.matterRestored.get(uuid);
+    const previousMeterMode = this.lastMatterValues.get(uuid)?.publicationMode ||
+      restoredMeter?.context?.matterEnergyPublicationMode ||
+      (this.config.publishEnergy === false ? 'power-only' : 'account-energy');
+    // Matter feature maps are fixed when an endpoint is commissioned. Recreate
+    // the same account endpoint when its cumulative-energy feature is toggled.
+    if ((this.matterRegistered.has(uuid) || restoredMeter) && previousMeterMode !== meterPublicationMode) {
+      await matter.unregisterPlatformAccessories(PLUGIN, PLATFORM, [restoredMeter || { UUID: uuid }]);
+      this.matterRestored.delete(uuid);
+      this.matterRegistered.delete(uuid);
+      this.lastMatterValues.delete(uuid);
+    }
     const counters = [...this.store.counters.values()];
     const hasEnergy = counters.some(counter => counter.started && Number.isFinite(counter.totalWh));
     const totalWh = counters.reduce((sum, counter) =>
@@ -681,9 +697,6 @@ class TapoEnergyPlatform {
     const powerComplete = powerDevices.length > 0 && liveReadings.length === powerDevices.length;
     const activePowerW = liveReadings.reduce((sum, reading) => sum + reading.watts, 0);
     const publishPower = this.config.publishPower !== false;
-    const publishEnergy = this.config.publishEnergy !== false;
-    const matterEnergyMode = this.config.matterEnergyMode === 'individual' ? 'individual' : 'account';
-    const publishAccountEnergy = publishEnergy && matterEnergyMode === 'account';
     const canPublishPower = publishPower && powerComplete;
     const canPublishAccountEnergy = publishAccountEnergy && hasEnergy;
 
@@ -746,6 +759,7 @@ class TapoEnergyPlatform {
               createdAt: this.utilityAccount.account.createdAt,
               authentication: this.utilityAccount.account.authentication,
             },
+            matterEnergyPublicationMode: meterPublicationMode,
             electricityMeter: {
               id: this.utilityAccount.meter.id,
               accountId: this.utilityAccount.meter.accountId,
@@ -762,9 +776,9 @@ class TapoEnergyPlatform {
           this.matterRestored.delete(uuid);
           if (canPublishAccountEnergy) {
             await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
-            this.lastMatterValues.set(uuid, { energy: energy.cumulativeEnergyImported.energy, endTimestamp: energy.cumulativeEnergyImported.endTimestamp, power: power.activePower });
+            this.lastMatterValues.set(uuid, { energy: energy.cumulativeEnergyImported.energy, endTimestamp: energy.cumulativeEnergyImported.endTimestamp, power: power.activePower, publicationMode: meterPublicationMode });
           } else {
-            this.lastMatterValues.set(uuid, { energy: null, power: power.activePower });
+            this.lastMatterValues.set(uuid, { energy: null, power: power.activePower, publicationMode: meterPublicationMode });
           }
           await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
         } else {
@@ -772,6 +786,7 @@ class TapoEnergyPlatform {
             energy: canPublishAccountEnergy ? energy.cumulativeEnergyImported.energy : null,
             endTimestamp: canPublishAccountEnergy ? energy.cumulativeEnergyImported.endTimestamp : null,
             power: power.activePower,
+            publicationMode: meterPublicationMode,
           });
           this.log.info(`Registered virtual Matter electricity account: ${accessory.displayName}`);
         }
@@ -796,6 +811,7 @@ class TapoEnergyPlatform {
           energy: canPublishAccountEnergy ? energy.cumulativeEnergyImported.energy : previous.energy ?? null,
           endTimestamp: canPublishAccountEnergy ? energy.cumulativeEnergyImported.endTimestamp : previous.endTimestamp ?? null,
           power: power.activePower,
+          publicationMode: meterPublicationMode,
         });
       }
     }
@@ -804,7 +820,7 @@ class TapoEnergyPlatform {
     // as an ElectricalSensor with its own stable UUID. This is deliberately
     // separate from the production ElectricalMeter so Apple Home can compare
     // the two Matter device types without changing the existing meter.
-    const sensorUuid = this.api.hap.uuid.generate(`${PLUGIN}:electric-account:matter:ElectricalSensor:test`);
+    const sensorUuid = this.api.hap.uuid.generate(`${PLUGIN}:electric-account:matter:ElectricalSensor:test:${meterPublicationMode}`);
     const sensorType = matter.deviceTypes?.ElectricalSensor;
     const hasExistingSensor = this.matterRestored.has(sensorUuid) || this.matterRegistered.has(sensorUuid);
     // This comparison accessory is enabled by default for the beta experiment.
@@ -845,7 +861,7 @@ class TapoEnergyPlatform {
           manufacturer: this.config.companyName || 'Tapo Energy',
           model: 'ElectricalSensor comparison test',
           serialNumber: 'TAPO-ENERGY-SENSOR-TEST',
-          context: { virtualMeter: true, experimental: true, source: 'local-tapo-klap' },
+          context: { virtualMeter: true, experimental: true, source: 'local-tapo-klap', matterEnergyPublicationMode: meterPublicationMode },
           clusters: sensorClusters,
         };
         await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
