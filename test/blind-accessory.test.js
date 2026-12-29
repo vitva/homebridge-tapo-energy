@@ -65,6 +65,10 @@ test('S112 blind publishes calibrated position, target, direction and obstructio
   handler.update({ ...calibratedOpen, current_pos: undefined });
   assert.throws(() => get('CurrentPosition')(), failure);
   assert.equal(get('TargetPosition')(), 80, 'a valid target remains available independently');
+  const before = handler.device.setInfo;
+  assert.equal(typeof before, 'function');
+  assert.equal(handler.moving, true);
+  assert.throws(() => handler.command(55), failure, 'a calibrated move needs a confirmed current position');
 
   handler.update({ ...calibratedOpen, motor_stuck: undefined });
   assert.throws(() => get('ObstructionDetected')(), failure);
