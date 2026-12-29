@@ -665,7 +665,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const range = $('period').value;
       const deviceId = $('device-filter').value;
       const chunks = [];
-      let offset = 0, exportAt = null;
+      let offset = 0, exportAt = null, archiveEndOffset = null;
       let filename = 'tapo-energy-history.csv', done = false, pages = 0;
       // Keep each Homebridge UI response small; long archives can exceed
       // mobile clients' practical limit for a single JSON response.
