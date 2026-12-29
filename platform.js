@@ -388,6 +388,7 @@ class TapoEnergyPlatform {
     }
   }
   setupHubAlarm(hub, info = hub.info || {}) {
+    if (!this.api.hap?.Categories || !this.api.platformAccessory) return;
     const preference = this.devicePreference(hub.id);
     const mode = preference.entity;
     const existing = this.hubAlarmHandlers.get(hub.id);
