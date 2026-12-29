@@ -10,7 +10,7 @@ class SimpleAccessory extends BaseAccessory {
     if (entity === 'fan') {
       this.svc = this.service(Service.Fan, accessory.displayName);
       this.svc.getCharacteristic(Characteristic.On)
-        .onGet(() => this.value(Boolean(this.state.on)))
+        .onGet(() => this.value(this.state.on))
         .onSet(value => this.setOn(Boolean(value)));
     } else if (entity === 'switch') {
       this.svc = this.service(Service.Switch, accessory.displayName);
@@ -20,10 +20,10 @@ class SimpleAccessory extends BaseAccessory {
     } else if (entity === 'valve') {
       this.svc = this.service(Service.Valve, accessory.displayName);
       this.svc.getCharacteristic(Characteristic.Active)
-        .onGet(() => this.value(this.state.on ? Characteristic.Active.ACTIVE : Characteristic.Active.INACTIVE))
+        .onGet(() => this.value(typeof this.state.on === 'boolean' ? (this.state.on ? Characteristic.Active.ACTIVE : Characteristic.Active.INACTIVE) : undefined))
         .onSet(value => this.setOn(value === Characteristic.Active.ACTIVE || Boolean(value)));
       this.svc.getCharacteristic(Characteristic.InUse)
-        .onGet(() => this.value(this.state.on ? Characteristic.InUse.IN_USE : Characteristic.InUse.NOT_IN_USE));
+        .onGet(() => this.value(typeof this.state.on === 'boolean' ? (this.state.on ? Characteristic.InUse.IN_USE : Characteristic.InUse.NOT_IN_USE) : undefined));
       this.svc.getCharacteristic(Characteristic.ValveType)
         .onGet(() => Characteristic.ValveType.GENERIC_VALVE);
     } else {
@@ -50,7 +50,11 @@ class SimpleAccessory extends BaseAccessory {
   }
 
   update(info) {
-    this.state.on = Boolean(info.device_on);
+    if (typeof info.device_on !== 'boolean') {
+      this.state.on = undefined;
+      return;
+    }
+    this.state.on = info.device_on;
     if (this.entity === 'valve') {
       const C = this.hap.Characteristic;
       this.svc.updateCharacteristic(C.Active, this.state.on ? C.Active.ACTIVE : C.Active.INACTIVE);
