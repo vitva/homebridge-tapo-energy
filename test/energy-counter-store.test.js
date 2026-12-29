@@ -123,3 +123,74 @@ test('retains the newest 5000 JSON samples while CSV remains a full append-only 
     assert.equal(csv.length, 5003); // header plus every sample
   });
 });
+
+
+test('recovers the latest cumulative counter from the append-only CSV when JSON state is damaged', () => {
+  withDirectory(directory => {
+    const store = new EnergyStore(directory);
+    const counter = store.counter('plug-recovery');
+    counter.update({ todayWh: 20, monthWh: 500 }, new Date('2026-12-24T10:00:00.000Z'));
+    store.record('plug-recovery', { watts: 300, todayWh: 20, monthWh: 500 }, 500);
+    counter.update({ todayWh: 24, monthWh: 504 }, new Date('2026-12-24T11:00:00.000Z'));
+    store.record('plug-recovery', { watts: 320, todayWh: 24, monthWh: 504 }, 504);
+    store.save(true);
+
+    fs.writeFileSync(path.join(directory, 'energy.json'), '{ damaged json');
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.counter('plug-recovery').totalWh, 504);
+    assert.equal(restored.counter('plug-recovery').started, true);
+    assert.equal(restored.counter('plug-recovery').lastMonth, 504);
+    const csv = fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8');
+    assert.match(csv, /"plug-recovery","320"/);
+  });
+});
+
+test('recovers a sample appended to CSV when Homebridge stops before the next JSON save', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-crash-recovery-'));
+  try {
+    const first = new EnergyStore(directory);
+    const counter = first.counter('plug-crash');
+    counter.update({ todayWh: 10, monthWh: 100 }, new Date('2026-12-24T10:00:00.000Z'));
+    first.record('plug-crash', { watts: 100, todayWh: 10, monthWh: 100 }, 100);
+    first.save(true);
+
+    await new Promise(resolve => setTimeout(resolve, 5));
+    counter.update({ todayWh: 13, monthWh: 103 }, new Date('2026-12-24T11:00:00.000Z'));
+    first.record('plug-crash', { watts: 130, todayWh: 13, monthWh: 103 }, 103);
+    // Deliberately skip first.save(true): CSV is ahead of the persisted JSON state.
+
+    const restored = new EnergyStore(directory);
+    assert.equal(restored.counter('plug-crash').totalWh, 103);
+    assert.equal(restored.counter('plug-crash').lastMonth, 103);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('repairs a truncated CSV tail from the last persisted JSON sample without losing earlier rows', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-tail-recovery-'));
+  try {
+    const store = new EnergyStore(directory);
+    const counter = store.counter('plug-tail');
+    counter.update({ todayWh: 10, monthWh: 100 }, new Date('2026-12-24T10:00:00.000Z'));
+    store.record('plug-tail', { watts: 100, todayWh: 10, monthWh: 100 }, 100);
+    store.save(true);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    counter.update({ todayWh: 12, monthWh: 102 }, new Date('2026-12-24T11:00:00.000Z'));
+    store.record('plug-tail', { watts: 120, todayWh: 12, monthWh: 102 }, 102);
+    store.save(true);
+
+    const archive = path.join(directory, 'energy-history.csv');
+    const lines = fs.readFileSync(archive, 'utf8').trimEnd().split('\n');
+    fs.writeFileSync(archive, lines.slice(0, -1).join('\n') + '\n' + '"2026-12-24T11:00:00.000Z","plug-tail","120","230');
+
+    const restored = new EnergyStore(directory);
+    const repaired = fs.readFileSync(archive, 'utf8');
+    assert.equal(repaired.trimEnd().split('\n').length, 3);
+    assert.match(repaired, /"plug-tail","100"/);
+    assert.match(repaired, /"plug-tail","120","","12","102","102",""/);
+    assert.equal(restored.counter('plug-tail').totalWh, 102);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

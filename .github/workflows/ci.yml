@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'fix/settings-form-render', 'beta/**', 'fix/chart-x-labels-below-bars-beta24']
+    branches: [main, 'fix/settings-form-render', 'fix/archive-index-export-beta101-verify', 'beta/**', 'release/**', 'fix/chart-x-labels-below-bars-beta24']
   pull_request:
     branches: [main, 'beta/**']
 
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [22, 24, 26]
+        node-version: ['22.20.0', 24, 26]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,3 +51,15 @@ jobs:
           path: artifacts/*.tgz
           if-no-files-found: error
           retention-days: 14
+
+  archive-stress:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: npm install --ignore-scripts
+      - name: Stress-test append-only archive with more than 1.5 million rows
+        run: node scripts/stress-history-archive.js

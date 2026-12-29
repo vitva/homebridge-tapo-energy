@@ -245,3 +245,33 @@ test('half-year baseline excludes late-added devices and baselines before the se
   assert.equal(result.energyWh, 0);
   assert.equal(result.baselineWh, 0);
 });
+
+test('indexed CSV segments preserve partial calendar-boundary filtering and interval precedence', () => {
+  const localNow = Date.parse('2026-12-25T12:00:00.000Z');
+  const startAt = require('../lib/history-chart').getRangeStartAt(localNow, 'month', 'Asia/Kathmandu');
+  const before = iso(startAt - 5 * 60 * 1000);
+  const after = iso(startAt + 5 * 60 * 1000);
+  const result = mergeHistorySources([], [{
+    deviceId: 'plug', start: before, end: after, wh: 6,
+  }], {
+    range: 'month', now: localNow, timeZone: 'Asia/Kathmandu',
+    archiveSegments: [
+      { deviceId: 'plug', start: before, end: before, wh: 100 },
+      { deviceId: 'plug', start: after, end: after, wh: 10 },
+    ],
+  });
+  assert.equal(result.energyWh, 6);
+  assert.equal(result.deviceEnergyWh.plug, 6);
+});
+
+test('annual chart filters indexed account baselines by selected device', () => {
+  const result = mergeHistorySources([], [], {
+    range: 'year', now, deviceId: 'selected',
+    baselines: [
+      { deviceId: 'selected', timestamp: '2026-12-01T10:00:00.000Z', totalWh: 1000, monthWh: 1000, accountOffsetWh: 0 },
+      { deviceId: 'other', timestamp: '2026-12-01T10:00:00.000Z', totalWh: 5000, monthWh: 5000, accountOffsetWh: 0 },
+    ],
+  });
+  assert.equal(result.energyWh, 1000);
+  assert.deepEqual(Object.keys(result.deviceEnergyWh), ['selected']);
+});
