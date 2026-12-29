@@ -26,8 +26,8 @@ test('creates a persistent utility, electricity account and meter registry witho
     assert.equal(first.meter.id, second.meter.id);
     assert.equal(first.meter.accountId, first.account.id);
     assert.equal(first.meter.type, 'electricity-meter');
-    assert.equal(first.meter.serialNumber, first.account.number);
-    assert.equal(first.meterIdentity.serialNumber, first.account.number);
+    assert.equal(first.meter.serialNumber, first.account.id);
+    assert.equal(first.meterIdentity.serialNumber, first.account.id);
 
     const saved = fs.readFileSync(path.join(directory, 'utility-account.json'), 'utf8');
     assert.ok(!saved.includes('owner@example.test'));
@@ -49,7 +49,7 @@ test('creates a persistent utility, electricity account and meter registry witho
   }
 });
 
-test('migrates the beta36 installation identity so the Matter serial remains unchanged', () => {
+test('migrates the beta36 installation identity into the account-scoped Matter serial', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-utility-migrate-'));
   try {
     fs.writeFileSync(path.join(directory, 'meter-identity.json'), JSON.stringify({
@@ -58,7 +58,7 @@ test('migrates the beta36 installation identity so the Matter serial remains unc
     const result = createUtilityAccount(directory);
     assert.equal(result.account.id, '123e4567-e89b-42d3-a456-426614174000');
     assert.equal(result.account.number, 'TAPO-123E4567E89B');
-    assert.equal(result.meterIdentity.serialNumber, 'TAPO-123E4567E89B');
+    assert.equal(result.meterIdentity.serialNumber, '123e4567-e89b-42d3-a456-426614174000');
     assert.equal(createUtilityAccount(directory).account.id, result.account.id);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
