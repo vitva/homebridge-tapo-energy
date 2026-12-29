@@ -3,28 +3,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
-const { mergeHistorySources, getRangeStartAt } = require('../lib/history-chart');
+const { mergeHistorySources } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 const { resolveTimeZone } = require('../lib/time-zone');
 const { HistoryArchive } = require('../lib/history-archive');
 
-function parseCsvLine(line) {
-  const values = [];
-  let value = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    if (char === '"') {
-      if (quoted && line[i + 1] === '"') { value += '"'; i++; }
-      else quoted = !quoted;
-    } else if (char === ',' && !quoted) {
-      values.push(value);
-      value = '';
-    } else value += char;
-  }
-  values.push(value);
-  return values;
-}
 
 (async () => {
   const { HomebridgePluginUiServer } = await import('@homebridge/plugin-ui-utils');
@@ -83,7 +66,6 @@ function parseCsvLine(line) {
       const now = Date.now();
       const timeZone = resolveTimeZone(this.readJson('dashboard.json')?.timeZone);
       const saved = this.readJson('energy.json');
-      const startAt = getRangeStartAt(now, range, timeZone);
       const file = path.join(this.directory, 'energy-history.csv');
       const archive = await this.historyArchive.read(file, now);
       const baselines = saved?.historyBaselineSuppressed === true ? [] : archive.baselines.map(item => ({
