@@ -223,6 +223,10 @@ class TapoEnergyPlatform {
       hub.name = hubInfo.nickname || hub.name || hub.model || 'Tapo hub';
       const children = await hub.getChildren();
       hub.children = children;
+      const currentChildIds = new Set(children.map(child => child.device_id));
+      for (const [childId, cached] of this.hubChildren) {
+        if (cached.hubId === hub.id && !currentChildIds.has(childId)) this.hubChildren.delete(childId);
+      }
       for (const child of children) {
         this.hubChildren.set(child.device_id, {
           ...child, id: child.device_id, hubId: hub.id,
@@ -332,6 +336,13 @@ class TapoEnergyPlatform {
     }
     const Categories = this.api.hap.Categories;
     for (const child of children) {
+      const pref = this.devicePreference(child.device_id);
+      if (pref.hidden) {
+        watcher.unwatch(child.device_id);
+        this.homeHandlers.delete(child.device_id);
+        this.unregisterHomeAccessory(child.device_id);
+        continue;
+      }
       const existing = this.homeHandlers.get(child.device_id);
       if (existing) {
         existing.setReachable(child.status !== 'offline');
@@ -339,13 +350,7 @@ class TapoEnergyPlatform {
         continue;
       }
       const detected = kindOf({ model: child.model, category: child.category, type: child.type });
-      const pref = this.devicePreference(child.device_id);
       const kind = pref.entity === 'auto' ? detected : pref.entity;
-      if (pref.hidden) {
-        watcher.unwatch(child.device_id);
-        this.unregisterHomeAccessory(child.device_id);
-        continue;
-      }
       const name = pref.name || child.nickname || child.model || 'Tapo child';
       let handler = null;
       if (kind === 'button') {
