@@ -14,7 +14,7 @@
       <div><h5 class="mb-1">История потребления</h5></div>
     </div>
     <div class="card mb-3"><div class="card-body">
-      <div id="chart-detail" class="chart-selection mb-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div><div id="chart-detail-samples" class="small text-muted mt-1">Нажмите на столбец графика.</div></div>
+      <div id="chart-detail" class="chart-selection mb-3" aria-live="polite"><div class="small text-muted mb-1">Выбранный интервал</div><div class="chart-selection-main"><span id="chart-detail-period">Выберите столбец, чтобы увидеть период.</span><strong id="chart-detail-energy">—</strong></div></div>
       <div id="chart-frame">
         <div id="chart-viewport" tabindex="0" role="region" aria-label="Прокручиваемый график истории потребления">
           <div id="chart" role="group" aria-label="Столбчатый график потребления энергии за выбранный период"></div>
@@ -105,7 +105,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #chart-detail{min-height:6.25rem;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
 :root{--tapo-selection-bg:#f8f9fa;--tapo-selection-border:#dee2e6;--tapo-selection-text:#212529}
 body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{--tapo-selection-bg:#2b2b2b;--tapo-selection-border:#50545a;--tapo-selection-text:#f1f3f5}
-.chart-selection{width:96%;margin-inline:auto;padding:.75rem 1rem;border:1px solid var(--tapo-selection-border);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
+.chart-selection{width:92%;margin-inline:auto;padding:.75rem 1rem;border:1px solid var(--tapo-selection-border);border-radius:.5rem;background:var(--tapo-selection-bg);color:var(--tapo-selection-text)}
 #dashboard>.row.g-3.mb-4 .card{background:var(--tapo-selection-bg);border-color:var(--tapo-selection-border)}
 .chart-selection .text-muted{color:var(--tapo-muted-text)!important}
 .chart-selection-main{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem .9rem}
@@ -274,7 +274,6 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const amount = point.energyWh === null ? 'нет данных' : kwh(point.energyWh);
       $('chart-detail-period').textContent = dateLabel;
       $('chart-detail-energy').textContent = amount;
-      $('chart-detail-samples').textContent = 'Записей в архиве за интервал: ' + fmt(point.sampleCount, 0);
       selectedValueLabel.textContent = values[index] === null ? 'Нет данных' :
         (values[index] >= 1000 ? kwh(values[index]) : fmt(values[index], 0) + ' Wh');
       const center = barCenterX(index);
@@ -408,7 +407,6 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     else {
       $('chart-detail-period').textContent = 'Нет записей в выбранном периоде';
       $('chart-detail-energy').textContent = '—';
-      $('chart-detail-samples').textContent = 'Выберите другой период или устройство.';
       selectedValueLabel.setAttribute('visibility', 'hidden');
     }
     if (jumpToLatest || wasAtLatest) {
