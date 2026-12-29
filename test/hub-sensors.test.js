@@ -74,3 +74,25 @@ test('H100 child sensors invalidate cached readings when a later response omits 
     assert.throws(getter, error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
   }
 });
+
+test('H100 battery characteristics stay unavailable when battery fields are missing', () => {
+  const { handler, Characteristic } = makeHarness(ContactAccessory, {});
+  const low = handler.batterySvc.getCharacteristic(Characteristic.StatusLowBattery);
+  const level = handler.batterySvc.getCharacteristic(Characteristic.BatteryLevel);
+  assert.throws(() => low.getter(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+  assert.throws(() => level.getter(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+
+  handler.updateChild({ device_id: 'child-1', open: false, at_low_battery: false });
+  assert.equal(low.getter(), 0);
+  assert.equal(level.getter(), 100, 'when only low-battery status exists, HomeKit level remains the documented estimate');
+
+  handler.updateChild({ device_id: 'child-1', open: true });
+  assert.throws(() => low.getter(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+  assert.throws(() => level.getter(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+
+  handler.updateChild({ device_id: 'child-1', open: false, at_low_battery: true, battery_percentage: 23 });
+  assert.equal(low.getter(), 1);
+  assert.equal(level.getter(), 23);
+  handler.updateChild({ device_id: 'child-1', open: false, at_low_battery: false, battery_percentage: 140 });
+  assert.equal(level.getter(), 100, 'out-of-range percentages are ignored in favour of the low-battery estimate');
+});
