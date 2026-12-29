@@ -141,6 +141,7 @@ class HubAlarmAccessory extends BaseAccessory {
     this.mode = mode;
     this.alarmAcknowledged = accessory.context.alarmAcknowledged === true;
     this.lastAlarmState = undefined;
+    this.pollFailures = 0;
     const { Service, Characteristic } = this.hap;
     if (mode === 'switch') {
       this.svc = this.service(Service.Switch, accessory.displayName);
@@ -239,8 +240,12 @@ class HubAlarmAccessory extends BaseAccessory {
     const poll = (async () => {
       try {
         const info = await this.device.getInfo();
+        this.pollFailures = 0;
+        this.setReachable(true);
         this.update(info);
       } catch (error) {
+        this.pollFailures++;
+        if (this.pollFailures >= 3) this.setReachable(false);
         this.log.debug(`[${this.name}] H100 alarm state poll failed: ${error.message}`);
       }
     })();
