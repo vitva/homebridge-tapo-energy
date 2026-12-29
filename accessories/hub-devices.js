@@ -228,8 +228,10 @@ class HubAlarmAccessory extends BaseAccessory {
   }
 
   async setSiren(on) {
+    if (this.stopped) throw this.commFailure();
     try {
       await this.device.soundAlarm(on);
+      if (this.stopped) throw this.commFailure();
     } catch (error) {
       this.log.warn(`[${this.name}] could not ${on ? 'start' : 'stop'} H100 siren: ${error.message}`);
       throw this.commFailure();
