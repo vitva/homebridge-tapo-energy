@@ -14,14 +14,14 @@ test('creates a persistent utility, electricity account and meter registry witho
     const second = createUtilityAccount(directory, config);
 
     assert.equal(first.utility.id, 'tapo-energy');
-    assert.equal(first.utility.authenticationType, 'local-klap');
-    assert.equal(first.utility.protocol, 'KLAP');
+    assert.equal(first.utility.authenticationType, 'local-tapo');
+    assert.equal(first.utility.protocol, 'KLAP/TPAP');
     assert.equal(first.account.id, second.account.id);
     assert.equal(first.account.number, second.account.number);
     assert.equal(first.account.label, 'House');
     assert.equal(first.account.type, 'residential-electricity');
     assert.equal(first.account.status, 'active');
-    assert.equal(first.account.authentication.method, 'tapo-local-klap');
+    assert.equal(first.account.authentication.method, 'tapo-local');
     assert.equal(first.account.authentication.scope, 'local-network');
     assert.equal(first.meter.id, second.meter.id);
     assert.equal(first.meter.accountId, first.account.id);
