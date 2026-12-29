@@ -142,7 +142,7 @@ class TapoEnergyPlatform {
         if (!rec || !rec.id || !rec.ip || rec.protocol !== 'klap' || isTapoHub(rec) || this.homeDevices.has(rec.id)) continue;
         const dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
         this.homeDevices.set(rec.id, dev);
-        if (dev.kind === 'plug') this.devices.set(rec.id, dev);
+        if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
       }
     } catch {}
   }
@@ -211,7 +211,7 @@ class TapoEnergyPlatform {
   async readHubChildren(hub) {
     try {
       if (typeof hub.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(hub.transport);
-      const hubInfo = await hub.getInfo();
+      const hubInfo = typeof hub.getInfo === 'function' ? await hub.getInfo() : {};
       hub.name = hubInfo.nickname || hub.name || hub.model || 'Tapo hub';
       const children = await hub.getChildren();
       hub.children = children;
@@ -269,6 +269,10 @@ class TapoEnergyPlatform {
     const detected = dev.kind || kindOf(dev.rec || dev);
     const kind = entity === 'auto' ? detected : entity;
     if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && ['auto', 'outlet'].includes(entity)) return;
+    if (!['plug', 'switch', 'bulb', 'lightbulb', 'outlet'].includes(kind)) {
+      this.log.debug(`${name} (${dev.model || detected}) has no HomeKit adapter for selected entity "${entity}".`);
+      return;
+    }
     const Categories = this.api.hap.Categories;
     const hkId = info.device_id || dev.id;
     const name = pref.name || dev.name || dev.model || 'Tapo device';
@@ -363,7 +367,7 @@ class TapoEnergyPlatform {
           dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
           this.homeDevices.set(rec.id, dev);
         } else { dev.update(rec); }
-        if (dev.kind === 'plug') this.devices.set(rec.id, dev);
+        if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
         else this.devices.delete(rec.id);
       }
       for (const dev of this.devices.values()) await this.readDevice(dev);
@@ -425,7 +429,7 @@ class TapoEnergyPlatform {
       dev.info = info;
       dev.name = info.nickname || dev.model || 'Tapo device';
       dev.kind = kindOf(dev.rec || dev);
-      if (!['plug'].includes(dev.kind)) {
+      if (!['plug', 'unknown'].includes(dev.kind)) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
         return;
       }
