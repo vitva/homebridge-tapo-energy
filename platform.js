@@ -414,6 +414,8 @@ class TapoEnergyPlatform {
     if (mode === 'switch') {
       const stale = accessory.getService(Service.SecuritySystem);
       if (stale) accessory.removeService(stale);
+      const staleAutomationSwitch = accessory.getServiceById?.(Service.Switch, 'alarm-switch');
+      if (staleAutomationSwitch) accessory.removeService(staleAutomationSwitch);
     } else if (Service.Switch) {
       const staleDefaultSwitch = accessory.getService(Service.Switch);
       if (staleDefaultSwitch) accessory.removeService(staleDefaultSwitch);
