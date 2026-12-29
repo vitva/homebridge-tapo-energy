@@ -132,4 +132,116 @@ class PresenceAccessory extends HubSensorAccessory {
   }
 }
 
-module.exports = { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory };
+
+
+/** H100 siren: expose either a two-way Switch or a HomeKit SecuritySystem. */
+class HubAlarmAccessory extends BaseAccessory {
+  constructor(platform, accessory, hub, mode = 'alarm') {
+    super(platform, accessory, hub);
+    this.mode = mode;
+    this.alarmAcknowledged = accessory.context.alarmAcknowledged === true;
+    this.lastAlarmState = undefined;
+    const { Service, Characteristic } = this.hap;
+    if (mode === 'switch') {
+      this.svc = this.service(Service.Switch, accessory.displayName);
+      this.svc.getCharacteristic(Characteristic.On)
+        .onGet(() => this.value(Boolean(this.state.on)))
+        .onSet(async value => {
+          const on = Boolean(value);
+          try {
+            await hub.soundAlarm(on);
+          } catch (error) {
+            this.log.warn(`[${this.name}] could not ${on ? 'start' : 'stop'} H100 siren: ${error.message}`);
+            throw this.commFailure();
+          }
+          this.alarmAcknowledged = !on;
+          this.persistAcknowledgement();
+          this.state.on = on;
+          this.svc.updateCharacteristic(Characteristic.On, on);
+          platform.devicePolled(hub, 'soon');
+        });
+    } else {
+      this.svc = this.service(Service.SecuritySystem, accessory.displayName);
+      this.current = this.svc.getCharacteristic(Characteristic.SecuritySystemCurrentState)
+        .onGet(() => this.value(this.securityState()));
+      const target = this.svc.getCharacteristic(Characteristic.SecuritySystemTargetState);
+      target.updateValue(Characteristic.SecuritySystemTargetState.DISARM);
+      target.setProps({ validValues: [Characteristic.SecuritySystemTargetState.DISARM] })
+        .onGet(() => this.value(Characteristic.SecuritySystemTargetState.DISARM))
+        .onSet(async () => {
+          try {
+            await hub.soundAlarm(false);
+          } catch (error) {
+            this.log.warn(`[${this.name}] could not stop H100 siren: ${error.message}`);
+            throw this.commFailure();
+          }
+          this.alarmAcknowledged = true;
+          this.persistAcknowledgement();
+          this.updateSecurityState(false);
+          target.updateValue(Characteristic.SecuritySystemTargetState.DISARM);
+          platform.devicePolled(hub, 'soon');
+          await this.pollAlarmState();
+        });
+      target.updateValue(Characteristic.SecuritySystemTargetState.DISARM);
+      this.updateSecurityState(false);
+    }
+    this.pollTimer = setInterval(() => void this.pollAlarmState(), 1000);
+    this.pollTimer.unref?.();
+    void this.pollAlarmState();
+  }
+
+  persistAcknowledgement() {
+    this.accessory.context = { ...this.accessory.context, alarmAcknowledged: this.alarmAcknowledged };
+    this.platform.api.updatePlatformAccessories?.([this.accessory]);
+  }
+
+  securityState() {
+    const { Characteristic } = this.hap;
+    return this.state.alarmActive === true && !this.alarmAcknowledged
+      ? Characteristic.SecuritySystemCurrentState.ALARM_TRIGGERED
+      : Characteristic.SecuritySystemCurrentState.AWAY_ARM;
+  }
+
+  updateSecurityState(alarmActive) {
+    const state = this.securityState();
+    this.current.updateValue(state);
+    return state;
+  }
+
+  update(info) {
+    if (typeof info?.in_alarm !== 'boolean') return;
+    const active = info.in_alarm;
+    if (active === false && this.alarmAcknowledged) {
+      this.alarmAcknowledged = false;
+      this.persistAcknowledgement();
+    }
+    this.state.alarmActive = active;
+    if (this.mode === 'switch') {
+      const on = active && !this.alarmAcknowledged;
+      this.state.on = on;
+      this.svc.updateCharacteristic(this.hap.Characteristic.On, on);
+    } else {
+      this.updateSecurityState(active);
+    }
+    this.lastAlarmState = active;
+  }
+
+  async pollAlarmState() {
+    if (this.pollPromise) return this.pollPromise;
+    const poll = (async () => {
+      try {
+        const info = await this.device.getInfo();
+        this.update(info);
+      } catch (error) {
+        this.log.debug(`[${this.name}] H100 alarm state poll failed: ${error.message}`);
+      }
+    })();
+    this.pollPromise = poll;
+    try { await poll; } finally { if (this.pollPromise === poll) this.pollPromise = null; }
+  }
+
+  stop() { clearInterval(this.pollTimer); }
+}
+
+module.exports = { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory, HubAlarmAccessory };
+
