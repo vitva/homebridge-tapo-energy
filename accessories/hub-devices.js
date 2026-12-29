@@ -34,7 +34,7 @@ class HubSensorAccessory extends BaseAccessory {
     if (event.type !== 'state' || !event.state || typeof event.state !== 'object') return;
     // The H100 child inventory can lag behind its event stream. Keep event fields
     // authoritative for a short window so an older list response cannot undo a
-    // just-reported contact/leak/climate/presence transition.
+    // just-reported contact/leak/presence transition.
     this.eventOverlay = { ...(this.eventOverlay || {}), ...event.state };
     this.eventUntil = Date.now() + EVENT_LIST_LAG_MS;
     this.lastChild = { ...this.lastChild, ...event.state };
