@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.96: localize dashboard to Homebridge language and label six-month chart
+# beta.96: localize dashboard to Homebridge-selected language and label six-month chart
 
 on:
   pull_request:
