@@ -59,7 +59,7 @@
     <div id="device-publication-status" class="small text-muted mb-2">Загрузка списка устройств…</div>
     <div class="table-responsive">
       <table class="table table-sm align-middle">
-        <thead><tr><th>Устройство</th><th>Сущность</th><th class="text-end">Показывать</th><th class="text-end">Оставить также HomeKit</th></tr></thead>
+        <thead><tr><th>Устройство</th><th>Сущность</th><th class="text-end">Показывать</th><th class="text-end">Оставить также HomeKit</th><th>Датчик двери для гаража</th></tr></thead>
         <tbody id="device-publication-list"></tbody>
       </table>
     </div>
@@ -139,7 +139,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #device-publication-list td:first-child .small{font-size:.76rem;line-height:1.2;margin-top:.12rem}
 #device-publication-list .form-select{min-height:30px;padding:.2rem 1.8rem .2rem .5rem;font-size:.82rem}
 #device-publication-list .form-check-input{width:1.1rem;height:1.1rem;margin:0}
-#device-publication-list td:last-child{width:1%;white-space:nowrap;padding-inline:.65rem}
+#device-publication-list td:nth-child(4){width:1%;white-space:nowrap;padding-inline:.65rem}
+#device-publication-list td:nth-child(5){min-width:170px}
 #device-publication-list tr+tr{border-top-color:var(--bs-border-color-translucent,var(--bs-border-color))}
 #device-publication-status{margin-bottom:.35rem!important}
 #save-device-publication{margin-top:.15rem}
@@ -153,7 +154,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   #device-publication-list td:first-child{width:auto}
   #device-publication-list td:nth-child(2){width:42%}
   #device-publication-list .form-select{min-width:0!important;max-width:145px}
-  #device-publication-list td:last-child{padding-inline:.4rem}
+  #device-publication-list td:nth-child(4){padding-inline:.4rem}
+  #device-publication-list td:nth-child(5){min-width:135px}
 }
 
 </style>
@@ -200,6 +202,12 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   UI_TEXT.de['Оставить также HomeKit'] = 'HomeKit-Zubehör zusätzlich behalten';
   UI_TEXT.en['реле'] = 'relay';
   UI_TEXT.de['реле'] = 'Relais';
+  UI_TEXT.en['Датчик двери для гаража'] = 'Garage door sensor';
+  UI_TEXT.de['Датчик двери для гаража'] = 'Garagentürsensor';
+  UI_TEXT.en['Не использовать'] = 'Not used';
+  UI_TEXT.de['Не использовать'] = 'Nicht verwenden';
+  UI_TEXT.en['Сохранённый датчик'] = 'Saved sensor';
+  UI_TEXT.de['Сохранённый датчик'] = 'Gespeicherter Sensor';
 
   Object.assign(UI_TEXT.en, {
     '24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 6 месяцев — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.':'24 hours and 7 days show hourly usage; 30, 60 and 90 days show daily usage; 6 months show weekly usage; 1 year shows monthly usage. On phones, scroll the chart horizontally.',
@@ -688,9 +696,34 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         keepCell.textContent = '—';
         keepCell.className += ' text-muted';
       }
-      row.append(name, entityCell, visibleCell, keepCell);
+      const garageCell = document.createElement('td');
+      let garageSensor = null;
+      if (/^S110E/i.test(dev.model || '')) {
+        garageSensor = document.createElement('select');
+        garageSensor.className = 'form-select form-select-sm';
+        garageSensor.style.minWidth = '160px';
+        const sensors = latestDashboardDevices.filter(item => item.isHubChild && item.kind === 'contact');
+        const choices = [['', 'Не использовать']];
+        for (const sensor of sensors) choices.push([sensor.id, (sensor.name || sensor.id) + ' · ' + (sensor.hubName || 'H100')]);
+        if (pref.garageSensorId && !choices.some(choice => choice[0] === pref.garageSensorId)) {
+          choices.push([pref.garageSensorId, 'Сохранённый датчик (' + pref.garageSensorId + ')']);
+        }
+        for (const [value, label] of choices) {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = label;
+          garageSensor.append(option);
+        }
+        garageSensor.value = pref.garageSensorId || '';
+        garageSensor.disabled = sensors.length === 0 && !pref.garageSensorId;
+      } else {
+        garageCell.textContent = '—';
+        garageCell.className = 'text-muted';
+      }
+      if (garageSensor) garageCell.append(garageSensor);
+      row.append(name, entityCell, visibleCell, keepCell, garageCell);
       row.dataset.deviceId = dev.id;
-      row._tapoControls = { entity, toggle, keepHomeKit, supported };
+      row._tapoControls = { entity, toggle, keepHomeKit, garageSensor, supported };
       host.append(row);
     }
     status.textContent = 'Совместимых устройств для публикации: ' + publishable + '. Скрытые устройства продолжают участвовать в учёте энергии.';
@@ -713,6 +746,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         item.hidden = !controls.toggle.checked;
         if (controls.supported) item.entity = controls.entity.value;
         if (controls.keepHomeKit) item.keepHomeKit = controls.keepHomeKit.checked;
+        if (controls.garageSensor) item.garageSensorId = controls.garageSensor.value;
         existing.set(id, item);
       }
       const updated = { ...current.original, platform: current.original.platform || current.alias, devices: [...existing.values()] };
