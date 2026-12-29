@@ -263,3 +263,15 @@ test('indexed CSV segments preserve partial calendar-boundary filtering and inte
   assert.equal(result.energyWh, 6);
   assert.equal(result.deviceEnergyWh.plug, 6);
 });
+
+test('annual chart filters indexed account baselines by selected device', () => {
+  const result = mergeHistorySources([], [], {
+    range: 'year', now, deviceId: 'selected',
+    baselines: [
+      { deviceId: 'selected', timestamp: '2026-12-01T10:00:00.000Z', totalWh: 1000, monthWh: 1000, accountOffsetWh: 0 },
+      { deviceId: 'other', timestamp: '2026-12-01T10:00:00.000Z', totalWh: 5000, monthWh: 5000, accountOffsetWh: 0 },
+    ],
+  });
+  assert.equal(result.energyWh, 1000);
+  assert.deepEqual(Object.keys(result.deviceEnergyWh), ['selected']);
+});
