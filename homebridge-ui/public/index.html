@@ -571,8 +571,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     return { blocks, index, original, alias };
   }
 
-  function renderDevicePublication(devices) {
-    latestDashboardDevices = Array.isArray(devices) ? devices : [];
+  function renderDevicePublication(devices, hubChildren = []) {
+    latestDashboardDevices = [...(Array.isArray(devices) ? devices : []), ...(Array.isArray(hubChildren) ? hubChildren.map(child => ({ ...child, isHubChild: true })) : [])];
     const host = $('device-publication-list');
     const status = $('device-publication-status');
     const save = $('save-device-publication');
@@ -599,13 +599,14 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       title.textContent = dev.name || dev.model || dev.id;
       const sub = document.createElement('div');
       sub.className = 'small text-muted';
-      sub.textContent = (dev.model || 'Tapo') + (dev.online ? ' · в сети' : ' · нет связи');
+      sub.textContent = (dev.model || 'Tapo') + (dev.isHubChild ? ' · устройство H100' : (dev.online ? ' · в сети' : ' · нет связи'));
       name.append(title, sub);
       const entityCell = document.createElement('td');
       const entity = document.createElement('select');
       entity.className = 'form-select form-select-sm';
       entity.style.minWidth = '130px';
       const supported = dev.powerCapable === true;
+      const hubChildPending = dev.isHubChild === true;
       const options = supported
         ? [['auto', 'Автоматически'], ['outlet', 'Розетка']]
         : [['auto', 'Автоматически']];
@@ -631,7 +632,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       else {
         const note = document.createElement('span');
         note.className = 'small text-muted';
-        note.textContent = 'Тип пока не поддерживается';
+        note.textContent = hubChildPending ? 'Обнаружено через H100; адаптер Apple Home готовится' : 'Тип пока не поддерживается';
         visibleCell.append(note);
       }
       row.append(name, entityCell, visibleCell);
@@ -684,7 +685,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!devicePublicationConfig) {
         try { devicePublicationConfig = await loadDevicePublicationConfig(); } catch {}
       }
-      renderDevicePublication(data.devices || []);
+      renderDevicePublication(data.devices || [], data.hubChildren || []);
       if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
