@@ -55,7 +55,7 @@ The current runtime work now ports the core Tapo Hub HomeKit accessory lifecycle
 - Additional explicit entity choices `switch`, `fan`, and `valve` use dedicated on/off HomeKit service adapters; a valve exposes Active/InUse and a generic valve type, while a fan exposes on/off only. No unsupported speed/position capability is invented.
 - The Tapo Hub trigger-log watcher is reused for H100 child events, including button presses, motion, contact, leak and presence state changes. H100 children are discovered independently and are not inserted into the energy-device registry.
 - The plugin UI uses tighter spacing for device visibility/entity controls, with a compact mobile layout.
-- S112 child relays and roller-shutter mode are still pending; they require dedicated child command handling and per-channel state/energy ownership before publication.
+- S112 child relays and roller-shutter mode are present in the upstream Tapo Hub beta line (introduced in v0.4.0-beta.1 and carried into v1.0.0-beta.3). They are **not yet ported into this project**; implement the full `RelayBox` model, dual relay accessories, shutter/window-covering mode, calibration/position/stop control, and independent per-relay Matter energy without changing the existing account energy core.
 - The outlet publishes live on/off, active power (mW) and cumulative energy (mWh), and accepts on/off writes through the existing authenticated local KLAP transport.
 - Hiding an outlet unregisters its Home app representation but does not stop polling, remove its counter, alter the aggregate ElectricalMeter, or touch CSV history.
 - H100 hubs and their children are kept outside the energy-device map and counters. Child reads and commands use the existing KLAP transport and the Tapo Hub `control_child` request format.
@@ -68,4 +68,12 @@ The current runtime work now ports the core Tapo Hub HomeKit accessory lifecycle
 - Independent device reads run through a bounded worker pool (three devices at a time; two hubs at a time) rather than waiting for every device in one long serial chain. Each device also has a read lock so the main telemetry poll and 3-second HomeKit state refresh cannot start overlapping read transactions for the same device. A skipped refresh is picked up by the next cycle.
 - Control writes bypass the read lock and enter the device's priority KLAP queue. Separate devices retain separate KLAP sessions and can be controlled concurrently; commands to the same device remain serialized in FIFO order among control writes. An in-flight KLAP request is never interrupted.
 
-This is a port of the relevant device accessory functionality, not the entire Tapo Hub plugin: camera streaming, Kasa support, HomeKit remote dial bindings and the Matter fast lane are outside this task. Real-device and Apple Home commissioning tests are still required. The stable main branch and npm dist-tags remain untouched; beta.104 is a development build and is not published.
+Parity target and known gaps against Tapo Hub v1.0.0-beta.3:
+
+- The upstream beta is the sole feature/fix reference; do not use stable `0.3.x` as the implementation baseline.
+- S112 relay/shutter architecture, multi-relay power strips and multi-button wall switches are not yet ported.
+- TPAP/new login support and its credential-selection/security model require a dedicated review; do not copy speculative credential candidates or send passwords to unverified devices.
+- Adaptive Lighting, bulb Party/Relax effects, light-strip last effect, fan accessory, valve Child Lock/Boost, plug/hub Status LED, S110E garage-door representation, robot vacuum Matter accessory, doorbells/locks/chimes, camera controls/streaming/HKSV, H110 IR remotes, and other newly added beta accessories require a feature-by-feature parity audit and safe integration.
+- The beta.3 reliability fixes (stale Matter watts on offline plugs, truthful No Response for unavailable hub children/sensors, rollback of failed lamp commands, failed command acknowledgements, dial value handling and robot-vacuum recovery) must be audited against our adapters and adopted where relevant.
+- Fast Lane is present as an experimental opt-in implementation in this branch, but must be verified against the latest upstream protocol and actual Homebridge Matter runtime before claiming parity.
+- Real-device and Apple Home commissioning tests remain required wherever upstream itself labels a feature simulated/unverified. Stable `main` and npm dist-tags remain untouched; beta.104 is not published.
