@@ -46,3 +46,15 @@ test('discovers TPAP devices with their local TLS port, PAKE offer and owner has
   assert.equal(found.userHash, 1);
   assert.equal(found.owner, 'A1B2C3D4');
 });
+
+test('discovers legacy AES securePassthrough and preserves its login version', () => {
+  const plug = {
+    device_id: 'plug-aes', device_type: 'SMART.TAPOPLUG', device_model: 'P110',
+    owner: 'A1B2C3D4', mgt_encrypt_schm: { encrypt_type: 'AES', http_port: 80, lv: 2 },
+  };
+  const found = parseTapo(packet(plug), '192.168.1.22');
+  assert.equal(found.protocol, 'aes');
+  assert.equal(found.port, 80);
+  assert.equal(found.loginVersion, 2);
+  assert.equal(found.owner, 'A1B2C3D4');
+});
