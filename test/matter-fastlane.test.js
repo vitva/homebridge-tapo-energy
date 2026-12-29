@@ -120,3 +120,18 @@ test('Fast Lane abandons hub setup when shutdown interrupts hub startup', async 
   assert.equal(lane.bound.size, 0, 'a hub interrupted during startup must not be marked bound');
   assert.deepEqual(lane.status.hubs, []);
 });
+
+test('Fast Lane keeps startup failure visible while closing its Matter node', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-error-stop-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  let closed = 0;
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  lane.node = { close: async () => { closed++; } };
+  lane.setStatus({ state: 'error', error: 'hub setup failed' });
+
+  await lane.stop();
+
+  assert.equal(closed, 1, 'the Matter node is still closed after a setup failure');
+  assert.equal(lane.status.state, 'error');
+  assert.equal(lane.status.error, 'hub setup failed');
+});
