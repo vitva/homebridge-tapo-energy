@@ -23,9 +23,10 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
     'selected interval card is displayed immediately above the history chart');
   assert.ok(html.includes("$('period-energy').textContent = kwh(result.energyWh);"),
     'period energy is displayed without the За период prefix');
-  assert.ok(!html.includes('history-summary') && !html.includes('записей в архиве'),
-    'archive record count is not displayed');
-  assert.ok(html.includes('.chart-selection{width:96%;') &&
+  assert.ok(!html.includes('history-summary') && !html.includes('записей в архиве') &&
+    !html.includes('chart-detail-samples'),
+    'archive record count and its helper line are completely removed');
+  assert.ok(html.includes('.chart-selection{width:92%;') &&
     !html.includes('border-left:4px solid var(--bs-primary)'),
     'selected interval card is slightly narrower and has no blue left stripe');
   assert.ok(html.includes('#dashboard>.row.g-3.mb-4 .card{background:var(--tapo-selection-bg)'),
