@@ -123,3 +123,23 @@ test('H100 SecuritySystem reports ALARM_TRIGGERED and DISARM stops siren with pe
     handler.stop();
   }
 });
+
+test('H100 siren reports unavailable after repeated read failures and recovers independently', async () => {
+  let failures = 3;
+  const { handler } = makeHarness('switch', {
+    getInfo: async () => {
+      if (failures > 0) { failures--; throw new Error('hub offline'); }
+      return { in_alarm: false };
+    },
+  });
+  try {
+    await new Promise(resolve => setImmediate(resolve)); // initial poll
+    await handler.pollAlarmState();
+    await handler.pollAlarmState();
+    assert.equal(handler.reachable, false);
+    await handler.pollAlarmState();
+    assert.equal(handler.reachable, true);
+  } finally {
+    handler.stop();
+  }
+});
