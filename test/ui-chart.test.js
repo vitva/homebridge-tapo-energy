@@ -217,7 +217,7 @@ test('chart axis labels use enlarged consistent fonts and a shared bottom baseli
 });
 
 
-test('year chart labels show abbreviated Russian month names at the shared axis font size', () => {
+test('year chart labels use the active Homebridge locale at the shared axis font size', () => {
   const { getChartLayout, formatYearMonthLabel } = require('../homebridge-ui/public/chart-layout');
   const year = getChartLayout('year', 900, 50);
   assert.equal(year.bucketCount, 12);
