@@ -176,10 +176,10 @@ test('Fast Lane adds only missing Matter bindings and preserves other destinatio
     { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
   ];
   const wanted = [
-    { node: 44, endpoint: 2, cluster: 6 },
-    { node: 44, endpoint: 2, cluster: 8 },
+    { node: 44, endpoint: 2, cluster: 6, fabricIndex: 1 },
+    { node: 44, endpoint: 2, cluster: 8, fabricIndex: 1 },
   ];
-  assert.deepEqual(missingBindings(existing, wanted), [{ node: 44, endpoint: 2, cluster: 8 }]);
+  assert.deepEqual(missingBindings(existing, wanted), [{ node: 44, endpoint: 2, cluster: 8, fabricIndex: 1 }]);
   assert.deepEqual(existing, [
     { node: 44, endpoint: 2, cluster: 6, fabricIndex: 1 },
     { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
