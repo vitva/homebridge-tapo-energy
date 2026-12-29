@@ -13,7 +13,7 @@ const {
 test('device preference defaults keep discovered devices visible with automatic entity', () => {
   const preferences = normalizeDevicePreferences([]);
   assert.deepEqual(getDevicePreference(preferences, 'device-1'), {
-    id: 'device-1', hidden: false, keepHomeKit: false, entity: 'auto',
+    id: 'device-1', hidden: false, keepHomeKit: false, garageSensorId: '', entity: 'auto',
   });
   assert.equal(shouldPublishDevice(preferences, 'device-1'), true);
   assert.equal(getDeviceEntityType(preferences, 'device-1'), 'auto');
@@ -25,7 +25,7 @@ test('hidden preference affects publication only and remains keyed by stable dev
   ]);
   assert.equal(shouldPublishDevice(preferences, 'device-1'), false);
   assert.deepEqual(getDevicePreference(preferences, 'device-1'), {
-    id: 'device-1', hidden: true, keepHomeKit: false, entity: 'outlet', name: 'Kitchen plug',
+    id: 'device-1', hidden: true, keepHomeKit: false, garageSensorId: '', entity: 'outlet', name: 'Kitchen plug',
   });
   assert.equal(shouldPublishDevice(preferences, 'device-2'), true);
 });
@@ -56,4 +56,10 @@ test('keepHomeKit is an explicit per-device override and defaults to false', () 
   const preferences = normalizeDevicePreferences([{ id: 'relay-1', keepHomeKit: true }]);
   assert.equal(getDevicePreference(preferences, 'relay-1').keepHomeKit, true);
   assert.equal(getDevicePreference(preferences, 'relay-2').keepHomeKit, false);
+});
+
+test('garageSensorId is preserved as an optional S110E contact sensor binding', () => {
+  const preferences = normalizeDevicePreferences([{ id: 's110e', garageSensorId: 't110-child' }]);
+  assert.equal(getDevicePreference(preferences, 's110e').garageSensorId, 't110-child');
+  assert.equal(getDevicePreference(preferences, 'other').garageSensorId, '');
 });
