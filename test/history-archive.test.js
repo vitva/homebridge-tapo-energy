@@ -88,13 +88,14 @@ test('history archive prunes hourly data outside its retention window but keeps 
   try {
     fs.writeFileSync(file, HEADER +
       row('2025-01-01T10:00:00.000Z', 'dev-1', 50, 100) +
-      row('2026-12-25T10:00:00.000Z', 'dev-1', 60, 110));
+      row('2026-12-24T10:00:00.000Z', 'dev-1', 60, 105) +
+      row('2026-12-25T10:00:00.000Z', 'dev-1', 70, 110));
     const archive = new HistoryArchive({ retentionDays: 400 });
     const now = Date.parse('2026-12-25T10:30:00.000Z');
     const result = await archive.read(file, now);
     assert.equal(result.baselines[0].totalWh, 100);
     assert.equal(result.segments.length, 1);
-    assert.equal(result.segments[0].wh, 10);
+    assert.equal(result.segments[0].wh, 5);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
