@@ -354,7 +354,10 @@ class HubAlarmSwitchAccessory extends BaseAccessory {
         if (typeof on !== 'boolean') throw this.commFailure();
         return this.value(on);
       })
-      .onSet(async value => this.alarmHandler.setSiren(Boolean(value)));
+      .onSet(async value => {
+        if (!this.alarmHandler) throw this.commFailure();
+        await this.alarmHandler.setSiren(Boolean(value));
+      });
   }
 
   update() {
