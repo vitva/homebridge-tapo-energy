@@ -364,3 +364,53 @@ test('leaves a restored Matter meter untouched until its cumulative energy basel
   assert.equal(calls.removed.length, 0);
   assert.equal(platform.matterRestored.has(uuid), true);
 });
+
+
+test('publishes an individual energy-capable Tapo device as a Matter outlet and controls it locally', async () => {
+  const { platform, calls } = makePlatform();
+  platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
+  const sent = [];
+  const dev = {
+    id: 'dev-outlet-live', name: 'Kitchen P110M', model: 'P110M', mac: 'AA:BB:CC',
+    powerCapable: true, info: { device_on: true },
+    reading: { watts: 42.5 }, totalWh: 123.4,
+    transport: { send: async request => { sent.push(request); return { error_code: 0, result: {} }; } },
+  };
+  platform.devices.set(dev.id, dev);
+  const counter = platform.store.counter(dev.id);
+  counter.update({ todayWh: 1, monthWh: 123.4 });
+  dev.counter = counter;
+  await platform.syncMatter();
+
+  const outlet = calls.registered.flatMap(call => call[2]).find(item => item.deviceType === 'OnOffOutlet');
+  assert.ok(outlet, 'individual plug must be registered separately from the account meter');
+  assert.equal(outlet.displayName, 'Kitchen P110M');
+  assert.equal(outlet.clusters.onOff.onOff, true);
+  assert.equal(outlet.clusters.electricalPowerMeasurement.activePower, 42500);
+  assert.equal(outlet.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 123400);
+  assert.equal(outlet.context.deviceId, dev.id);
+
+  await outlet.handlers.onOff.off();
+  assert.deepEqual(sent, [{ method: 'set_device_info', params: { device_on: false } }]);
+  assert.deepEqual(calls.updated.find(call => call[1] === 'onOff')[2], { onOff: false });
+});
+
+test('hiding an individual Matter outlet does not remove its energy counter or aggregate meter contribution', async () => {
+  const { platform, calls } = makePlatform({ devices: [{ id: 'dev-hidden-outlet', hidden: true, entity: 'outlet' }] });
+  platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutlet';
+  const counter = platform.store.counter('dev-hidden-outlet');
+  counter.update({ todayWh: 2, monthWh: 250 });
+  platform.devices.set('dev-hidden-outlet', {
+    id: 'dev-hidden-outlet', model: 'P110M', powerCapable: true,
+    reading: { watts: 10 }, totalWh: 250, info: { device_on: true },
+  });
+
+  await platform.syncMatter();
+
+  const accessories = calls.registered.flatMap(call => call[2]);
+  assert.equal(accessories.filter(item => item.deviceType === 'OnOffOutlet').length, 0);
+  const accountMeter = accessories.find(item => item.deviceType === 'ElectricalMeter');
+  assert.ok(accountMeter, 'aggregate meter remains published');
+  assert.equal(accountMeter.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 250000);
+  assert.equal(platform.store.counters.get('dev-hidden-outlet').totalWh, 250);
+});
