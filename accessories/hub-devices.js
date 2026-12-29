@@ -148,7 +148,10 @@ class HubAlarmAccessory extends BaseAccessory {
     if (mode === 'switch') {
       this.svc = this.service(Service.Switch, accessory.displayName);
       this.svc.getCharacteristic(Characteristic.On)
-        .onGet(() => this.value(Boolean(this.state.on)))
+        .onGet(() => {
+          if (typeof this.state.on !== 'boolean') throw this.commFailure();
+          return this.value(this.state.on);
+        })
         .onSet(async value => this.setSiren(Boolean(value)));
     } else {
       this.svc = this.service(Service.SecuritySystem, accessory.displayName);
@@ -164,7 +167,6 @@ class HubAlarmAccessory extends BaseAccessory {
           await this.pollAlarmState();
         });
       target.updateValue(Characteristic.SecuritySystemTargetState.DISARM);
-      this.updateSecurityState(false);
     }
     this.pollTimer = setInterval(() => void this.pollAlarmState(), 1000);
     this.pollTimer.unref?.();
@@ -178,9 +180,9 @@ class HubAlarmAccessory extends BaseAccessory {
   }
 
   isAlarmOn() {
-    return this.mode === 'switch'
-      ? Boolean(this.state.on)
-      : Boolean(this.state.alarmActive && !this.alarmAcknowledged);
+    if (this.mode === 'switch') return typeof this.state.on === 'boolean' ? this.state.on : undefined;
+    return typeof this.state.alarmActive === 'boolean'
+      ? Boolean(this.state.alarmActive && !this.alarmAcknowledged) : undefined;
   }
 
   setReachable(ok) {
@@ -219,7 +221,8 @@ class HubAlarmAccessory extends BaseAccessory {
 
   securityState() {
     const { Characteristic } = this.hap;
-    return this.state.alarmActive === true && !this.alarmAcknowledged
+    if (typeof this.state.alarmActive !== 'boolean') throw this.commFailure();
+    return this.state.alarmActive && !this.alarmAcknowledged
       ? Characteristic.SecuritySystemCurrentState.ALARM_TRIGGERED
       : Characteristic.SecuritySystemCurrentState.AWAY_ARM;
   }
@@ -295,12 +298,17 @@ class HubAlarmSwitchAccessory extends BaseAccessory {
     const { Service, Characteristic } = this.hap;
     this.svc = this.service(Service.Switch, accessory.displayName);
     this.svc.getCharacteristic(Characteristic.On)
-      .onGet(() => this.value(this.alarmHandler.isAlarmOn()))
+      .onGet(() => {
+        const on = this.alarmHandler?.isAlarmOn();
+        if (typeof on !== 'boolean') throw this.commFailure();
+        return this.value(on);
+      })
       .onSet(async value => this.alarmHandler.setSiren(Boolean(value)));
   }
 
   update() {
-    if (this.alarmHandler) this.svc.updateCharacteristic(this.hap.Characteristic.On, this.alarmHandler.isAlarmOn());
+    const on = this.alarmHandler?.isAlarmOn();
+    if (typeof on === 'boolean') this.svc.updateCharacteristic(this.hap.Characteristic.On, on);
   }
 
   stop() {
