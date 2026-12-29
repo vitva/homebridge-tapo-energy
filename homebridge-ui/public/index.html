@@ -865,7 +865,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       form.className = 'vstack gap-3';
 
       for (const [key, definition] of Object.entries(properties)) {
-        if (key === '_bridge') continue;
+        if (key === '_bridge' || key === 'devices') continue;
         const group = document.createElement('div');
         group.className = definition.type === 'boolean' ? 'form-check' : 'mb-1';
         const label = document.createElement('label');
