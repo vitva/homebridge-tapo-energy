@@ -328,3 +328,29 @@ test('S112 child with a missing state is No Response until a fresh state arrives
   assert.equal(handler.reachable, true);
   assert.equal(on.get(), false);
 });
+
+
+test('missing or offline S112 state never overwrites the last Matter OnOff value', async t => {
+  const { platform, api } = makePlatform(t);
+  const { parent, children } = s112Parent();
+  await platform.setupRelayBox(parent, parent.info);
+  const relay = parent.relayBox.get('s112-relay-a');
+  const uuid = platform.matterOutletUuid(relay);
+  const updates = [];
+  api.matter = { updateAccessoryState: async (...args) => updates.push(args) };
+  platform.matterRegistered.add(uuid);
+  platform.deviceMatterValues.set(uuid, { on: true });
+  platform.homeDevices.set(parent.id, parent);
+
+  const missing = children.map(child => ({ ...child }));
+  delete missing[0].device_on;
+  parent.getChildren = async () => Object.assign(missing, { complete: true });
+  await platform.pollHomeStates();
+  assert.equal(platform.homeHandlers.get(relay.id).reachable, false);
+  assert.equal(updates.length, 0, 'missing state must not be published as off');
+
+  const offline = children.map(child => ({ ...child, status: 'offline' }));
+  parent.getChildren = async () => Object.assign(offline, { complete: true });
+  await platform.pollHomeStates();
+  assert.equal(updates.length, 0, 'offline child state must not overwrite Matter state');
+});
