@@ -64,6 +64,15 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
   assert.ok(settings > summary && settings < detailsEnd, 'plugin configuration is inside collapsible section');
   assert.ok(detailsEnd > settings, 'collapsible section closes after plugin settings');
 
+  assert.ok(html.includes('#device-publication-list td{padding:.35rem .5rem;') &&
+    html.includes('#device-publication-list .form-select{min-height:30px;') &&
+    html.includes('@media(max-width:520px)'),
+    'device publication controls use compact spacing and a phone-sized layout');
+  assert.ok(html.includes("leak: [['leak', 'Датчик протечки']]") &&
+    html.includes("climate: [['climate', 'Температура и влажность']]") &&
+    html.includes("presence: [['presence', 'Датчик присутствия']]"),
+    'H100 child sensor families can be selected in the publication UI');
+
   const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.schema.json'), 'utf8'));
   const properties = schema.schema.properties;
   for (const key of ['name', 'email', 'password', 'hosts', 'pollSeconds', 'sweep', 'publishPower',
