@@ -2,11 +2,11 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const readline = require('node:readline');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
 const { mergeHistorySources, getRangeStartAt } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 const { resolveTimeZone } = require('../lib/time-zone');
+const { HistoryArchive } = require('../lib/history-archive');
 
 function parseCsvLine(line) {
   const values = [];
@@ -31,6 +31,7 @@ function parseCsvLine(line) {
   class TapoEnergyUiServer extends HomebridgePluginUiServer {
     constructor() {
       super();
+      this.historyArchive = new HistoryArchive();
       this.onRequest('/dashboard', this.getDashboard.bind(this));
       this.onRequest('/history', this.getHistory.bind(this));
       this.onRequest('/export', this.exportHistory.bind(this));
@@ -84,44 +85,17 @@ function parseCsvLine(line) {
       const saved = this.readJson('energy.json');
       const startAt = getRangeStartAt(now, range, timeZone);
       const file = path.join(this.directory, 'energy-history.csv');
-      const rows = [];
-      const priorByDevice = new Map();
-      const baselineByDevice = new Map();
-      if (fs.existsSync(file)) {
-        const stream = fs.createReadStream(file, { encoding: 'utf8' });
-        const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
-        let header = null;
-        for await (const line of lines) {
-          if (!line) continue;
-          if (!header) { header = parseCsvLine(line).map(value => value.trim()); continue; }
-          const fields = parseCsvLine(line);
-          const row = Object.fromEntries(header.map((key, index) => [key, fields[index] ?? '']));
-          const timestamp = Date.parse(row.timestamp);
-          const id = String(row.device_id || '');
-          if (!Number.isFinite(timestamp) || (deviceId && id !== deviceId)) continue;
-          if (saved?.historyBaselineSuppressed !== true &&
-              row.lifetime_wh !== '' && row.month_wh !== '' &&
-              Number.isFinite(Number(row.lifetime_wh)) && Number.isFinite(Number(row.month_wh))) {
-            const previousBaseline = baselineByDevice.get(id);
-            if (!previousBaseline || timestamp < Date.parse(previousBaseline.timestamp)) {
-              const counter = saved?.devices?.[id];
-              baselineByDevice.set(id, {
-                deviceId: id, timestamp: row.timestamp,
-                totalWh: row.lifetime_wh, monthWh: row.month_wh,
-                accountOffsetWh: counter?.accountOffsetWh || 0,
-              });
-            }
-          }
-          if (timestamp < startAt) {
-            const previous = priorByDevice.get(id);
-            if (!previous || Date.parse(previous.timestamp) < timestamp) priorByDevice.set(id, row);
-          } else if (timestamp <= now) rows.push(row);
-        }
-      }
-      // CSV provides the pre-interval-ledger archive; matching hourly buckets
-      // from energy.json take precedence so overlapping readings are not counted twice.
-      const history = mergeHistorySources([...priorByDevice.values(), ...rows], saved?.intervals || [], {
-        range, deviceId, now, timeZone, baselines: [...baselineByDevice.values()],
+      const archive = await this.historyArchive.read(file, now);
+      const baselines = saved?.historyBaselineSuppressed === true ? [] : archive.baselines.map(item => ({
+        ...item,
+        accountOffsetWh: saved?.devices?.[item.deviceId]?.accountOffsetWh || 0,
+      }));
+      // The CSV archive is indexed incrementally: the first request after a
+      // process start scans it once; later chart refreshes consume only bytes
+      // appended since the previous request. The compact hourly map is bounded
+      // to the longest chart window plus a recovery margin.
+      const history = mergeHistorySources([], [...archive.hours, ...(saved?.intervals || [])], {
+        range, deviceId, now, timeZone, baselines,
       });
       return { ...history, timeZone };
     }
