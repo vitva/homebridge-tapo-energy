@@ -60,6 +60,8 @@ class TapoEnergyPlatform {
     if (dev.info) dev.info.device_on = Boolean(on);
     const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet`);
     await this.api.matter.updateAccessoryState(uuid, 'onOff', { onOff: Boolean(on) });
+    const previous = this.deviceMatterValues.get(uuid) || {};
+    this.deviceMatterValues.set(uuid, { ...previous, on: Boolean(on) });
     this.log.info(`${dev.name || dev.model || dev.id}: switched ${on ? 'on' : 'off'} through Matter.`);
   }
   async syncMatterDeviceAccessories(wanted) {
