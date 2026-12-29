@@ -197,7 +197,7 @@ class TapoEnergyPlatform {
       const records = JSON.parse(fs.readFileSync(this.deviceCacheFile, 'utf8'));
       for (const rec of records) {
         if (!rec || !rec.id || !rec.ip || rec.protocol !== 'klap' || isTapoHub(rec) || this.homeDevices.has(rec.id)) continue;
-        const dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
+        const dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts, mac: rec.mac }));
         this.homeDevices.set(rec.id, dev);
         if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
       }
@@ -467,7 +467,7 @@ class TapoEnergyPlatform {
         if (isTapoHub(rec)) {
           let hub = this.hubs.get(rec.id);
           if (!hub) {
-            hub = createHomeDevice({ ...rec, name: rec.nickname || rec.model }, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
+            hub = createHomeDevice({ ...rec, name: rec.nickname || rec.model }, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts, mac: rec.mac }));
             this.hubs.set(rec.id, hub);
           } else {
             hub.update(rec);
@@ -476,7 +476,7 @@ class TapoEnergyPlatform {
         }
         let dev = this.homeDevices.get(rec.id);
         if (!dev) {
-          dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
+          dev = createHomeDevice(rec, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts, mac: rec.mac }));
           this.homeDevices.set(rec.id, dev);
         } else { dev.update(rec); }
         if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
