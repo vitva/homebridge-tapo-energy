@@ -225,6 +225,7 @@ class TapoEnergyPlatform {
   stop() {
     this.stopped = true;
     for (const handler of new Set(this.garages.values())) handler.stop?.();
+    for (const handler of new Set(this.homeHandlers.values())) handler.stop?.();
     clearInterval(this.pollTimer);
     clearInterval(this.homeStateTimer);
     clearInterval(this.matterPowerTimer);
@@ -864,6 +865,7 @@ class TapoEnergyPlatform {
       for (const [serial, handler] of this.fastLaneHandlers) {
         if (handler.childId === childId) this.fastLaneHandlers.delete(serial);
       }
+      this.homeHandlers.get(childId)?.stop?.();
       this.homeHandlers.delete(childId);
       this.unregisterHomeAccessory(childId);
     }
@@ -875,6 +877,7 @@ class TapoEnergyPlatform {
         for (const [serial, handler] of this.fastLaneHandlers) {
           if (handler.childId === child.device_id) this.fastLaneHandlers.delete(serial);
         }
+        this.homeHandlers.get(child.device_id)?.stop?.();
         this.homeHandlers.delete(child.device_id);
         this.unregisterHomeAccessory(child.device_id);
         continue;
