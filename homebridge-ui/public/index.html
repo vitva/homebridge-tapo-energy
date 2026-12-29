@@ -155,7 +155,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     if (selected && !known.has(selected)) $('device-filter').value = '';
     const filter = $('device-filter');
     const old = filter.value;
-    filter.replaceChildren(new Option('Вся установка', ''));
+    filter.replaceChildren(new Option('Все устройства', ''));
     for (const device of devices) filter.add(new Option(device.name + (device.ip ? ' · ' + device.ip : ''), device.id));
     filter.value = known.has(old) ? old : '';
 
