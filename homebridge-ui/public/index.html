@@ -605,18 +605,24 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const entity = document.createElement('select');
       entity.className = 'form-select form-select-sm';
       entity.style.minWidth = '130px';
-      const supported = dev.powerCapable === true || ['bulb', 'switch'].includes(dev.kind) || dev.isHubChild === true;
-      const hubChildPending = dev.isHubChild === true;
-      const options = supported
-        ? [['auto', 'Автоматически'], ['outlet', 'Розетка']]
-        : [['auto', 'Автоматически']];
+      const entityOptions = {
+        plug: [['outlet', 'Розетка']],
+        bulb: [['lightbulb', 'Лампочка']],
+        switch: [['switch', 'Переключатель']],
+        button: [['button', 'Кнопка']],
+        motion: [['motion', 'Датчик движения']],
+        contact: [['contact', 'Датчик открытия']],
+      };
+      const supported = dev.powerCapable === true || Boolean(entityOptions[dev.kind]);
+      const options = [['auto', 'Автоматически'], ...(entityOptions[dev.kind] || (dev.powerCapable ? entityOptions.plug : []))];
+      const selectedEntity = options.some(([value]) => value === pref.entity) ? pref.entity : 'auto';
       for (const [value, label] of options) {
         const option = document.createElement('option');
         option.value = value;
         option.textContent = label;
         entity.append(option);
       }
-      entity.value = supported && pref.entity === 'outlet' ? 'outlet' : 'auto';
+      entity.value = selectedEntity;
       entity.disabled = !supported;
       entityCell.append(entity);
       const visibleCell = document.createElement('td');
@@ -632,7 +638,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       else {
         const note = document.createElement('span');
         note.className = 'small text-muted';
-        note.textContent = hubChildPending ? 'Обнаружено через H100; адаптер Apple Home готовится' : 'Тип пока не поддерживается';
+        note.textContent = 'Для этой модели пока нет адаптера Apple Home';
         visibleCell.append(note);
       }
       row.append(name, entityCell, visibleCell);
