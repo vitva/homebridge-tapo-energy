@@ -480,6 +480,9 @@ test('publishes cumulative energy in the selected Matter location only', async (
   assert.ok(calls.removed.some(call => call[2].some(item => item.UUID ===
     'uuid:homebridge-tapo-energy:dev-energy-mode:matter:OnOffOutlet:power-only')),
   'switching modes retires the previous Matter outlet endpoint');
+  assert.ok(calls.removed.some(call => call[2].some(item =>
+    item.UUID === `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`)),
+  'switching modes re-commissions the account meter with the matching Matter feature map');
 });
 
 test('hiding an individual Matter outlet does not remove its energy counter or aggregate meter contribution', async () => {
