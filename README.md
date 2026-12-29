@@ -2,7 +2,7 @@
 
 A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
 
-## Beta 0.1.10-beta.80 — Tapo hub filtering
+## Beta 0.1.10-beta.98 — Tapo hub filtering
 
 Tapo H100/H200 hubs and devices identified by Tapo as hubs are excluded during UDP discovery. Previously cached hubs are removed from the device registry before polling, so the plugin no longer attempts energy requests against devices that do not provide energy telemetry. Supported plugs, cumulative counters, Matter meter identity, history and chart behavior are unchanged.
 
@@ -48,7 +48,7 @@ A new meter is not commissioned until a valid cumulative-energy baseline exists,
 The plugin includes a custom Homebridge UI in the Tapo Energy settings view. It shows:
 - whole-installation live power (only when all known power-capable devices are online), accumulated energy, today's and current month's usage;
 - per-device online state, power, voltage, current, daily/monthly counters and persistent cumulative counter;
-- selectable 24-hour, 7-day, 30-day, 60-day, 90-day, 180-day and 12-month power history, with per-device filtering;
+- selectable 24-hour, 7-day, 30-day, 60-day, 90-day, six-month (180-day / 26-week) and 12-month power history, with per-device filtering;
 - CSV export for the selected period and device.
 
 The dashboard reads a small atomic snapshot written by the polling process and the append-only local CSV archive. It does not depend on Matter being enabled or paired with Apple Home. The schema-based plugin settings remain available below the dashboard. Historical graph data is streamed from CSV rather than loading the full archive into memory.
@@ -61,12 +61,12 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.80](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
+**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.98](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
 ```sh
-npm install -g ./homebridge-tapo-energy-0.1.10-beta.80.tgz
+npm install -g ./homebridge-tapo-energy-0.1.10-beta.98.tgz
 ```
 
 Requires Homebridge 2.5+ with Matter enabled on the bridge.
