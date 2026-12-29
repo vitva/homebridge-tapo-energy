@@ -143,3 +143,20 @@ test('H100 siren reports unavailable after repeated read failures and recovers i
     handler.stop();
   }
 });
+test('retired H100 siren handler ignores a late in-flight poll response', async () => {
+  let resolveInfo;
+  const { handler, services } = makeHarness('switch', {
+    getInfo: () => new Promise(resolve => { resolveInfo = resolve; }),
+  });
+  const on = services.get('Switch').getCharacteristic('On');
+  const pending = handler.pollPromise;
+  handler.stop();
+  resolveInfo({ in_alarm: true });
+  await pending;
+  assert.equal(on.value, undefined);
+  assert.equal(handler.state.alarmActive, undefined);
+  assert.equal(handler.reachable, true);
+  assert.equal(handler.pollTimer.hasRef?.(), undefined);
+  await handler.pollAlarmState();
+  assert.equal(handler.state.alarmActive, undefined);
+});
