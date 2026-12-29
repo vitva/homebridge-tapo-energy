@@ -171,8 +171,10 @@ class TapoEnergyPlatform {
             previous.energySentAt = now;
           }
         }
-        this.unregisterHomeAccessory(dev.info?.device_id || dev.id);
-        this.homeHandlers.delete(dev.id);
+        if (!preference.keepHomeKit) {
+          this.unregisterHomeAccessory(dev.info?.device_id || dev.id);
+          this.homeHandlers.delete(dev.id);
+        }
         const previous = this.deviceMatterValues.get(uuid) || {};
         const values = { on, power: power.activePower };
         if (publishOutletEnergy) {
@@ -540,7 +542,7 @@ class TapoEnergyPlatform {
         }
         const matterWanted = relay.powerCapable === true && this.matterEnabled() &&
           ['auto', 'outlet'].includes(pref.entity);
-        if (matterWanted && this.matterRegistered.has(this.matterOutletUuid(relay))) {
+        if (matterWanted && !pref.keepHomeKit && this.matterRegistered.has(this.matterOutletUuid(relay))) {
           this.unregisterHomeAccessory(child.device_id);
           this.homeHandlers.delete(child.device_id);
           continue;
