@@ -59,7 +59,7 @@
     <div id="device-publication-status" class="small text-muted mb-2">Загрузка списка устройств…</div>
     <div class="table-responsive">
       <table class="table table-sm align-middle">
-        <thead><tr><th>Устройство</th><th>Сущность</th><th class="text-end">Показывать</th><th class="text-end">Оставить также HomeKit</th><th>Датчик двери для гаража</th></tr></thead>
+        <thead><tr><th>Устройство</th><th>Сущность</th><th class="text-end">Показывать</th><th class="text-end">Выключатель сирены</th><th class="text-end">Оставить также HomeKit</th><th>Датчик двери для гаража</th></tr></thead>
         <tbody id="device-publication-list"></tbody>
       </table>
     </div>
@@ -685,6 +685,24 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         note.textContent = 'Для этой модели пока нет адаптера Apple Home';
         visibleCell.append(note);
       }
+      const sirenSwitchCell = document.createElement('td');
+      sirenSwitchCell.className = 'text-end';
+      let publishAlarmSwitch = null;
+      if (dev.isHub) {
+        publishAlarmSwitch = document.createElement('input');
+        publishAlarmSwitch.type = 'checkbox';
+        publishAlarmSwitch.className = 'form-check-input';
+        publishAlarmSwitch.checked = pref.publishAlarmSwitch === true;
+        publishAlarmSwitch.disabled = selectedEntity !== 'alarm';
+        publishAlarmSwitch.setAttribute('aria-label', 'Публиковать дополнительный выключатель сирены для ' + (dev.name || dev.id));
+        sirenSwitchCell.append(publishAlarmSwitch);
+      } else {
+        sirenSwitchCell.textContent = '—';
+        sirenSwitchCell.className += ' text-muted';
+      }
+      entity.addEventListener('change', () => {
+        if (publishAlarmSwitch) publishAlarmSwitch.disabled = entity.value !== 'alarm';
+      });
       const keepCell = document.createElement('td');
       keepCell.className = 'text-end';
       let keepHomeKit = null;
@@ -724,9 +742,9 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         garageCell.className = 'text-muted';
       }
       if (garageSensor) garageCell.append(garageSensor);
-      row.append(name, entityCell, visibleCell, keepCell, garageCell);
+      row.append(name, entityCell, visibleCell, sirenSwitchCell, keepCell, garageCell);
       row.dataset.deviceId = dev.id;
-      row._tapoControls = { entity, toggle, keepHomeKit, garageSensor, supported };
+      row._tapoControls = { entity, toggle, keepHomeKit, garageSensor, publishAlarmSwitch, supported };
       host.append(row);
     }
     status.textContent = 'Совместимых устройств для публикации: ' + publishable + '. Скрытые устройства продолжают участвовать в учёте энергии.';
@@ -749,6 +767,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         item.hidden = !controls.toggle.checked;
         if (controls.supported) item.entity = controls.entity.value;
         if (controls.keepHomeKit) item.keepHomeKit = controls.keepHomeKit.checked;
+        if (controls.publishAlarmSwitch) item.publishAlarmSwitch = controls.publishAlarmSwitch.checked;
         if (controls.garageSensor) item.garageSensorId = controls.garageSensor.value;
         existing.set(id, item);
       }
