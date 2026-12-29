@@ -1,0 +1,86 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { prover, passwordScalars } = require('../lib/transport/spake2p');
+const { credential } = require('../lib/transport/tpap');
+const { sha256Crypt } = require('../lib/transport/sha-crypt');
+const { SessionTransport, refused } = require('../lib/transport/session');
+const { TapoError, parseAnswer } = require('../lib/transport/klap');
+
+const RFC = {
+  w0: 'bb8e1bbcf3c48f62c08db243652ae55d3e5586053fca77102994f23ad95491b3',
+  w1: '7e945f34d78785b8a3ef44d0df5a1a97d6b3b460409a345ca7830387a74b1dba',
+  x: 'd1232c8e8693d02368976c174e2088851b8365d0d79a9eee709c6a05a2fad539',
+  shareP: '04ef3bd051bf78a2234ec0df197f7828060fe9856503579bb1733009042c15c0c1de127727f418b5966afadfdd95a6e4591d171056b333dab97a79c7193e341727',
+  shareV: '04c0f65da0d11927bdf5d560c69e1d7d939a05b0e88291887d679fcadea75810fb5cc1ca7494db39e82ff2f50665255d76173e09986ab46742c798a9a68437b048',
+  confirmP: '926cc713504b9b4d76c9162ded04b5493e89109f6d89462cd33adc46fda27527',
+  confirmV: '9747bcc4f8fe9f63defee53ac9b07876d907d55047e6ff2def2e7529089d3e68',
+  shared: '0c5f8ccd1413423a54f6c1fb26ff01534a87f893779c6e68666d772bfd91f3e7',
+};
+const hex = value => Buffer.from(value, 'hex');
+const account = { email: 'me@example.com', password: 'pw-me' };
+const md5 = value => crypto.createHash('md5').update(value).digest('hex').toUpperCase();
+
+test('SPAKE2+ matches RFC 9383 P-256 test vectors', async () => {
+  const p = prover({
+    w0: BigInt('0x' + RFC.w0), w1: BigInt('0x' + RFC.w1), x: BigInt('0x' + RFC.x),
+    deviceShare: hex(RFC.shareV),
+    context: Buffer.from('SPAKE2+-P256-SHA256-HKDF-SHA256-HMAC-SHA256 Test Vectors'),
+    idProver: Buffer.from('client'), idVerifier: Buffer.from('server'),
+  });
+  assert.equal(p.share.toString('hex'), RFC.shareP);
+  assert.equal(p.confirm.toString('hex'), RFC.confirmP);
+  assert.equal(p.expected.toString('hex'), RFC.confirmV);
+  assert.equal(p.key.toString('hex'), RFC.shared);
+  const scalars = await passwordScalars('x', Buffer.alloc(16), 1);
+  assert.throws(() => prover({ ...scalars, deviceShare: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]), context: Buffer.alloc(0) }));
+});
+
+test('TPAP derives only the password form explicitly requested by the device', () => {
+  const shadow = id => ({ type: 'password_shadow', params: { passwd_id: id } });
+  assert.equal(credential(account, undefined, ''), 'me@example.com/pw-me');
+  assert.equal(credential(account, shadow(2), ''), '7b338411324a6bc52b6790861a4b32c97fc79f6e');
+  assert.equal(credential(account, shadow(3), '34-EA-34-5A-C0-DE'), credential(account, shadow(3), '34:ea:34:5a:c0:de'));
+  assert.equal(credential(account, shadow(4), ''), 'pw-me');
+  const crypt = (password, prefix) => credential({ password }, { type: 'password_shadow', params: { passwd_id: 5, passwd_prefix: prefix } }, '');
+  assert.equal(crypt('Hello world!', '$5$saltstring'), '$5$saltstring$5B8vYYiY.CVt1RlTTf8KbXBH3hsxY/GNooZaBBGWEc5');
+  assert.equal(crypt('Hello world!', '$5$rounds=10000$saltstringsaltstring'), '$5$rounds=10000$saltstringsaltst$3xv.VbSHBb41AL9AvLeujZkZRBAwqFMz2.opqey6IcA');
+  assert.equal(sha256Crypt('hunter2', '$5$SanLv2iJ5eS/8F85$'), '$5$SanLv2iJ5eS/8F85$bpyBLtYAtKvh8tnNopK6r.tH3KYe39JLToe4minczu6');
+  assert.throws(() => crypt('x', '$5$rounds=999999999$abc'), /too many rounds/);
+  assert.throws(() => credential(account, shadow(9), ''), error => error.code === 'UNSUPPORTED');
+});
+
+test('TPAP refuses to guess between accounts and remembers a refused local login', async () => {
+  refused.clear();
+  class FakeTransport extends SessionTransport {
+    constructor(options) { super(options); this.attempts = 0; }
+    async open(login) {
+      this.attempts++;
+      if (login.password === 'wrong') throw new TapoError('it refuses its password', 'WRONG_LOGIN');
+      return { until: Date.now() + 60_000 };
+    }
+    async talk() { return { error_code: 0, result: {} }; }
+  }
+  const owner = md5(account.email);
+  const options = { host: '192.0.2.10', mac: '34:EA:34:5A:C0:DE', owner, accounts: [{ ...account, password: 'wrong' }] };
+  const first = new FakeTransport(options);
+  await assert.rejects(first.authenticate(), error => error.code === 'WRONG_LOGIN');
+  const second = new FakeTransport(options);
+  await assert.rejects(second.authenticate(), error => error.code === 'WRONG_LOGIN');
+  assert.equal(first.attempts + second.attempts, 1, 'a refusal is cached for this device/account for an hour');
+
+  const multiple = new FakeTransport({ ...options, owner: null, accounts: [account, { email: 'other@example.com', password: 'pw' }] });
+  await assert.rejects(multiple.authenticate(), error => error.code === 'NO_ACCOUNT');
+  assert.equal(multiple.attempts, 0, 'multiple accounts without an owner must never be guessed');
+
+  const fixed = new FakeTransport({ ...options, accounts: [account] });
+  assert.equal((await fixed.authenticate()).authenticated, true);
+  assert.equal(fixed.account, 0);
+});
+
+test('TPAP JSON parser tolerates non-standard numeric meter values without losing the answer', () => {
+  assert.deepEqual(parseAnswer('{"error_code":0,"result":{"energy_mwh":/.0*/,"device_on":true}}'), {
+    error_code: 0, result: { energy_mwh: null, device_on: true },
+  });
+});
