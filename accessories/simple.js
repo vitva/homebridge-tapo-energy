@@ -33,7 +33,7 @@ class SimpleAccessory extends BaseAccessory {
 
   async setOn(on) {
     try {
-      await this.device.setInfo({ device_on: on });
+      await this.device.setInfo({ device_on: on }, { priority: 'control' });
       this.state.on = on;
       this.svc.updateCharacteristic(this.entity === 'valve' ? this.hap.Characteristic.Active : this.hap.Characteristic.On,
         this.entity === 'valve' ? (on ? this.hap.Characteristic.Active.ACTIVE : this.hap.Characteristic.Active.INACTIVE) : on);
