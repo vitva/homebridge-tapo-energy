@@ -175,12 +175,12 @@ test('repairs a truncated CSV tail from the last persisted JSON sample without l
     store.save(true);
 
     const archive = path.join(directory, 'energy-history.csv');
-    const lines = fs.readFileSync(archive, 'utf8').trimEnd().split('\\n');
-    fs.writeFileSync(archive, lines.slice(0, -1).join('\\n') + '\\n' + '"2026-12-24T11:00:00.000Z","plug-tail","120","230');
+    const lines = fs.readFileSync(archive, 'utf8').trimEnd().split('\n');
+    fs.writeFileSync(archive, lines.slice(0, -1).join('\n') + '\n' + '"2026-12-24T11:00:00.000Z","plug-tail","120","230');
 
     const restored = new EnergyStore(directory);
     const repaired = fs.readFileSync(archive, 'utf8');
-    assert.equal(repaired.trimEnd().split('\\n').length, 3);
+    assert.equal(repaired.trimEnd().split('\n').length, 3);
     assert.match(repaired, /"plug-tail","100"/);
     assert.match(repaired, /"plug-tail","120","230","12","102","102","0.5"/);
     assert.equal(restored.counter('plug-tail').totalWh, 102);
