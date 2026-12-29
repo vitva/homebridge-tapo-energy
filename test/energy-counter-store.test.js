@@ -141,7 +141,7 @@ test('recovers the latest cumulative counter from the append-only CSV when JSON 
     assert.equal(restored.counter('plug-recovery').started, true);
     assert.equal(restored.counter('plug-recovery').lastMonth, 504);
     const csv = fs.readFileSync(path.join(directory, 'energy-history.csv'), 'utf8');
-    assert.match(csv, /"2026-12-24T11:00:00.000Z","plug-recovery"/);
+    assert.match(csv, /"plug-recovery","320"/);
   });
 });
 
@@ -181,8 +181,8 @@ test('repairs a truncated CSV tail from the last persisted JSON sample without l
     const restored = new EnergyStore(directory);
     const repaired = fs.readFileSync(archive, 'utf8');
     assert.equal(repaired.trimEnd().split('\\n').length, 3);
-    assert.match(repaired, /"2026-12-24T10:00:00.000Z","plug-tail"/);
-    assert.match(repaired, /"2026-12-24T11:00:00.000Z","plug-tail"/);
+    assert.match(repaired, /"plug-tail","100"/);
+    assert.match(repaired, /"plug-tail","120","230","12","102","102","0.5"/);
     assert.equal(restored.counter('plug-tail').totalWh, 102);
   });
 });
