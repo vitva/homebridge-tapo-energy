@@ -36,7 +36,8 @@
     "prepublishOnly": "npm test"
   },
   "dependencies": {
-    "@homebridge/plugin-ui-utils": "^2.2.6"
+    "@homebridge/plugin-ui-utils": "^2.2.6",
+    "@noble/curves": "^1.9.8"
   },
   "pluginType": "platform",
   "repository": {
