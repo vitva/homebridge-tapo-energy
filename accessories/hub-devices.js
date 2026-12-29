@@ -136,9 +136,10 @@ class PresenceAccessory extends HubSensorAccessory {
 
 /** H100 siren: expose either a two-way Switch or a HomeKit SecuritySystem. */
 class HubAlarmAccessory extends BaseAccessory {
-  constructor(platform, accessory, hub, mode = 'alarm') {
+  constructor(platform, accessory, hub, mode = 'alarm', options = {}) {
     super(platform, accessory, hub);
     this.mode = mode;
+    this.publishSwitch = mode === 'alarm' && options.publishSwitch === true;
     this.stopped = false;
     this.alarmAcknowledged = accessory.context.alarmAcknowledged === true;
     this.lastAlarmState = undefined;
@@ -146,22 +147,7 @@ class HubAlarmAccessory extends BaseAccessory {
     const { Service, Characteristic } = this.hap;
     if (mode === 'switch') {
       this.svc = this.service(Service.Switch, accessory.displayName);
-      this.svc.getCharacteristic(Characteristic.On)
-        .onGet(() => this.value(Boolean(this.state.on)))
-        .onSet(async value => {
-          const on = Boolean(value);
-          try {
-            await hub.soundAlarm(on);
-          } catch (error) {
-            this.log.warn(`[${this.name}] could not ${on ? 'start' : 'stop'} H100 siren: ${error.message}`);
-            throw this.commFailure();
-          }
-          this.alarmAcknowledged = !on;
-          this.persistAcknowledgement();
-          this.state.on = on;
-          this.svc.updateCharacteristic(Characteristic.On, on);
-          platform.devicePolled(hub, 'soon');
-        });
+      this.bindSwitchService(this.svc);
     } else {
       this.svc = this.service(Service.SecuritySystem, accessory.displayName);
       this.current = this.svc.getCharacteristic(Characteristic.SecuritySystemCurrentState)
@@ -171,25 +157,43 @@ class HubAlarmAccessory extends BaseAccessory {
       target.setProps({ validValues: [Characteristic.SecuritySystemTargetState.DISARM] })
         .onGet(() => this.value(Characteristic.SecuritySystemTargetState.DISARM))
         .onSet(async () => {
-          try {
-            await hub.soundAlarm(false);
-          } catch (error) {
-            this.log.warn(`[${this.name}] could not stop H100 siren: ${error.message}`);
-            throw this.commFailure();
-          }
-          this.alarmAcknowledged = true;
-          this.persistAcknowledgement();
-          this.updateSecurityState(false);
+          await this.setSiren(false);
           target.updateValue(Characteristic.SecuritySystemTargetState.DISARM);
-          platform.devicePolled(hub, 'soon');
           await this.pollAlarmState();
         });
       target.updateValue(Characteristic.SecuritySystemTargetState.DISARM);
+      if (this.publishSwitch) {
+        this.switchSvc = this.service(Service.Switch, `${accessory.displayName} Automation Switch`, 'alarm-switch');
+        this.bindSwitchService(this.switchSvc);
+      }
       this.updateSecurityState(false);
     }
     this.pollTimer = setInterval(() => void this.pollAlarmState(), 1000);
     this.pollTimer.unref?.();
     void this.pollAlarmState();
+  }
+
+  bindSwitchService(service) {
+    const { Characteristic } = this.hap;
+    service.getCharacteristic(Characteristic.On)
+      .onGet(() => this.value(Boolean(this.state.alarmActive && !this.alarmAcknowledged)))
+      .onSet(async value => this.setSiren(Boolean(value)));
+  }
+
+  async setSiren(on) {
+    try {
+      await this.device.soundAlarm(on);
+    } catch (error) {
+      this.log.warn(`[${this.name}] could not ${on ? 'start' : 'stop'} H100 siren: ${error.message}`);
+      throw this.commFailure();
+    }
+    this.alarmAcknowledged = !on;
+    this.persistAcknowledgement();
+    this.state.alarmActive = on;
+    if (this.mode === 'switch') this.state.on = on;
+    else this.updateSecurityState(on);
+    if (this.mode === 'switch') this.svc.updateCharacteristic(this.hap.Characteristic.On, on);
+    this.platform.devicePolled(this.device, 'soon');
   }
 
   persistAcknowledgement() {
@@ -212,6 +216,7 @@ class HubAlarmAccessory extends BaseAccessory {
     if (typeof alarmActive === 'boolean') this.state.alarmActive = alarmActive;
     const state = this.securityState();
     this.current.updateValue(state);
+    if (this.switchSvc) this.switchSvc.updateCharacteristic(this.hap.Characteristic.On, Boolean(this.state.alarmActive && !this.alarmAcknowledged));
     return state;
   }
 
