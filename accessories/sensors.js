@@ -19,7 +19,8 @@ function battery(acc) {
 
 function updateBattery(acc, child) {
   const { Characteristic } = acc.hap;
-  acc.state.lowBattery = typeof child.at_low_battery === 'boolean' ? child.at_low_battery : undefined;
+  acc.state.lowBattery = typeof child.at_low_battery === 'boolean' ? child.at_low_battery
+    : typeof child.is_low === 'boolean' ? child.is_low : undefined;
   acc.state.batteryPercent = typeof child.battery_percentage === 'number' &&
     Number.isFinite(child.battery_percentage) && child.battery_percentage >= 0 && child.battery_percentage <= 100
     ? child.battery_percentage : undefined;
