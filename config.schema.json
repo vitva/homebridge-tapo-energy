@@ -48,6 +48,25 @@
         "maximum": 600,
         "description": "Частота полной телеметрии устройств, которые не опубликованы как Matter-розетки. По умолчанию 30 секунд, как в Tapo Hub. Состояние On/Off обновляется отдельно примерно каждые 3 секунды; поиск новых устройств выполняется раз в 2 минуты."
       },
+      "matterFastLane": {
+        "title": "Включить Matter Fast Lane для S200D",
+        "type": "boolean",
+        "default": false,
+        "description": "Дополнительный Matter-клиент для прямой передачи вращения диска S200D через H100. Не заменяет обычный опрос событий и не влияет на счётчик энергии."
+      },
+      "matterFastLanePairingCode": {
+        "title": "Одноразовый код сопряжения Matter Fast Lane",
+        "type": "string",
+        "format": "password",
+        "description": "Необязательно. Код H100, созданный в режиме сопряжения Matter. Используется один раз при запуске; после успешного сопряжения удалите его из настройки."
+      },
+      "matterFastLanePort": {
+        "title": "UDP-порт Matter Fast Lane",
+        "type": "integer",
+        "default": 5560,
+        "minimum": 1024,
+        "maximum": 65535
+      },
       "sweep": {
         "title": "Сканировать локальную сеть /24",
         "type": "boolean",
