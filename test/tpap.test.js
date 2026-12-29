@@ -223,3 +223,32 @@ test('TPAP rejects malformed PBKDF2 iteration counts before password derivation'
     );
   }
 });
+
+test('TPAP serializes concurrent requests so a session sequence cannot be used in parallel', async () => {
+  const transport = new TpapTransport({ host: '127.0.0.1', accounts: [] });
+  transport.session = {};
+  const started = [];
+  const releases = [];
+  let active = 0;
+  let maximumActive = 0;
+  transport.talk = async request => {
+    active++;
+    maximumActive = Math.max(maximumActive, active);
+    started.push(request.id);
+    await new Promise(resolve => releases.push(resolve));
+    active--;
+    return request.id;
+  };
+
+  const first = transport.send({ id: 1 });
+  const second = transport.send({ id: 2 });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(started, [1], 'the second request must wait behind the first');
+  releases.shift()();
+  assert.equal(await first, 1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(started, [1, 2]);
+  releases.shift()();
+  assert.equal(await second, 2);
+  assert.equal(maximumActive, 1, 'only one encrypted request may be in flight per session');
+});
