@@ -202,3 +202,24 @@ test('TPAP rejects invalid initial sequence values during the SPAKE handshake', 
     );
   }
 });
+
+test('TPAP rejects malformed PBKDF2 iteration counts before password derivation', async () => {
+  for (const iterations of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, 1_000_001, NaN]) {
+    const transport = new TpapTransport({ host: '127.0.0.1', accounts: [] });
+    transport.step = async params => {
+      if (params.sub_method === 'pake_register') {
+        return {
+          cipher_suites: [1], encryption: ['aes_128_ccm'], iterations,
+          extra_crypt: {}, dev_salt: Buffer.alloc(16, 0x41).toString('base64'),
+          dev_share: Buffer.from(RFC.shareV, 'hex').toString('base64'),
+          dev_random: Buffer.alloc(32, 0x27).toString('base64'),
+        };
+      }
+      throw new Error('pake_share must not be sent for invalid iteration counts');
+    };
+    await assert.rejects(
+      transport.prove({ user_hash_type: 1 }, () => 'pw'),
+      error => error.code === 'HANDSHAKE',
+    );
+  }
+});
