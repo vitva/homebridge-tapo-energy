@@ -609,8 +609,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
     return { blocks, index, original, alias };
   }
 
-  function renderDevicePublication(devices, hubChildren = [], relayChildren = []) {
-    latestDashboardDevices = [...(Array.isArray(devices) ? devices : []), ...(Array.isArray(hubChildren) ? hubChildren.map(child => ({ ...child, isHubChild: true })) : []), ...(Array.isArray(relayChildren) ? relayChildren.map(child => ({ ...child, isRelayChild: true })) : [])];
+  function renderDevicePublication(devices, hubChildren = [], relayChildren = [], hubs = []) {
+    latestDashboardDevices = [...(Array.isArray(devices) ? devices : []), ...(Array.isArray(hubChildren) ? hubChildren.map(child => ({ ...child, isHubChild: true })) : []), ...(Array.isArray(relayChildren) ? relayChildren.map(child => ({ ...child, isRelayChild: true })) : []), ...(Array.isArray(hubs) ? hubs.map(hub => ({ ...hub, kind: 'hub', isHub: true })) : [])];
     const host = $('device-publication-list');
     const status = $('device-publication-status');
     const save = $('save-device-publication');
@@ -637,7 +637,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       title.textContent = dev.name || dev.model || dev.id;
       const sub = document.createElement('div');
       sub.className = 'small text-muted';
-      sub.textContent = (dev.model || 'Tapo') + (dev.isHubChild ? ' · устройство H100' : (dev.isRelayChild ? ' · ' + tr('реле') + ' ' + (dev.parentName || '') : (dev.online ? ' · в сети' : ' · нет связи')));
+      sub.textContent = (dev.model || 'Tapo') + (dev.isHub ? ' · сирена H100' : (dev.isHubChild ? ' · устройство H100' : (dev.isRelayChild ? ' · ' + tr('реле') + ' ' + (dev.parentName || '') : (dev.online ? ' · в сети' : ' · нет связи'))));
       name.append(title, sub);
       const entityCell = document.createElement('td');
       const entity = document.createElement('select');
@@ -653,6 +653,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
         leak: [['leak', 'Датчик протечки']],
         climate: [['climate', 'Температура и влажность']],
         presence: [['presence', 'Датчик присутствия']],
+        hub: [['switch', 'Переключатель сирены'], ['alarm', 'Охранная система']],
       };
       const supported = dev.powerCapable === true || Boolean(entityOptions[dev.kind]);
       const options = [['auto', 'Автоматически'], ...(entityOptions[dev.kind] || (dev.powerCapable ? entityOptions.plug : []))];
@@ -773,7 +774,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       if (!devicePublicationConfig) {
         try { devicePublicationConfig = await loadDevicePublicationConfig(); } catch {}
       }
-      renderDevicePublication(data.homeDevices || data.devices || [], data.hubChildren || [], data.relayChildren || []);
+      renderDevicePublication(data.homeDevices || data.devices || [], data.hubChildren || [], data.relayChildren || [], data.hubs || []);
       if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
