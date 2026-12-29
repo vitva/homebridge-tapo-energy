@@ -33,7 +33,9 @@ Tapo H100/H200 hubs and devices identified by Tapo as hubs are excluded during U
 ## Polling cadence
 
 - HomeKit on/off and accessory state refresh: every 3 seconds.
-- Full device telemetry and energy sampling: every 10 seconds by default (configurable from 10 to 600 seconds).
+- Matter outlet full telemetry and energy sampling: every 10 seconds by default (configurable with `matterPollSeconds`).
+- Other device telemetry: every 30 seconds by default (configurable with `pollSeconds`).
+- The scheduler ticks at the faster configured cadence; each device is sampled only when its own deadline is due.
 - UDP device discovery: every 2 minutes, independently of telemetry sampling.
 - H100 child-device reconciliation: every 60 seconds.
 - Cumulative Matter energy reports remain rate-limited to at most once per minute; the local energy counters and hourly archive continue to be maintained independently of Matter publication.
