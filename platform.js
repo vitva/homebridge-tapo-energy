@@ -262,6 +262,7 @@ class TapoEnergyPlatform {
     const entity = pref.entity || 'auto';
     const detected = dev.kind || kindOf(dev.rec || dev);
     const kind = entity === 'auto' ? detected : entity;
+    if (detected === 'plug' && dev.powerCapable === true && this.matterEnabled() && ['auto', 'outlet'].includes(entity)) return;
     const Categories = this.api.hap.Categories;
     const hkId = info.device_id || dev.id;
     const name = pref.name || dev.name || dev.model || 'Tapo device';
@@ -419,14 +420,20 @@ class TapoEnergyPlatform {
       dev.info = info;
       dev.name = info.nickname || dev.model || 'Tapo device';
       dev.kind = kindOf(dev.rec || dev);
-      await this.setupHomeAccessory(dev, info);
-      const handler = this.homeHandlers.get(dev.id);
-      if (handler) { handler.setReachable(true); handler.update(info); }
       if (!['plug'].includes(dev.kind)) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
         return;
       }
-      const energy = await request('get_energy_usage');
+      let energy;
+      try { energy = await request('get_energy_usage'); }
+      catch (energyError) {
+        dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
+        await this.setupHomeAccessory(dev, info);
+        const fallbackHandler = this.homeHandlers.get(dev.id);
+        if (fallbackHandler) { fallbackHandler.setReachable(true); fallbackHandler.update(info); }
+        this.log.debug(`${dev.name}: energy endpoint unavailable; retaining its regular HomeKit accessory: ${energyError.message}`);
+        return;
+      }
       // Optional live electrical telemetry. A device that does not implement
       // get_emeter_data must continue to work with its existing energy data.
       let emeter = {};
@@ -468,10 +475,16 @@ class TapoEnergyPlatform {
       dev.lastError = null;
       if (watts === null && todayWh === null && monthWh === null && voltage === null) {
         dev.reading = null;
+        await this.setupHomeAccessory(dev, info);
+        const fallbackHandler = this.homeHandlers.get(dev.id);
+        if (fallbackHandler) { fallbackHandler.setReachable(true); fallbackHandler.update(info); }
         this.log.warn(`${dev.name} (${dev.ip}): KLAP connected, but get_energy_usage returned no recognized numeric telemetry fields. Keys: ${Object.keys(energy).join(', ') || '(empty)'}`);
         return;
       }
       if (Number.isFinite(watts) && watts >= 0) dev.powerCapable = true;
+      await this.setupHomeAccessory(dev, info);
+      const handler = this.homeHandlers.get(dev.id);
+      if (handler) { handler.setReachable(true); handler.update(info); }
       dev.reading = { watts, voltage, current, todayWh, monthWh };
       dev.counter = this.store.counter(dev.id);
       const wasStarted = dev.counter.started;
@@ -486,6 +499,11 @@ class TapoEnergyPlatform {
       this.log.info(`${dev.name} [${dev.ip}] — ${watts === null ? 'power: n/a' : `power: ${watts.toFixed(1)} W`}; ${voltage === null ? 'voltage: n/a' : `voltage: ${voltage.toFixed(1)} V`}; ${current === null ? 'current: n/a' : `current: ${current.toFixed(3)} A`}; ${todayWh === null ? 'today: n/a' : `today: ${todayWh} Wh`}; ${monthWh === null ? 'month: n/a' : `month: ${monthWh} Wh`}; total: ${dev.totalWh.toFixed(1)} Wh`);
     } catch (e) {
       dev.lastError = e.message;
+      if (dev.info && !dev.homeReady && !dev.powerCapable) {
+        try { await this.setupHomeAccessory(dev, dev.info); } catch (setupError) { this.log.debug(`${dev.name}: HomeKit setup: ${setupError.message}`); }
+      }
+      const handler = this.homeHandlers.get(dev.id);
+      if (handler) handler.setReachable(false);
       // Do not keep reporting an old live-power sample as if the device were online.
       // Its persisted cumulative energy counter remains available to the account meter.
       dev.reading = null;
