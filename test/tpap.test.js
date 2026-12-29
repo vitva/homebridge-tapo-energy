@@ -173,3 +173,32 @@ test('TPAP uses the last uint32 sequence once, then reauthenticates instead of w
     error => error.code === 'EXPIRED',
   );
 });
+
+test('TPAP rejects invalid initial sequence values during the SPAKE handshake', async () => {
+  for (const startSeq of [-1, 0x1_0000_0000, Number.MAX_SAFE_INTEGER + 1, 1.5]) {
+    const transport = new TpapTransport({ host: '127.0.0.1', accounts: [] });
+    let userRandom;
+    const devRandom = Buffer.alloc(32, 0x27);
+    const devSalt = Buffer.alloc(16, 0x41);
+    transport.step = async params => {
+      if (params.sub_method === 'pake_register') {
+        userRandom = Buffer.from(params.user_random, 'base64');
+        return {
+          cipher_suites: [1], encryption: ['aes_128_ccm'], iterations: 1,
+          extra_crypt: {}, dev_salt: devSalt.toString('base64'),
+          dev_share: Buffer.from(RFC.shareV, 'hex').toString('base64'),
+          dev_random: devRandom.toString('base64'),
+        };
+      }
+      const scalars = await passwordScalars('pw', devSalt, 1);
+      const context = crypto.createHash('sha256')
+        .update(Buffer.concat([Buffer.from('PAKE V1'), userRandom, devRandom])).digest();
+      const p = prover({ ...scalars, deviceShare: Buffer.from(RFC.shareV, 'hex'), context });
+      return { dev_confirm: p.expected.toString('base64'), stok: 'token', start_seq: startSeq };
+    };
+    await assert.rejects(
+      transport.prove({ user_hash_type: 1 }, () => 'pw'),
+      error => error.code === 'HANDSHAKE',
+    );
+  }
+});
