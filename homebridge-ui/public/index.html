@@ -630,7 +630,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       toggle.type = 'checkbox';
       toggle.className = 'form-check-input';
       toggle.checked = pref.hidden !== true;
-      toggle.disabled = !supported;
+      toggle.disabled = false;
       toggle.setAttribute('aria-label', 'Показывать ' + (dev.name || dev.model || dev.id) + ' в Apple Home');
       visibleCell.append(toggle);
       if (supported) publishable++;
@@ -646,7 +646,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       host.append(row);
     }
     status.textContent = 'Совместимых устройств для публикации: ' + publishable + '. Скрытые устройства продолжают участвовать в учёте энергии.';
-    save.disabled = publishable === 0;
+    save.disabled = latestDashboardDevices.length === 0;
   }
 
   async function saveDevicePublication() {
@@ -660,10 +660,10 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       for (const row of $('device-publication-list').querySelectorAll('tr[data-device-id]')) {
         const id = row.dataset.deviceId;
         const controls = row._tapoControls;
-        if (!controls?.supported) continue;
+        if (!controls) continue;
         const item = existing.get(id) || { id };
         item.hidden = !controls.toggle.checked;
-        item.entity = controls.entity.value;
+        if (controls.supported) item.entity = controls.entity.value;
         existing.set(id, item);
       }
       const updated = { ...current.original, platform: current.original.platform || current.alias, devices: [...existing.values()] };
