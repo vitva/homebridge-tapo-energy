@@ -390,6 +390,7 @@ class TapoEnergyPlatform {
     if (!this.api.hap?.Categories || !this.api.platformAccessory) return;
     const preference = this.devicePreference(hub.id);
     const mode = preference.entity;
+    const publishSwitch = mode === 'alarm' && preference.publishAlarmSwitch === true;
     const existing = this.hubAlarmHandlers.get(hub.id);
     if (preference.hidden || !['switch', 'alarm'].includes(mode)) {
       existing?.stop();
@@ -398,7 +399,7 @@ class TapoEnergyPlatform {
       this.unregisterHomeAccessory(hub.id);
       return;
     }
-    if (existing?.mode === mode) {
+    if (existing?.mode === mode && existing.publishSwitch === publishSwitch) {
       existing.setReachable(true);
       existing.update(info);
       return;
@@ -410,18 +411,22 @@ class TapoEnergyPlatform {
     const category = mode === 'alarm' ? (Categories.ALARM_SYSTEM || Categories.SWITCH) : Categories.SWITCH;
     const accessory = this.accessoryFor(hub.id, preference.name || `${hub.name || hub.model || 'Tapo H100'} Siren`, category);
     accessory.category = category;
-    const staleType = mode === 'switch' ? Service.SecuritySystem : Service.Switch;
-    if (staleType) {
-      const stale = accessory.getService(staleType);
+    if (mode === 'switch') {
+      const stale = accessory.getService(Service.SecuritySystem);
       if (stale) accessory.removeService(stale);
+    } else if (Service.Switch) {
+      const staleDefaultSwitch = accessory.getService(Service.Switch);
+      if (staleDefaultSwitch) accessory.removeService(staleDefaultSwitch);
+      const staleAutomationSwitch = accessory.getServiceById?.(Service.Switch, 'alarm-switch');
+      if (staleAutomationSwitch && staleAutomationSwitch !== staleDefaultSwitch) accessory.removeService(staleAutomationSwitch);
     }
-    const handler = new HubAlarmAccessory(this, accessory, hub, mode);
+    const handler = new HubAlarmAccessory(this, accessory, hub, mode, { publishSwitch });
     handler.setInfo({ model: hub.model, serial: hub.mac, firmware: info.fw_ver });
     handler.setReachable(true);
     handler.update(info);
     this.hubAlarmHandlers.set(hub.id, handler);
     this.homeHandlers.set(hub.id, handler);
-    this.log.info(`${hub.name || hub.model || hub.id}: H100 siren published in Apple Home as ${mode === 'switch' ? 'switch' : 'security system'}.`);
+    this.log.info(`${hub.name || hub.model || hub.id}: H100 siren published in Apple Home as ${mode === 'switch' ? 'switch' : 'security system'}${publishSwitch ? ' with an additional automation switch' : ''}.`);
   }
   uuid(deviceId) { return this.api.hap.uuid.generate(String(deviceId)); }
   accessoryFor(deviceId, name, category, parentId) {
