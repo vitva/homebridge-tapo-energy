@@ -1,0 +1,51 @@
+# Tapo device accessories — implementation plan
+
+This work is developed separately from the beta.101 release line. The first implementation milestone introduces a per-device preference model; accessory publication and control are added only after the protocol and Homebridge lifecycle have dedicated tests.
+
+## Non-negotiable compatibility rules
+
+- The existing aggregate Matter `ElectricalMeter` keeps its current UUID, clusters, account identity and registration lifecycle.
+- The energy archive (`energy-history.csv`), interval ledger, counters, offsets, chart index and CSV export are not rewritten or reset by device accessory settings.
+- A hidden HomeKit accessory remains discoverable, polled and included in energy accounting. Hiding is a presentation choice, not a device-disable or data-deletion operation.
+- Per-device settings are keyed by the stable Tapo device ID, never by IP address or display name.
+- Existing installations default to current behaviour: all supported devices are eligible for publication, and entity type is `auto`.
+- A device is only offered entity types whose required controls and characteristics can actually be implemented for that model. A selection must not invent fan speed, valve position, dimming, colour or other capabilities.
+- Do not silently publish the same physical plug as duplicate HAP and Matter accessories. The per-device Matter power path and any HAP representation need an explicit, deterministic ownership rule.
+- The existing energy poll path must remain independent: lack of accessory support, an accessory being hidden, or a HomeKit/Matter registration error must never stop energy sampling.
+
+## Reference implementation review
+
+The reference is [pirates-killer/homebridge-tapo-hub](https://github.com/pirates-killer/homebridge-tapo-hub), especially its per-device `devices[]` overrides, device identity/cache, accessory lifecycle and optional Matter plug path. Reuse the design and compatible protocol behaviour, not a wholesale copy of the plugin. Our existing KLAP transport and discovery are already adapted from that project and must not be forked into a second competing transport.
+
+Relevant reference areas:
+- `platform.js`: stable device identity, per-device hidden overrides, accessory registration/removal, polling and Matter accessory lifecycle.
+- `lib/device.js`: device kind detection, local device info/control requests and hub-child handling.
+- `accessories/plug.js`, `accessories/bulb.js`, `accessories/sensors.js`: HomeKit service/characteristic mappings.
+- `accessories/matter-plug.js`: per-plug live power and energy publication over Matter.
+- `homebridge-ui/server.js` and `homebridge-ui/public/app.js`: discovery UI and per-device visibility controls.
+
+## Per-device settings contract
+
+The platform config will use a `devices` array with stable IDs:
+- `id`: Tapo device ID.
+- `hidden`: omit the device's accessory from Apple Home; defaults to false.
+- `name`: optional HomeKit display-name override.
+- `entity`: `auto` or an explicitly supported representation such as `outlet`, `lightbulb`, `switch`, `fan`, or `valve`.
+
+The preference model added in this milestone validates entries and defaults unknown entity values to `auto`. Further entity types are added only alongside their service implementation and tests.
+
+## Delivery phases
+
+1. **Preference core (this branch's first milestone):** normalized per-device preferences and unit tests, with no change to runtime publication or energy calculations.
+2. **Discovery and UI:** expose the known-device list and status in the plugin UI; let the user hide/show each device, set a name and choose an entity. Saving must preserve all unrelated platform config fields.
+3. **HAP accessory adapters:** implement only verified device types and supported controls, with stable UUIDs and safe unregister/re-register behaviour.
+4. **Per-device Matter readings:** where Homebridge Matter supports the required device type and measurement clusters, publish individual plug watts/energy without changing the existing aggregate account meter. Ensure a plug is not duplicated in Apple Home.
+5. **Regression and hardware acceptance:** run the complete CI suite, Matter runtime tests, identity/migration tests and archive stress test. Then test real supported devices and Apple Home before any beta release.
+
+## First supported hardware scope
+
+Start with models already confirmed in the project's user test scope: P110M, S110E, S112, S200D and H100. This is not a claim that every one can be represented as every entity type. H100 is a hub, not an energy meter; its child devices require a separate child-discovery/control implementation. Do not expose H100 as an energy accessory or issue energy polling requests to it.
+
+## Current milestone
+
+The isolated preference helper and tests are present. No HomeKit accessories are published by this milestone, no user settings are changed, and the beta.101 branch and npm dist-tags remain untouched.
