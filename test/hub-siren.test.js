@@ -273,3 +273,26 @@ test('H100 siren and automation switch do not invent an off state before the fir
   sw.handler.stop();
   alarm.handler.stop();
 });
+
+
+test('H100 siren recognizes a retrigger after one delayed pre-stop snapshot', async () => {
+  const { handler, services } = makeHarness('switch', {
+    soundAlarm: async () => ({}),
+  });
+  try {
+    await handler.pollAlarmState();
+    const on = services.get('Switch').getCharacteristic('On');
+    handler.update({ in_alarm: true });
+    assert.equal(on.value, true);
+
+    await handler.setSiren(false);
+    assert.equal(on.value, false);
+    handler.update({ in_alarm: true }); // one delayed snapshot from before stop
+    assert.equal(on.value, false);
+    handler.update({ in_alarm: true }); // the siren has since been triggered again
+    assert.equal(on.value, true);
+    assert.equal(handler.alarmAcknowledged, false);
+  } finally {
+    handler.stop();
+  }
+});
