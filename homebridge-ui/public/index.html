@@ -55,7 +55,7 @@
 
     <hr class="my-4">
     <h5>Публикация устройств в Apple Home</h5>
-    <p class="text-muted small">Выберите, какие совместимые устройства публиковать отдельно. Скрытие не останавливает опрос и не удаляет статистику. На первом этапе доступны Matter-розетки с измерением мощности.</p>
+    <p class="text-muted small">Выберите тип отображения и видимость устройств в Apple Home. Скрытие не останавливает опрос и не удаляет статистику.</p>
     <div id="device-publication-status" class="small text-muted mb-2">Загрузка списка устройств…</div>
     <div class="table-responsive">
       <table class="table table-sm align-middle">
@@ -131,6 +131,31 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
+
+/* Compact device publication controls without reducing touch target size. */
+#device-publication-list td{padding:.35rem .5rem;vertical-align:middle}
+#device-publication-list td:first-child{min-width:0;width:58%}
+#device-publication-list td:first-child>div:first-child{font-weight:500;line-height:1.2}
+#device-publication-list td:first-child .small{font-size:.76rem;line-height:1.2;margin-top:.12rem}
+#device-publication-list .form-select{min-height:30px;padding:.2rem 1.8rem .2rem .5rem;font-size:.82rem}
+#device-publication-list .form-check-input{width:1.1rem;height:1.1rem;margin:0}
+#device-publication-list td:last-child{width:1%;white-space:nowrap;padding-inline:.65rem}
+#device-publication-list tr+tr{border-top-color:var(--bs-border-color-translucent,var(--bs-border-color))}
+#device-publication-status{margin-bottom:.35rem!important}
+#save-device-publication{margin-top:.15rem}
+#plugin-settings .pt-3{padding-top:.65rem!important}
+#plugin-settings hr{margin-block:.85rem!important}
+#plugin-settings h5{margin-bottom:.35rem}
+#plugin-settings p.text-muted{margin-bottom:.55rem}
+#plugin-settings .table-responsive{margin-bottom:.35rem}
+#plugin-settings .table>:not(caption)>*>*{padding:.3rem .45rem}
+@media(max-width:520px){
+  #device-publication-list td:first-child{width:auto}
+  #device-publication-list td:nth-child(2){width:42%}
+  #device-publication-list .form-select{min-width:0!important;max-width:145px}
+  #device-publication-list td:last-child{padding-inline:.4rem}
+}
+
 </style>
 
 <script src="csv-download.js"></script>
