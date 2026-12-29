@@ -108,6 +108,8 @@ class TapoEnergyPlatform {
             await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', clusters.electricalEnergyMeasurement);
           }
         }
+        this.unregisterHomeAccessory(dev.info?.device_id || dev.id);
+        this.homeHandlers.delete(dev.id);
         this.deviceMatterValues.set(uuid, {
           on,
           power: power.activePower,
@@ -349,9 +351,7 @@ class TapoEnergyPlatform {
             hub = createHomeDevice({ ...rec, name: rec.nickname || rec.model }, new KlapTransport({ host: rec.ip, port: rec.port, accounts: this.accounts }));
             this.hubs.set(rec.id, hub);
           } else {
-            hub.ip = rec.ip;
-            hub.transport.setHost(rec.ip);
-            Object.assign(hub, rec);
+            hub.update(rec);
           }
           continue;
         }
