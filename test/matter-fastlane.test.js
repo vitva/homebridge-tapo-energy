@@ -75,3 +75,21 @@ test('Fast Lane adds only missing Matter bindings and preserves other destinatio
     { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
   ], 'the existing binding list is not mutated');
 });
+
+test('Fast Lane does not create a Matter node when stopped during module loading', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-stop-load-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  let finishLoad;
+  const lane = new FastLane({
+    storageDir,
+    log: { debug() {}, info() {}, warn() {} },
+    loader: () => new Promise(resolve => { finishLoad = resolve; }),
+  });
+  const starting = lane.start();
+  await Promise.resolve();
+  await lane.stop();
+  finishLoad({});
+  await starting;
+  assert.equal(lane.node, undefined);
+  assert.equal(lane.status.state, 'stopped');
+});
