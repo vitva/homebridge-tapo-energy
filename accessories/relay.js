@@ -8,7 +8,7 @@ class RelayAccessory extends BaseAccessory {
     const { Service, Characteristic } = this.hap;
     this.svc = this.service(Service.Switch, accessory.displayName);
     this.svc.getCharacteristic(Characteristic.On)
-      .onGet(() => this.value(Boolean(this.state.on)))
+      .onGet(() => this.readOn())
       .onSet(async (v) => {
         const on = Boolean(v);
         try {
@@ -23,8 +23,16 @@ class RelayAccessory extends BaseAccessory {
       });
   }
 
+  readOn() {
+    if (typeof this.state.on !== 'boolean') throw this.commFailure();
+    return this.value(this.state.on);
+  }
+
   update(info) {
-    if (typeof info.device_on !== 'boolean') {return;}
+    if (typeof info.device_on !== 'boolean') {
+      if (info.device_id) this.state.on = undefined;
+      return;
+    }
     this.state.on = info.device_on;
     this.svc.updateCharacteristic(this.hap.Characteristic.On, this.state.on);
   }
