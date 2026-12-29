@@ -283,7 +283,7 @@ test('uses the account-scoped Matter UUID and retires the legacy installation-wi
     assert.equal(accessory.UUID, uuid);
     assert.equal(accessory.manufacturer, 'Tapo Energy');
     assert.equal(accessory.model, 'Electric account');
-    assert.equal(accessory.serialNumber, platform.utilityAccount.account.id);
+    assert.equal(accessory.serialNumber, platform.utilityAccount.account.number);
     assert.equal(accessory.UUID, `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`);
     assert.equal(calls.removed.length, 1);
     assert.equal(calls.removed[0][2][0].UUID, legacyUuid);
@@ -330,7 +330,7 @@ test('registers the production meter with the same Matter identity and measureme
   assert.equal(accessory.displayName, 'Tapo Energy Meter');
   assert.equal(accessory.manufacturer, 'Tapo Energy');
   assert.equal(accessory.model, 'Electric account');
-  assert.equal(accessory.serialNumber, platform.utilityAccount.account.id);
+  assert.equal(accessory.serialNumber, platform.utilityAccount.account.number);
   assert.equal(accessory.UUID, `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`);
   assert.deepEqual(Object.keys(accessory.clusters).sort(), [
     'electricalEnergyMeasurement',
