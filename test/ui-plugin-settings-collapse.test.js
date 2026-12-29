@@ -9,6 +9,14 @@ test('dashboard heading is simplified and the lower plugin sections are collapse
   const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
 
   assert.ok(html.includes('<h5 class="mb-3">Общий счётчик электроэнергии</h5>'));
+  
+  const periodLabel = html.indexOf('Потребление за период');
+  const archiveCount = html.indexOf('id="history-summary"');
+  const chartViewport = html.indexOf('id="chart-viewport"');
+  assert.ok(periodLabel >= 0 && archiveCount > periodLabel && archiveCount < chartViewport,
+    'archive record count is displayed under period consumption and before the chart');
+  assert.ok(!html.includes('chart-latest') && !html.includes('К последним данным'),
+    'the jump-to-latest button is removed');
   assert.ok(!html.includes('>Tapo Energy</h3>'));
   assert.ok(!html.includes('Локальная статистика устройств и общий счётчик электроэнергии'));
 
