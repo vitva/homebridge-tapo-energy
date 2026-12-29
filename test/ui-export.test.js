@@ -141,3 +141,12 @@ test('CSV downloader prepares a Blob URL on desktop and revokes it on cleanup', 
   assert.deepEqual(revoked, ['blob:csv-test']);
   assert.equal(prepared.link.removed, true);
 });
+
+
+test('chart caption spacing, axis title removal, and all-devices label are applied', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  assert.match(html, /class="small text-muted mt-3" id="chart-caption"/);
+  assert.doesNotMatch(html, /axisTitle|Время · часы/);
+  assert.match(html, /<option value="">Все устройства<\/option>/);
+  assert.doesNotMatch(html, /<option value="">Вся установка<\/option>/);
+});
