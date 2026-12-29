@@ -48,15 +48,16 @@ Start with models already confirmed in the project's user test scope: P110M, S11
 
 ## Current milestone
 
-The current runtime work now ports the core Tapo Hub HomeKit accessory lifecycle into Tapo Energy:
+The current runtime work now ports the core Tapo Hub HomeKit accessory lifecycle into Tapo Energy and adds user-selectable on/off entity representations:
 
 - Per-device visibility and entity preference controls are added to the plugin UI and stored in the platform config.
 - Existing Tapo Hub accessory handlers are reused for direct plugs/switches, bulbs (brightness, colour and colour temperature), H100 child buttons (single/double press and rotation events), and motion sensors.
+- Additional explicit entity choices `switch`, `fan`, and `valve` use dedicated on/off HomeKit service adapters; a valve exposes Active/InUse and a generic valve type, while a fan exposes on/off only. No unsupported speed/position capability is invented.
 - The Tapo Hub trigger-log watcher is reused for H100 child events. H100 children are discovered independently and are not inserted into the energy-device registry.
 - The outlet publishes live on/off, active power (mW) and cumulative energy (mWh), and accepts on/off writes through the existing authenticated local KLAP transport.
 - Hiding an outlet unregisters its Home app representation but does not stop polling, remove its counter, alter the aggregate ElectricalMeter, or touch CSV history.
 - H100 hubs and their children are kept outside the energy-device map and counters. Child reads and commands use the existing KLAP transport and the Tapo Hub `control_child` request format.
-- The publication UI offers only entity choices with an implemented adapter and allows hiding discovered devices even when their accessory adapter is not yet available.
+- The publication UI offers `Розетка`, `Лампочка`, `Переключатель`, `Вентилятор`, and `Кран` only where an adapter exists, and allows hiding discovered devices even when their accessory adapter is not yet available.
 - Energy-capable plugs are published through the existing individual Matter outlet path when Matter is enabled; their duplicate HAP outlet is removed. If Matter is unavailable or the device has no energy endpoint, the Tapo Hub HomeKit outlet handler is used.
 - The npm package explicitly includes the new `accessories/` directory.
 
