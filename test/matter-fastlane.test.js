@@ -178,6 +178,42 @@ test('Fast Lane keeps startup failure visible while closing its Matter node', as
 });
 
 
+test('Fast Lane removes hub routes and pairing state when a hub is decommissioned', t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-decommission-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  let reconnectListener;
+  let decommissionListener;
+  const changed = {
+    on: callback => { reconnectListener = callback; },
+    off: callback => { if (reconnectListener === callback) reconnectListener = undefined; },
+  };
+  const decommissioned = {
+    on: callback => { decommissionListener = callback; },
+    off: callback => { if (decommissionListener === callback) decommissionListener = undefined; },
+  };
+  const hub = {
+    state: { commissioning: { peerAddress: { nodeId: 123 } } },
+    lifecycle: { isConnected: true, isSeeded: true, connectionStateChanged: changed, decommissioned },
+  };
+  lane.node = { peers: { commissioned: [hub] } };
+  lane.bound.set('AABB', { hub: '123', endpoint: 2 });
+  lane.status.hubs = [{ nodeId: '123', name: 'H100', buttons: [{ serial: 'AABB' }] }];
+  lane.status.state = 'running';
+  lane.status.paired = true;
+
+  lane.watchHub(hub);
+  lane.node.peers.commissioned = [];
+  decommissionListener();
+
+  assert.equal(lane.bound.has('AABB'), false);
+  assert.deepEqual(lane.status.hubs, []);
+  assert.equal(lane.status.state, 'unpaired');
+  assert.equal(lane.status.paired, false);
+  assert.equal(reconnectListener, undefined, 'the reconnect listener is detached');
+  assert.equal(decommissionListener, undefined, 'the decommission listener is detached');
+});
+
 test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation', async t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-reconnect-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
