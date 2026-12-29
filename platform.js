@@ -804,7 +804,10 @@ class TapoEnergyPlatform {
       }
       const existing = this.homeHandlers.get(child.device_id);
       if (existing) {
-        existing.setReachable(child.status !== 'offline' && relayStateAvailable(relay.kind, child));
+        // H100 children are buttons/sensors, not relay channels. Sensor adapters
+        // invalidate missing readings themselves; only an explicit offline
+        // status should mark the shared accessory unreachable here.
+        existing.setReachable(child.status !== 'offline');
         existing.updateChild(child);
         continue;
       }
