@@ -589,7 +589,15 @@ test('Fast Lane configures a hub using local ACL and peer-assigned Binding fabri
       bridgedDeviceBasicInformation: { serialNumber: 'AA:BB-CC', nodeLabel: 'Living room button' },
       binding: { binding: [foreignBinding] },
     },
-    setStateOf: async (_behavior, patch) => { bindingWrites++; bindingWrite = patch.binding; },
+    setStateOf: async (_behavior, patch) => {
+      bindingWrites++;
+      bindingWrite = patch.binding;
+      // Matter's OMIT_FABRIC marker is assigned the peer's fabric index by the server.
+      endpoint.state.binding.binding = patch.binding.map(entry => ({
+        ...entry,
+        fabricIndex: typeof entry.fabricIndex === 'symbol' ? 3 : entry.fabricIndex,
+      }));
+    },
   };
   const hub = {
     fabricIndexOnPeer: 3,
