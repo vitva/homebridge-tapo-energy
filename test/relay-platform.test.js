@@ -260,3 +260,50 @@ test('H100 contact sensor clears stale state when a complete child record omits 
   assert.equal(characteristic.get(), 0);
   assert.equal(garageUpdates, 3);
 });
+
+
+test('an unplugged metered relay clears stale live watts but preserves its cumulative counter', async t => {
+  const { platform, api, registered } = makePlatform(t);
+  const parent = { id: 'relay-parent' };
+  let online = true;
+  const relay = {
+    id: 'relay-offline', name: 'Metered relay', kind: 'switch', parent,
+    energyCapable: true, powerCapable: true,
+    getEnergy: async () => {
+      if (!online) throw new Error('device unavailable');
+      return { watts: 18.5, todayWh: 120, monthWh: 900 };
+    },
+  };
+  platform.relayDevices.set(relay.id, relay);
+  const updates = [];
+  api.matter = {
+    deviceTypes: { OnOffOutlet: 'OnOffOutlet' },
+    registerPlatformAccessories: async (_plugin, _platform, accessories) => registered.push(...accessories),
+    updateAccessoryState: async (uuid, cluster, value) => updates.push({ uuid, cluster, value }),
+    unregisterPlatformAccessories: async () => {},
+  };
+  platform.matterEnabled = () => true;
+  platform.config.matterEnergyMode = 'account';
+  platform.config.publishEnergy = true;
+
+  await platform.pollRelayTelemetry();
+  const counter = platform.store.counters.get(relay.id);
+  assert.ok(counter?.started);
+  assert.equal(relay.reading.watts, 18.5);
+  await platform.syncMatterDeviceAccessories(new Set());
+  assert.equal(registered.length, 1);
+  assert.equal(registered[0].clusters.electricalPowerMeasurement.activePower, 18500);
+
+  online = false;
+  platform.relayTelemetryAt.delete(relay.id);
+  await platform.pollRelayTelemetry();
+  assert.equal(relay.reading, null);
+  assert.equal(platform.store.counters.get(relay.id), counter, 'the cumulative counter object is retained');
+  assert.equal(counter.started, true);
+  await platform.syncMatterDeviceAccessories(new Set());
+  assert.ok(updates.some(update =>
+    update.uuid === registered[0].UUID &&
+    update.cluster === 'electricalPowerMeasurement' &&
+    update.value.activePower === null
+  ), 'Matter live power is cleared instead of retaining the last watts');
+});
