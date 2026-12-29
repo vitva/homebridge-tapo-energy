@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { FastLane, stepDegrees, normSerial, missingBindings, pruneHubBindings } = require('../lib/matter/fastlane');
+const { FastLane, stepDegrees, normSerial, missingBindings, mergeReceiverBindings, pruneHubBindings } = require('../lib/matter/fastlane');
 const { pickImport } = require('../lib/matter/load');
 
 test('Matter Level Control step direction converts to signed dial degrees', () => {
@@ -93,6 +93,28 @@ test('Fast Lane adds only missing Matter bindings and preserves other destinatio
     { node: 44, endpoint: 2, cluster: 6, fabricIndex: 1 },
     { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
   ], 'the existing binding list is not mutated');
+});
+
+test('Fast Lane replaces stale owned receiver bindings but preserves other destinations', () => {
+  const current = [
+    { node: 44, endpoint: 2, cluster: 6, fabricIndex: 1 },
+    { node: 44, endpoint: 3, cluster: 8, fabricIndex: 1 },
+    { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
+    { node: 44, endpoint: 2, cluster: 6, fabricIndex: 2 },
+    { node: 44, endpoint: 5, cluster: 1, fabricIndex: 1 },
+  ];
+  const wanted = [
+    { node: 44, endpoint: 4, cluster: 6 },
+    { node: 44, endpoint: 4, cluster: 8 },
+  ];
+
+  assert.deepEqual(mergeReceiverBindings(current, wanted, 44, new Set(['2', '3', '4'])), [
+    { node: 77, endpoint: 9, cluster: 8, fabricIndex: 1 },
+    { node: 44, endpoint: 2, cluster: 6, fabricIndex: 2 },
+    { node: 44, endpoint: 5, cluster: 1, fabricIndex: 1 },
+    { node: 44, endpoint: 4, cluster: 6 },
+    { node: 44, endpoint: 4, cluster: 8 },
+  ]);
 });
 
 test('Fast Lane does not create a Matter node when stopped during module loading', async t => {
