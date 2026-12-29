@@ -96,6 +96,28 @@ test('H100 Switch mirrors external siren state and controls it in both direction
   }
 });
 
+test('H100 Switch polls the hub and mirrors externally triggered and cleared siren state', async () => {
+  let inAlarm = false;
+  const { handler, services } = makeHarness('switch', {
+    getInfo: async () => ({ in_alarm: inAlarm }),
+  });
+  try {
+    await handler.pollAlarmState();
+    const on = services.get('Switch').getCharacteristic('On');
+    assert.equal(on.value, false);
+
+    inAlarm = true; // siren was triggered outside HomeKit, e.g. by the H100 itself
+    await handler.pollAlarmState();
+    assert.equal(on.value, true);
+
+    inAlarm = false; // siren was stopped outside HomeKit
+    await handler.pollAlarmState();
+    assert.equal(on.value, false);
+  } finally {
+    handler.stop();
+  }
+});
+
 test('H100 SecuritySystem reports ALARM_TRIGGERED and DISARM stops siren with persistent acknowledgement', async () => {
   const calls = [];
   const { handler, accessory, services, updates } = makeHarness('alarm', {
