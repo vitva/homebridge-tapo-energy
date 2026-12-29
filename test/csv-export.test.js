@@ -174,5 +174,28 @@ test('CSV export cursor does not include rows appended after the first page', as
     assert.match(combined, /"302"/);
     assert.doesNotMatch(combined, /"999"/);
     assert.equal(second.done, true);
-  } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('CSV export skips an incomplete trailing row until its newline is written', async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-csv-partial-tail-'));
+  try {
+    const file = path.join(directory, 'energy-history.csv');
+    const header = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n';
+    const complete = '"2026-12-25T10:00:00.000Z","dev-1","100","230","1","20","300","0.5"\n';
+    const partial = '"2026-12-25T10:05:00.000Z","dev-1","100","230","1","20","999","0.5"';
+    fs.writeFileSync(file, header + complete + partial);
+    const now = Date.parse('2026-12-25T12:00:00.000Z');
+    const first = await exportHistory({ directory, range: 'day', now });
+    assert.match(first.csv, /"300"/);
+    assert.doesNotMatch(first.csv, /"999"/);
+    fs.appendFileSync(file, '\n');
+    const second = await exportHistory({ directory, range: 'day', now });
+    assert.match(second.csv, /"300"/);
+    assert.match(second.csv, /"999"/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
