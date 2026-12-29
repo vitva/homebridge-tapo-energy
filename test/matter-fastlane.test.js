@@ -63,6 +63,49 @@ test('Fast Lane ignores malformed persisted list fields without crashing startup
   assert.equal(lane.status.paired, false);
 });
 
+test('Fast Lane restores stable receiver endpoint IDs before starting its Matter node', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-stable-endpoints-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(storageDir, 'fastlane.json'), JSON.stringify({
+    usedCodes: [],
+    receivers: ['AABBCC', 'DDEEFF'],
+    status: { paired: true, hubs: [] },
+  }));
+
+  // Matter.js persists endpoint numbers under the endpoint ID. Reuse this store across
+  // two FastLane instances to model a Homebridge restart without changing those IDs.
+  const persistedNumbers = new Map([['rx-aabbcc', 17], ['rx-ddeeff', 23]]);
+  const run = async () => {
+    const lane = new FastLane({ storageDir, log: { debug() {} } });
+    const installed = [];
+    let nodeStarted = false;
+    lane.node = {
+      add: async (_type, { id }) => {
+        assert.equal(nodeStarted, false, 'receiver endpoints must be restored before node.start()');
+        installed.push(id);
+        return { id, number: persistedNumbers.get(id) };
+      },
+      start: async () => { nodeStarted = true; },
+    };
+    lane.RxDevice = {};
+    await lane.restoreReceivers();
+    await lane.node.start();
+    return { installed, nodeStarted, receivers: lane.receivers };
+  };
+
+  const first = await run();
+  const second = await run();
+
+  assert.deepEqual(first.installed, ['rx-aabbcc', 'rx-ddeeff']);
+  assert.deepEqual(second.installed, first.installed, 'the same endpoint IDs are recreated after restart');
+  assert.equal(first.receivers.get('AABBCC').number, 17);
+  assert.equal(second.receivers.get('AABBCC').number, 17);
+  assert.equal(first.receivers.get('DDEEFF').number, 23);
+  assert.equal(second.receivers.get('DDEEFF').number, 23);
+  assert.equal(first.nodeStarted, true);
+  assert.equal(second.nodeStarted, true);
+});
+
 test('Fast Lane writes restart state as a complete atomic snapshot', t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-atomic-state-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
