@@ -15,6 +15,9 @@ test('Matter Level Control step direction converts to signed dial degrees', () =
   assert.equal(stepDegrees({ stepMode: 0, stepSize: -45 }), 0);
   assert.equal(stepDegrees({ stepMode: 1, stepSize: Infinity }), 0);
   assert.equal(stepDegrees({ stepMode: 0, stepSize: 'not-a-number' }), 0);
+  assert.equal(stepDegrees({ stepSize: 45 }), 0, 'a missing step mode is not assumed to mean up');
+  assert.equal(stepDegrees({ stepMode: 2, stepSize: 45 }), 0, 'unknown enum values are ignored');
+  assert.equal(stepDegrees({ stepMode: -1, stepSize: 45 }), 0, 'negative enum values are ignored');
 });
 
 test('Fast Lane serial matching ignores separators and letter case', () => {
