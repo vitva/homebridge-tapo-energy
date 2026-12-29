@@ -263,7 +263,7 @@ test('updates ElectricalSensor with cumulative energy after its baseline becomes
   });
 
   await platform.syncMatter();
-  const sensorUuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalSensor:test';
+  const sensorUuid = 'uuid:homebridge-tapo-energy:electric-account:matter:ElectricalSensor:test:account-energy';
   assert.ok(platform.matterRegistered.has(sensorUuid));
 
   platform.store.counter('dev-sensor-energy').update({ todayWh: 5, monthWh: 50 });
