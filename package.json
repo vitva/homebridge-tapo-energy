@@ -9,6 +9,7 @@
     "index.js",
     "platform.js",
     "lib",
+    "accessories",
     "config.schema.json",
     "README.md",
     "LICENSE",
