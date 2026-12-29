@@ -1,7 +1,7 @@
 {
   "name": "homebridge-tapo-energy",
   "displayName": "Tapo Energy Local Edition",
-  "version": "0.1.10-beta.100",
+  "version": "0.1.10-beta.101",
   "description": "Local Tapo KLAP electricity utility and account model for Apple Home Matter ElectricalMeter. No Tapo cloud required.",
   "license": "Apache-2.0",
   "main": "index.js",
@@ -16,7 +16,7 @@
     "homebridge-ui/"
   ],
   "engines": {
-    "node": "^20.18.0 || ^22.12.0 || ^24.0.0 || ^26.0.0",
+    "node": "^22.20.0 || ^24.0.0 || ^26.0.0",
     "homebridge": "^2.5.0"
   },
   "keywords": [
