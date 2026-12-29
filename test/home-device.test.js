@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { HomeDevice, kindOf } = require('../lib/home-device');
+const { decodeTapoText } = require('../lib/hub-client');
 
 test('maps Tapo models to the same accessory families as Tapo Hub', () => {
   assert.equal(kindOf({ model: 'P110M' }), 'plug');
@@ -34,4 +35,10 @@ test('HomeDevice uses the existing local KLAP transport for reads, writes and hu
   dev.update({ id: 'device-1', ip: '192.0.2.2', model: 'L530', protocol: 'klap' });
   assert.equal(transport.host, '192.0.2.2');
   assert.deepEqual(calls.map(call => call.method), ['get_device_info', 'set_device_info', 'get_child_device_list', 'control_child']);
+});
+
+test('H100 child nickname decoder preserves non-base64 text and rejects invalid UTF-8', () => {
+  assert.equal(decodeTapoText('Living room'), 'Living room');
+  assert.equal(decodeTapoText(Buffer.from('Living room').toString('base64')), 'Living room');
+  assert.equal(decodeTapoText('/w=='), '/w==');
 });
