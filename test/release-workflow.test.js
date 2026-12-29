@@ -13,7 +13,8 @@ test('beta publishing workflow is pinned to the package version and merge target
   assert.equal(pkg.version, '0.1.10-beta.98');
   assert.ok(workflow.includes(`p.version !== '${pkg.version}'`));
   assert.ok(workflow.includes(`VERSION="${pkg.version}"`));
-  assert.ok(workflow.includes('Verified: $PACKAGE@$VERSION is available from the public npm registry.'));
+  assert.ok(workflow.includes('dist-tags.beta'));
+  assert.ok(workflow.includes('the beta tag points to it'));
   assert.ok(workflow.includes('leaving dist-tags unchanged'));
   assert.ok(!workflow.includes('npm dist-tag add'), 'release workflow must never silently retag an existing version');
   assert.ok(workflow.includes('npm publish --access public --tag beta'));
