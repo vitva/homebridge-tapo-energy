@@ -51,6 +51,7 @@ class ContactAccessory extends HubSensorAccessory {
   read(child) {
     if (typeof child.open === 'boolean') {
       this.set(this.svc, this.hap.Characteristic.ContactSensorState, 'contact', child.open ? 1 : 0);
+      this.platform.garages?.get(this.childId)?.sensorChanged();
     }
   }
 }
