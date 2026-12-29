@@ -49,7 +49,7 @@ test('creates a persistent utility, electricity account and meter registry witho
   }
 });
 
-test('migrates the beta36 installation identity so the Matter serial remains unchanged', () => {
+test('migrates the beta36 installation identity into the account-scoped Matter serial', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-utility-migrate-'));
   try {
     fs.writeFileSync(path.join(directory, 'meter-identity.json'), JSON.stringify({
