@@ -247,3 +247,29 @@ test('retired H100 siren handler ignores a late in-flight poll response', async 
   await handler.pollAlarmState();
   assert.equal(handler.lastAlarmState, undefined);
 });
+
+test('H100 siren and automation switch do not invent an off state before the first reading', async () => {
+  const never = () => new Promise(() => {});
+  const sw = makeHarness('switch', { getInfo: never });
+  const on = sw.services.get('Switch').getCharacteristic('On');
+  assert.throws(() => on.getHandler(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+
+  const alarm = makeHarness('alarm', { getInfo: never });
+  const current = alarm.services.get('SecuritySystem').getCharacteristic('SecuritySystemCurrentState');
+  assert.throws(() => current.getHandler(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+
+  const switchServices = new Map();
+  const switchAccessory = {
+    displayName: 'H100 Siren Switch', context: {},
+    getService(type) { return switchServices.get(type); },
+    addService(type) { const svc = service(); switchServices.set(type, svc); return svc; },
+    removeService(type) { switchServices.delete(type); },
+  };
+  const automation = new HubAlarmSwitchAccessory(alarm.platform, switchAccessory, alarm.handler);
+  alarm.handler.setAutomationSwitch(automation);
+  assert.throws(() => switchServices.get('Switch').getCharacteristic('On').getHandler(),
+    error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+  automation.stop();
+  sw.handler.stop();
+  alarm.handler.stop();
+});
