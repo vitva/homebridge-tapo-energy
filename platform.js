@@ -22,6 +22,21 @@ function decodeTapoText(value) {
     return /^[A-Za-z0-9+/=]+$/.test(value) && !decoded.includes('\ufffd') ? decoded : value;
   } catch { return value; }
 }
+
+// Keep independent devices moving in parallel without flooding a small Homebridge host.
+async function mapWithConcurrency(items, limit, worker) {
+  const list = Array.from(items || []);
+  if (!list.length) return;
+  let next = 0;
+  const count = Math.min(list.length, Math.max(1, Number(limit) || 1));
+  await Promise.all(Array.from({ length: count }, async () => {
+    while (true) {
+      const index = next++;
+      if (index >= list.length) return;
+      await worker(list[index], index);
+    }
+  }));
+}
 class TapoEnergyPlatform {
   constructor(log, config, api) {
     this.log = log; this.config = config || {}; this.api = api;
@@ -30,7 +45,9 @@ class TapoEnergyPlatform {
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
     this.devicePreferences = normalizeDevicePreferences(this.config.devices);
-    this.stopped = false; this.busy = false; this.homeStateBusy = false;
+    this.stopped = false; this.busy = false; this.homeStateBusy = false; this.matterPowerBusy = false;
+    this.deviceReadBusy = new Set();
+    this.pollConcurrency = 3;
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
@@ -154,7 +171,15 @@ class TapoEnergyPlatform {
       : Boolean(this.api.matter);
     return Boolean(enabled && this.api.matter);
   }
-  stop() { this.stopped = true; clearInterval(this.pollTimer); clearInterval(this.homeStateTimer); clearInterval(this.saveTimer); for (const watcher of this.hubWatchers.values()) watcher.stop(); this.store.save(true); }
+  stop() {
+    this.stopped = true;
+    clearInterval(this.pollTimer);
+    clearInterval(this.homeStateTimer);
+    clearInterval(this.matterPowerTimer);
+    clearInterval(this.saveTimer);
+    for (const watcher of this.hubWatchers.values()) watcher.stop();
+    this.store.save(true);
+  }
   async start() {
     if (!this.accounts.length) return;
     if (!this.matterEnabled()) this.log.warn('Matter is not enabled for this bridge. Tapo readings will still be collected and saved.');
@@ -163,6 +188,8 @@ class TapoEnergyPlatform {
     await this.poll();
     this.pollTimer = setInterval(() => void this.poll(), Math.max(10, Number(this.config.pollSeconds) || 30) * 1000);
     this.homeStateTimer = setInterval(() => void this.pollHomeStates(), 3000);
+    // Keep Matter live watts fresh without sampling or modifying cumulative energy history.
+    this.matterPowerTimer = setInterval(() => void this.pollMatterPower(), 10000);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
   }
   loadDeviceCache() {
@@ -455,15 +482,18 @@ class TapoEnergyPlatform {
         if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
         else this.devices.delete(rec.id);
       }
-      for (const dev of this.devices.values()) await this.readDevice(dev);
-      for (const dev of this.homeDevices.values()) {
-        if (!['plug', 'unknown'].includes(dev.kind)) await this.readHomeDevice(dev);
-      }
-      for (const hub of this.hubs.values()) {
-        if (!hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000) {
-          await this.readHubChildren(hub);
-        }
-      }
+      await mapWithConcurrency(this.devices.values(), this.pollConcurrency, dev =>
+        this.withDeviceRead(dev, () => this.readDevice(dev)));
+      await mapWithConcurrency(
+        [...this.homeDevices.values()].filter(dev => !['plug', 'unknown'].includes(dev.kind)),
+        this.pollConcurrency,
+        dev => this.withDeviceRead(dev, () => this.readHomeDevice(dev)),
+      );
+      await mapWithConcurrency(
+        [...this.hubs.values()].filter(hub => !hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000),
+        2,
+        hub => this.readHubChildren(hub),
+      );
       if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
         this.store.accountInitialized = true;
         this.store.dirty = true;
@@ -501,42 +531,107 @@ class TapoEnergyPlatform {
   devicePolled(_dev, when) {
     if (when === 'soon' && !this.stopped) setTimeout(() => void this.pollHomeStates(), 250);
   }
+  async withDeviceRead(dev, worker) {
+    const key = dev.id || dev.mac || dev.ip;
+    if (!key || this.deviceReadBusy.has(key)) return false;
+    this.deviceReadBusy.add(key);
+    try {
+      await worker();
+      return true;
+    } finally {
+      this.deviceReadBusy.delete(key);
+    }
+  }
   /** Refresh Home app on/off state separately from the slower energy sampling loop. */
   async pollHomeStates() {
     if (this.homeStateBusy || this.stopped) return;
     this.homeStateBusy = true;
     try {
-      for (const dev of this.homeDevices.values()) {
-        const handler = this.homeHandlers.get(dev.id);
-        const preference = this.devicePreference(dev.id);
-        const matterUuid = dev.powerCapable === true && !preference.hidden &&
-          ['auto', 'outlet'].includes(preference.entity) && this.matterEnabled()
-          ? this.matterOutletUuid(dev) : null;
-        if (!handler && !(matterUuid && this.matterRegistered.has(matterUuid))) continue;
-        try {
-          if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
-          const info = await dev.getInfo();
-          dev.info = info;
-          dev.name = info.nickname || dev.model || dev.id;
-          dev.lastSeen = new Date().toISOString();
-          if (handler) {
-            handler.setReachable(true);
-            handler.update(info);
-          } else if (matterUuid) {
-            const on = Boolean(info.device_on);
-            const previous = this.deviceMatterValues.get(matterUuid) || {};
-            if (previous.on !== on) {
-              await this.api.matter.updateAccessoryState(matterUuid, 'onOff', { onOff: on });
-              this.deviceMatterValues.set(matterUuid, { ...previous, on });
+      await mapWithConcurrency(this.homeDevices.values(), this.pollConcurrency, dev =>
+        this.withDeviceRead(dev, async () => {
+          const handler = this.homeHandlers.get(dev.id);
+          const preference = this.devicePreference(dev.id);
+          const matterUuid = dev.powerCapable === true && !preference.hidden &&
+            ['auto', 'outlet'].includes(preference.entity) && this.matterEnabled()
+            ? this.matterOutletUuid(dev) : null;
+          if (!handler && !(matterUuid && this.matterRegistered.has(matterUuid))) return;
+          try {
+            if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
+            const info = await dev.getInfo();
+            dev.info = info;
+            dev.name = info.nickname || dev.model || dev.id;
+            dev.lastSeen = new Date().toISOString();
+            if (handler) {
+              handler.setReachable(true);
+              handler.update(info);
+            } else if (matterUuid) {
+              const on = Boolean(info.device_on);
+              const previous = this.deviceMatterValues.get(matterUuid) || {};
+              if (previous.on !== on) {
+                await this.api.matter.updateAccessoryState(matterUuid, 'onOff', { onOff: on });
+                this.deviceMatterValues.set(matterUuid, { ...previous, on });
+              }
             }
+          } catch (error) {
+            if (handler) handler.setReachable(false);
+            this.log.debug(`${dev.name || dev.model || dev.id}: HomeKit state refresh failed: ${error.message}`);
           }
-        } catch (error) {
-          if (handler) handler.setReachable(false);
-          this.log.debug(`${dev.name || dev.model || dev.id}: HomeKit state refresh failed: ${error.message}`);
-        }
-      }
+        }),
+      );
     } finally {
       this.homeStateBusy = false;
+    }
+  }
+  /** Refresh only live Matter watts; never touches cumulative counters or archive rows. */
+  async pollMatterPower() {
+    if (this.matterPowerBusy || this.stopped || !this.matterEnabled()) return;
+    this.matterPowerBusy = true;
+    try {
+      const candidates = [...this.devices.values()].filter(dev => {
+        if (dev.powerCapable !== true) return false;
+        const preference = this.devicePreference(dev.id);
+        return !preference.hidden && ['auto', 'outlet'].includes(preference.entity) &&
+          this.matterRegistered.has(this.matterOutletUuid(dev));
+      });
+      await mapWithConcurrency(candidates, this.pollConcurrency, dev =>
+        this.withDeviceRead(dev, async () => {
+          const uuid = this.matterOutletUuid(dev);
+          try {
+            if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
+            const method = dev.emeterSupported === false ? 'get_energy_usage' : 'get_emeter_data';
+            let response = await dev.transport.send({ method });
+            if (!response || response.error_code !== 0) {
+              throw new Error(`${method}: device error ${response?.error_code ?? 'empty response'}`);
+            }
+            let result = response.result || {};
+            let powerMw = method === 'get_emeter_data' ? result.power_mw : result.current_power;
+            if (!Number.isFinite(powerMw) && method === 'get_emeter_data') {
+              dev.emeterSupported = false;
+              response = await dev.transport.send({ method: 'get_energy_usage' });
+              if (!response || response.error_code !== 0) {
+                throw new Error(`get_energy_usage: device error ${response?.error_code ?? 'empty response'}`);
+              }
+              result = response.result || {};
+              powerMw = result.current_power;
+            }
+            if (!Number.isFinite(powerMw) || powerMw < 0) return;
+            if (method === 'get_emeter_data') dev.emeterSupported = true;
+            const watts = powerMw / 1000;
+            dev.reading = { ...(dev.reading || {}), watts };
+            const activePower = Math.round(powerMw);
+            const previous = this.deviceMatterValues.get(uuid) || {};
+            if (previous.power !== activePower) {
+              await this.api.matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', { activePower });
+              this.deviceMatterValues.set(uuid, { ...previous, power: activePower });
+            }
+          } catch (error) {
+            this.log.debug(`${dev.name || dev.model || dev.id}: Matter power refresh failed: ${error.message}`);
+          }
+        }),
+      );
+      this.writeDashboardSnapshot();
+    } finally {
+      this.matterPowerBusy = false;
     }
   }
   async readDevice(dev) {
@@ -578,8 +673,10 @@ class TapoEnergyPlatform {
       let emeter = {};
       try {
         emeter = await request('get_emeter_data');
+        dev.emeterSupported = true;
         dev.emeterUnsupportedLogged = false;
       } catch (e) {
+        dev.emeterSupported = false;
         if (!dev.emeterUnsupportedLogged) {
           this.log.debug(`${dev.name || dev.model || dev.id} [${dev.ip}]: get_emeter_data unavailable (${e.message}); continuing with get_energy_usage`);
           dev.emeterUnsupportedLogged = true;
