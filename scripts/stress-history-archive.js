@@ -10,6 +10,7 @@ const { exportHistory } = require('../lib/csv-export');
 const ROWS = 1_500_003;
 const DEVICES = 9;
 const INTERVAL_MS = 30_000;
+const PAGE_SIZE = 1500;
 const HEADER = 'timestamp,device_id,power_w,voltage_v,today_wh,month_wh,lifetime_wh,current_a\n';
 
 async function writeLargeArchive(file) {
@@ -52,8 +53,8 @@ async function main() {
     const refreshMs = Date.now() - refreshStarted;
     if (second.indexedBytes !== bytes) throw new Error('No-op refresh changed the indexed byte position');
 
-    // Traverse the complete archive using the same byte cursor as the UI.
-    // Count rows page by page without retaining the generated export in memory.
+    // Traverse the complete archive using the same 1,500-row byte cursor as
+    // the Homebridge UI. Count rows page by page without retaining the export.
     const exportStarted = Date.now();
     let offset = 0;
     let archiveEndOffset = null;
@@ -62,7 +63,7 @@ async function main() {
     let done = false;
     while (!done) {
       const page = await exportHistory({
-        directory, range: 'year', now, offset, limit: 5000, archiveEndOffset,
+        directory, range: 'year', now, offset, limit: PAGE_SIZE, archiveEndOffset,
       });
       if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset < offset || page.nextOffset > bytes) {
         throw new Error(`Invalid export cursor ${page.nextOffset} after ${offset}`);
@@ -75,7 +76,7 @@ async function main() {
       offset = page.nextOffset;
       done = page.done;
       exportPages++;
-      if (exportPages > Math.ceil(ROWS / 5000) + 2) throw new Error('Export pagination exceeded expected page count');
+      if (exportPages > Math.ceil(ROWS / PAGE_SIZE) + 2) throw new Error('Export pagination exceeded expected page count');
     }
     const exportMs = Date.now() - exportStarted;
     if (exportedRows !== ROWS) throw new Error(`Exported ${exportedRows} of ${ROWS} source rows`);
@@ -89,6 +90,7 @@ async function main() {
       baselines: first.baselines.length,
       initialIndexMs: buildMs,
       noAppendRefreshMs: refreshMs,
+      exportPageSize: PAGE_SIZE,
       exportPages,
       exportedRows,
       fullExportMs: exportMs,
