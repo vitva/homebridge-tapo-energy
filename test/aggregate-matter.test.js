@@ -42,7 +42,7 @@ test('uses the electricity-company meter identity by default and keeps the senso
     assert.equal(accessory.displayName, 'Tapo Energy Meter');
     assert.equal(accessory.manufacturer, 'Tapo Energy');
     assert.equal(accessory.model, 'Electric account');
-    assert.equal(accessory.serialNumber, platform.utilityAccount.account.id);
+    assert.equal(accessory.serialNumber, platform.utilityAccount.account.number);
     assert.equal(accessory.deviceType, 'ElectricalMeterType');
     assert.equal(accessory.UUID, `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`);
     assert.equal(accessory.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
