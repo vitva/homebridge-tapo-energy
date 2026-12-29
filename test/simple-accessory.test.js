@@ -73,11 +73,11 @@ test('simple accessories report No Response instead of inventing off when device
   const f = fixture();
   const handler = f.handler('switch');
   const on = handler.svc.getCharacteristic('On');
-  assert.throws(() => on.getter(), /HAP status/);
+  assert.throws(() => on.getter(), /-1/);
   handler.update({ device_on: true });
   assert.equal(on.getter(), true);
   handler.update({ nickname: 'switch without state' });
-  assert.throws(() => on.getter(), /HAP status/);
+  assert.throws(() => on.getter(), /-1/);
 });
 
 test('valve Active and InUse are unavailable until a boolean device_on reading exists', () => {
@@ -85,14 +85,14 @@ test('valve Active and InUse are unavailable until a boolean device_on reading e
   const handler = f.handler('valve');
   const active = handler.svc.getCharacteristic(f.Characteristic.Active);
   const inUse = handler.svc.getCharacteristic(f.Characteristic.InUse);
-  assert.throws(() => active.getter(), /HAP status/);
-  assert.throws(() => inUse.getter(), /HAP status/);
+  assert.throws(() => active.getter(), /-1/);
+  assert.throws(() => inUse.getter(), /-1/);
   handler.update({ device_on: true });
   assert.equal(active.getter(), 1);
   assert.equal(inUse.getter(), 1);
   handler.update({});
-  assert.throws(() => active.getter(), /HAP status/);
-  assert.throws(() => inUse.getter(), /HAP status/);
+  assert.throws(() => active.getter(), /-1/);
+  assert.throws(() => inUse.getter(), /-1/);
 });
 
 test('failed simple accessory command does not change its reported state', async () => {
@@ -100,6 +100,6 @@ test('failed simple accessory command does not change its reported state', async
   const handler = f.handler('switch');
   handler.update({ device_on: false });
   handler.device.setInfo = async () => { throw new Error('device offline'); };
-  await assert.rejects(handler.setOn(true), /HAP status/);
+  await assert.rejects(handler.setOn(true), /-1/);
   assert.equal(handler.readOn(), false);
 });
