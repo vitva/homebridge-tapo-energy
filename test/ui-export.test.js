@@ -67,7 +67,7 @@ test('server history endpoint reads the release CSV archive and export uses form
   assert.match(server, /async getHistory\(payload = \{\}\)/);
   assert.match(server, /async exportHistory\(payload = \{\}\)/);
   assert.match(server, /buildCsvExport\(/);
-  assert.match(server, /offset: payload\.offset, \s*limit: payload\.limit/);
+  assert.match(server, /offset: payload\.offset,\s*limit: payload\.limit/);
   assert.match(server, /onRequest\('\/reset-accumulation'/);
   assert.match(server, /onRequest\('\/clear-history'/);
   assert.match(server, /onRequest\('\/delete-all-data'/);
