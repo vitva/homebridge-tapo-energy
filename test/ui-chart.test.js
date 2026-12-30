@@ -144,7 +144,7 @@ test('Y-axis label lane grows only to the measured label width without added edg
 
 
 test('chart axis labels use enlarged consistent fonts and a shared bottom baseline', () => {
-  const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/energy.html'), 'utf8');
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay .chart-label{fill:var(--tapo-chart-text);fill-opacity:.94;font-size:10px}'));
   assert.match(html, /measureContext\.font = '10px ' \+ labelFontFamily;/);
   assert.ok(html.includes('#chart-frame .chart-y-axis-overlay{position:absolute;left:0;top:0;z-index:3;display:block;height:300px;pointer-events:none;background:transparent}'));
@@ -230,7 +230,7 @@ test('year chart labels use the active Homebridge locale at the shared axis font
     'янв.', 'февр.', 'март', 'апр.', 'май', 'июнь',
     'июль', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.',
   ]);
-  const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/energy.html'), 'utf8');
   assert.ok(html.includes("const barCenterX = index => left + index * pointSpacing + pointSpacing / 2;"));
   assert.ok(html.includes("const labelX = barCenterX(index);"));
   assert.ok(html.includes("const center = barCenterX(index);"));
