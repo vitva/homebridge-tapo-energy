@@ -188,6 +188,64 @@ test('live upstream RelayBox changes stay in the Energy Edition relay registry',
 });
 
 
+
+test('a relay that disappears and returns with the same ID resumes its persisted energy counter', async () => {
+  const runtime = makeRuntime();
+  runtime.refreshEnergyDevices = () => {};
+  runtime.requestMatterSync = async () => {};
+  const parent = {
+    id: 's112-reconnect-parent',
+    childCall: async () => [],
+    relays: {
+      relays: new Map(),
+      async apply(next) {
+        this.relays = next;
+        return 'applied';
+      },
+    },
+  };
+  const makeRelay = (id, monthWh) => ({
+    id,
+    kind: 'plug',
+    parent,
+    rec: { id, model: 'S112' },
+    getEnergy: async () => ({ watts: 9, todayWh: monthWh, monthWh }),
+  });
+
+  try {
+    const first = makeRelay('s112-reconnect-relay', 100);
+    parent.relays.relays.set(first.id, first);
+    runtime.installRelayEnergyAdapter(parent);
+    await first.getEnergy();
+    first.getEnergy = async () => ({ watts: 9, todayWh: 120, monthWh: 120 });
+    await first.getEnergy();
+    assert.equal(runtime.store.counter(first.id).totalWh, 120);
+
+    // A complete upstream inventory removes the endpoint from live polling,
+    // but its persistent counter and monthly high-water mark must remain.
+    await parent.relays.apply(new Map());
+    assert.equal(runtime.relayDevices.has(first.id), false);
+    assert.equal(runtime.store.counter(first.id).totalWh, 120);
+
+    // The same physical child returns after a hub/network interruption.
+    const returned = makeRelay(first.id, 120);
+    await parent.relays.apply(new Map([[returned.id, returned]]));
+    assert.strictEqual(runtime.relayDevices.get(returned.id), returned);
+    await returned.getEnergy();
+    assert.equal(runtime.store.counter(returned.id).totalWh, 120,
+      'the existing month-to-date baseline is not counted twice on reappearance');
+
+    returned.getEnergy = async () => ({ watts: 10, todayWh: 127, monthWh: 127 });
+    await returned.getEnergy();
+    assert.equal(runtime.store.counter(returned.id).totalWh, 127,
+      'only the new post-reconnect delta is added');
+    assert.equal([...runtime.store.counters.keys()].filter(id => id === returned.id).length, 1,
+      'the account keeps one counter for the stable device identity');
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('new runtime wires H100 SecuritySystem and optional automation Switch from per-hub preferences', () => {
   const runtime = makeRuntime();
   const servicesByAccessory = new Map();
