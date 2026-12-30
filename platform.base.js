@@ -340,6 +340,11 @@ class TapoHubPlatform {
     if (when === 'soon') {this.schedule(dev.parent || dev, 1200);} // a relay is read with its box
   }
 
+  /** Called before a Tapo device is switched off, to guard against Adaptive Lighting writes. */
+  deviceTurningOff(dev, write) {
+    this.handlers.get(dev.id)?.turningOff?.(write);
+  }
+
   /** Called by the rotation engine after it changed a device. */
   deviceChanged(dev, partial) {
     const h = this.handlers.get(dev.id);
