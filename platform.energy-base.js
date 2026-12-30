@@ -569,6 +569,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       const energyMwh = Math.round(Math.max(0, Number.isFinite(totalWh) ? totalWh : 0) * 1000);
       const energy = { cumulativeEnergyImported: { energy: energyMwh } };
       const publishOutletEnergy = this.config.publishEnergy !== false && this.config.matterEnergyMode === 'individual';
+      const hasEnergyBaseline = counter?.started === true;
       const on = hasConfirmedOn ? dev.info.device_on : previous.on;
       const power = { activePower: Number.isFinite(dev.reading?.watts) ? Math.round(dev.reading.watts * 1000) : null };
       const clusters = {
@@ -595,7 +596,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         // inventory omits device_on, update only its independent telemetry and
         // leave the cached On/Off state untouched. Once On/Off is confirmed, the
         // normal registration path refreshes the endpoint and clears restoration.
-        if (!existing && !(restored && !hasConfirmedOn)) {
+        if (!existing && !(restored && (!hasConfirmedOn || (publishOutletEnergy && !hasEnergyBaseline)))) {
           await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
           this.matterRegistered.add(uuid);
           this.matterCached.set(uuid, accessory);
@@ -607,7 +608,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
           const now = Date.now();
           // Match Tapo Hub: cumulative energy is sent at most once per minute.
           // Keep the latest counter value pending until the next eligible update.
-          if (publishOutletEnergy && previous.energy !== energyMwh && now - (previous.energySentAt || 0) >= 60_000) {
+          if (publishOutletEnergy && hasEnergyBaseline && previous.energy !== energyMwh && now - (previous.energySentAt || 0) >= 60_000) {
             await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', clusters.electricalEnergyMeasurement);
             previous.energy = energyMwh;
             previous.energySentAt = now;
@@ -618,7 +619,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
           this.homeHandlers.delete(dev.id);
         }
         const values = { ...previous, on, power: power.activePower };
-        if (publishOutletEnergy) {
+        if (publishOutletEnergy && (hasEnergyBaseline || !knownEndpoint)) {
           values.energy = knownEndpoint ? (previous.energy ?? energyMwh) : energyMwh;
           values.energySentAt = knownEndpoint ? (previous.energySentAt || 0) : 0;
         }
