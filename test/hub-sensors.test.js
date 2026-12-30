@@ -119,6 +119,16 @@ test('motion child list drives sensors on hubs without event logs only', () => {
 });
 
 
+test('motion sensor reports No Response when its hub is unreachable', () => {
+  const { handler, services, Characteristic } = makeHarness(MotionAccessory, {});
+  const motion = services.get('MotionSensor').getCharacteristic(Characteristic.MotionDetected);
+  handler.setReachable(false);
+  assert.throws(() => motion.getter(), error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
+  handler.setReachable(true);
+  assert.equal(motion.getter(), false);
+  handler.stop?.();
+});
+
 test('H100 child event state wins over a lagging inventory snapshot for four seconds', () => {
   const originalNow = Date.now;
   let now = 100000;
