@@ -181,6 +181,9 @@ class HubAlarmAccessory extends BaseAccessory {
     this.lastAlarmState = undefined;
     this.pollFailures = 0;
     this.automationSwitchHandler = null;
+    // Serialize commands from the SecuritySystem and optional Switch so rapid,
+    // overlapping writes cannot complete out of order and leave stale state.
+    this.sirenCommand = Promise.resolve();
     const { Service, Characteristic } = this.hap;
     if (mode === 'switch') {
       this.svc = this.service(Service.Switch, accessory.displayName);
@@ -227,7 +230,14 @@ class HubAlarmAccessory extends BaseAccessory {
     this.automationSwitchHandler?.setReachable(ok);
   }
 
-  async setSiren(on) {
+  setSiren(on) {
+    const command = this.sirenCommand.then(() => this.performSiren(on));
+    // Keep the queue usable after a failed command without hiding the caller's error.
+    this.sirenCommand = command.catch(() => {});
+    return command;
+  }
+
+  async performSiren(on) {
     if (this.stopped) throw this.commFailure();
     try {
       await this.device.soundAlarm(on);
