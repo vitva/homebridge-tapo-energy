@@ -422,8 +422,11 @@ class TapoHubPlatform {
             if (h && h.updateEnergy) {h.updateEnergy(e);}
             if (mp) {mp.updateEnergy(e);}
             dev.energyCapable = true;
-          } else if (dev.energyCapable === undefined) {
-            // A successful but empty response is a definitive absence of energy telemetry.
+          } else if (dev.energyCapable === undefined &&
+              ![e?.voltage, e?.current].some(Number.isFinite)) {
+            // Electrical values without accumulated energy are incomplete
+            // telemetry, not proof that this endpoint has no energy meter.
+            // Keep probing through the existing upstream scheduler.
             dev.energyCapable = false;
           }
         } catch (err) {

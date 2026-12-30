@@ -76,6 +76,15 @@ test('plugin entrypoint adopts KasaPython cached accessories before registering 
 });
 
 
+
+test('voltage/current-only readings are not treated as definitive no-energy responses', () => {
+  const { TapoHubPlatform } = require('../platform.base');
+  const source = TapoHubPlatform.prototype.poll.toString();
+  assert.match(source, /!\[e\?\.voltage, e\?\.current\]\.some\(Number\.isFinite\)/,
+    'the upstream poller must leave capability pending when electrical telemetry is partial');
+});
+
+
 test('only an explicit unsupported-method response disables energy capability', () => {
   const { unsupportedEnergyError } = require('../platform.base');
   for (const code of [-1, -1001, -1002]) assert.equal(unsupportedEnergyError({ code }), true, `Tapo unsupported code ${code}`);
