@@ -85,3 +85,14 @@ The current CI and independent Matter-controller run both pass on commit 746133f
 - Validate the confirmed physical devices (S112, P110M, S110E, S200D and H100) and camera models on real hardware. Automated fixtures cannot prove firmware-specific behavior.
 - Validate Apple's Energy UI and HomeKit presentation on the actual Homebridge/iOS stack.
 - Perform a clean installation/restart smoke test while preserving the existing tapo-energy data directory. No production installation has been changed by this migration work.
+
+### Device, relay and H100 behavioral audit (2026-12-30 follow-up)
+
+- Active runtime imports RelayBox from lib/relays.js (not the legacy lib/relay-box.js). The Energy Edition adapter wraps the active RelayBox.apply boundary and tracks its live relay map. Tests exercise both relay layout changes and the Energy registry cleanup.
+- Device classification was checked for the confirmed models: P110M maps to a metered plug; S112 and S110E enter the relay-discovery path; S200D maps to a hub button; H100 is retained for hub-child discovery and alarm control. Automated tests cover the relevant discovery and relay classification branches.
+- S112 relay work-mode handling keeps only active switch or motor channels, ignores wireless-only child controls, preserves HomeKit accessory identity for unchanged channels, and removes retired relay handlers from the live registry. Active runtime simulator tests cover multiple child-list response shapes and per-channel control/energy reads.
+- H100 siren state has two-way coverage: an external siren activation updates the optional HomeKit automation switch; HomeKit Off sends stop_alarm and updates the SecuritySystem; the handler polls the hub independently, serializes overlapping commands, rejects stale in-flight responses after retirement, and does not invent an initial Off state.
+- H100 configuration wiring is tested at the Energy runtime layer: SecuritySystem and optional separate Switch are created from per-hub preferences, share one handler/state, and disabling the optional switch unregisters only that accessory.
+- Plug HomeKit behavior is tested not to fabricate Off/Not In Use when device_on is missing, and a failed command does not publish the requested state. Energy samples drive OutletInUse using the configured power threshold.
+
+Follow-up verification after the documentation and parity inventory update: CI run 52743838808 completed successfully, including Node 20.18, 22.20, 24, 26 and archive stress; Matter runtime run 52743838886 completed successfully. These are automated tests and simulator coverage, not confirmation from physical devices.
