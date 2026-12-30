@@ -432,6 +432,10 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   }
 
   async syncMatterDeviceAccessories(wanted) {
+    // Individual outlet endpoints belong exclusively to individual mode. In
+    // account mode the aggregate meter is the sole energy publication surface;
+    // returning here lets syncMatter() retire previously registered outlets.
+    if (this.config.matterEnergyMode !== 'individual') return;
     const matter = this.api.matter;
     const outletType = matter?.deviceTypes?.OnOffOutlet;
     if (!outletType) return;
