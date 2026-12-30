@@ -28,3 +28,12 @@ test('Energy Edition runtime is an adapter over the pinned upstream platform', (
     { email: 'two@example.com', password: 'p2', name: 'two@example.com' },
   ]);
 });
+
+
+test('plugin entrypoint registers the Energy Edition adapter, not the legacy runtime', () => {
+  const { TapoEnergyRuntime } = require('../platform.energy-base');
+  let registered;
+  require('../index')({ registerPlatform: (...args) => { registered = args; } });
+  assert.deepEqual(registered.slice(0, 2), ['homebridge-tapo-energy', 'TapoEnergy']);
+  assert.strictEqual(registered[2], TapoEnergyRuntime);
+});
