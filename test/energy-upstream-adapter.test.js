@@ -542,6 +542,7 @@ test('hidden metered relay is read by RelayBox polling without HomeKit or Matter
     position: 1,
   }, 'switch');
   runtime.overrides.set(parent.id, { hidden: true });
+  runtime.devicePreference = deviceId => ({ hidden: deviceId === parent.id });
   runtime.attachEnergy(relay);
   runtime.relayDevices.set(relay.id, relay);
   const box = new RelayBox(runtime, parent);
@@ -594,6 +595,7 @@ test('hidden metered relay is accounted through the complete upstream parent pol
     }),
   };
   runtime.overrides.set(id, { hidden: true });
+  runtime.devicePreference = deviceId => ({ hidden: deviceId === id });
   runtime.schedule = () => {};
   runtime.explain = () => {};
   runtime.writeDashboardSnapshot = () => {};
