@@ -49,7 +49,7 @@ const INTERNAL_ERROR = -100001; // comes and goes on some firmware (L530 without
 // Only the protocol's explicit unsupported-method response is definitive.
 // Session, busy, rate-limit and transport errors must leave capability unknown so polling retries.
 function unsupportedEnergyError(err) {
-  return [-1, -1002].includes(err?.code);
+  return [-1, -1001, -1002].includes(err?.code);
 }
 // extra switches of a device: setting → [end of its accessory's id, its name in Home]
 const EXTRAS = { effects: 'Effects', vacuum: 'Extras' };
