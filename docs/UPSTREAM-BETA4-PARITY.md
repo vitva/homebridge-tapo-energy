@@ -182,3 +182,12 @@ Latest verification for commit `1ec9983d4e0ec1108835af72a46a1669b11c3c30`:
 - The TAP-reported matrix includes 613 tests with zero failures; Node 20 reports one skipped test and zero failures.
 - Matter runtime run `52786150776`: success. A real Homebridge Matter server was commissioned by an independent controller, which read back cumulative imported energy and active power.
 - These are automated and simulator/runtime checks. Physical-device behavior and the remaining semantic review are still outstanding.
+
+### Matter Fast Lane, camera and UI review (2026-12-30)
+
+- `lib/matter/fastlane.js` retains every upstream method (`readState`, `writeState`, `setStatus`, `start`, request watching, commissioning, receiver creation, hub setup, command handling, bound-state checks and stop). Energy Edition adds multi-hub setup coalescing, reconnect/decommission listeners, fabric-aware Binding reconciliation, serialized ACL updates, stable endpoint restoration, atomic state snapshots, and shutdown-race handling.
+- The Fast Lane implementation has 28 dedicated test cases in `test/matter-fastlane.test.js`. Coverage includes persisted endpoint IDs, malformed state, multiple fabrics, preserving unrelated Binding destinations, hub reconnect/decommission, ACL concurrency, duplicate receiver creation and stop races. Upstream beta.4 has no dedicated Fast Lane test file, so these are Energy Edition-specific tests rather than a copied upstream suite.
+- `lib/matter/load.js` matches the upstream module loader. The UI Fast Lane settings continue to use the upstream pairing/status workflow, with Energy Edition storage paths and platform labels.
+- `lib/camera/manager.js` matches upstream beta.4 by line count and method inventory (324 lines; all 14 methods present). Camera streaming, ONVIF discovery, controls and lifecycle are retained.
+- `homebridge-ui/public/app.js` and `homebridge-ui/public/index.html` retain the upstream UI structure and line counts; the differences are branding/readme URLs and Energy Edition-specific configuration fields. The upstream UI server is retained as `server.upstream.mjs`, subclassed by the Energy Edition `server.js` to add dashboard, history, CSV and maintenance routes without replacing upstream camera/config routes.
+- No missing upstream methods were found in this review. Automated tests do not replace commissioning a real Tapo hub for Fast Lane, validating physical camera streams, or checking the UI against the user's live Homebridge installation.
