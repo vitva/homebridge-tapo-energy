@@ -362,7 +362,7 @@ test('active runtime registers Matter outlets with cumulative energy and throttl
   runtime.config = { publishEnergy: true, matterEnergyMode: 'individual' };
   runtime.devices = new Map([[dev.id, dev]]);
   runtime.relayDevices = new Map();
-  runtime.store.counters.set(dev.id, { totalWh: 12.345 });
+  runtime.store.counters.set(dev.id, { totalWh: 12.345, started: true });
   runtime.matterRegistered = new Set();
   runtime.matterCached = new Map();
   runtime.matterRestored = new Set();
@@ -417,6 +417,7 @@ test('Matter outlet does not invent Off when device_on is unknown and retains la
   runtime.config = { publishEnergy: true, matterEnergyMode: 'individual' };
   runtime.devices = new Map([[dev.id, dev]]);
   runtime.relayDevices = new Map();
+  runtime.store.counters.set(dev.id, { totalWh: 5, started: true });
   runtime.matterRegistered = new Set();
   runtime.matterCached = new Map();
   runtime.matterRestored = new Set();
