@@ -341,3 +341,57 @@ test('hidden devices remain in the single energy collection and account ledger',
   assert.equal(runtime.store.rows.at(-1).watts, 18);
   runtime.stop();
 });
+
+
+test('hidden P110M stays on the upstream scheduler and is accounted without a HomeKit accessory', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-p110m-lifecycle';
+  runtime.overrides.set(id, { hidden: true });
+  runtime.devicePreferences = require('../lib/device-preferences').normalizeDevicePreferences([
+    { id, hidden: true, entity: 'none' },
+  ]);
+  const scheduled = [];
+  runtime.schedule = (dev, delay) => scheduled.push({ dev, delay });
+  runtime.purgeHidden = () => {};
+  runtime.setupExtras = () => { throw new Error('hidden devices must not publish extras'); };
+
+  const dev = runtime.upsertDevice({
+    id,
+    ip: '127.0.0.1',
+    port: 80,
+    mac: 'AA:BB:CC:DD:EE:10',
+    protocol: 'klap',
+    family: 'tapo',
+    model: 'P110M',
+    type: 'SMART.TAPOPLUG',
+  });
+  assert.ok(dev);
+  assert.equal(runtime.collectHiddenEnergy(dev), true);
+  assert.equal(scheduled.some(item => item.dev === dev && item.delay === 0), true,
+    'hidden device is scheduled by the same Tapo Hub scheduler');
+
+  dev.getInfo = async () => ({ device_id: id, nickname: 'Hidden P110M', device_on: true, fw_ver: '1.0.0' });
+  dev.request = async method => {
+    if (method === 'get_energy_usage') return {
+      current_power: 17500,
+      today_energy_mwh: 250000,
+      month_energy_mwh: 1250000,
+    };
+    if (method === 'get_emeter_data') return {
+      power_mw: 18000,
+      voltage_mv: 230000,
+      current_ma: 780,
+    };
+    throw new Error('unexpected method ' + method);
+  };
+
+  await runtime.poll(dev);
+
+  assert.equal(dev.ready, true);
+  assert.equal(dev._energySetupReady, true);
+  assert.equal(runtime.handlers.has(id), false, 'no HomeKit accessory is created');
+  assert.equal(runtime.store.counter(id).started, true, 'the real poll path updates the lifetime counter');
+  assert.equal(runtime.store.rows.at(-1).id, id);
+  assert.equal(runtime.store.rows.at(-1).watts, 18);
+  runtime.stop();
+});
