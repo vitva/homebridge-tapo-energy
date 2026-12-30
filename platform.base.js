@@ -840,6 +840,7 @@ class TapoHubPlatform {
     if (h.serial) {this.childBySerial.set(h.serial, child.device_id);}
     h.setReachable(child.status !== 'offline');
     h.updateChild(child);
+    h.hubKind = kind;
     this.handlers.set(child.device_id, h);
     hub.childHandlers.push(h);
     if (kind === 'valve') {this.valveExtras(hub, child, name, o);}
@@ -937,7 +938,18 @@ class TapoHubPlatform {
       }
       if (children.complete) { // taken off the hub in the Tapo app
         const there = new Set(children.map((c) => c.device_id));
-        for (const h of hub.childHandlers) {if (h.childId && !there.has(h.childId)) {h.setReachable(false);}}
+        const watcher = this.watchers.get(hub.id);
+        for (const h of hub.childHandlers) {
+          if (!h.childId) {continue;}
+          if (!there.has(h.childId)) {
+            h.setReachable(false);
+            watcher?.unwatch(h.childId);
+          } else if (watcher && ['button', 'motion', 'contact', 'leak', 'presence'].includes(h.hubKind)) {
+            // A child can be paired to the hub again with the same id. Resume its log
+            // watcher without recreating the HomeKit accessory or replaying old events.
+            watcher.watch(h.childId, h.hubKind);
+          }
+        }
       }
     } catch (err) {
       this.log.debug(`hub children refresh: ${err.message}`);
