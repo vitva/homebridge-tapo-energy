@@ -453,3 +453,74 @@ test('restores the account meter cumulative total after a Homebridge restart whi
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
 });
+
+test('switching account to individual Matter mode preserves energy and replaces the account meter shape', async () => {
+  const ctx = makePlatform({ matterEnergyMode: 'account', publishEnergy: true, publishPower: true });
+  try {
+    const { platform, registered, unregistered } = ctx;
+    platform.store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
+    const dev = {
+      id: 'plug-a', kind: 'plug', model: 'P110M', powerCapable: true,
+      reading: { watts: 125 }, info: { device_on: true },
+      rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:01' },
+    };
+    platform.devices.set(dev.id, dev);
+    platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutletType';
+
+    await platform.syncMatter();
+    const accountBefore = registered[0][2][0];
+    assert.equal(accountBefore.clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
+
+    platform.config.matterEnergyMode = 'individual';
+    await platform.syncMatter();
+
+    assert.equal(unregistered.length, 1, 'the previous account-energy feature map is retired');
+    const allRegistered = registered.flatMap(call => call[2]);
+    const accountMeters = allRegistered.filter(accessory => accessory.context?.virtualMeter);
+    const outlets = allRegistered.filter(accessory => accessory.context?.deviceId === 'plug-a');
+    assert.equal(accountMeters.length, 2, 'account meter is recreated with the power-only feature map');
+    assert.deepEqual(accountMeters[1].clusters.electricalEnergyMeasurement, {});
+    assert.equal(outlets.length, 1);
+    assert.equal(outlets[0].clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 1000000);
+    assert.equal(platform.store.counter('plug-a').totalWh, 1000, 'the individual counter is not reset');
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
+test('switching individual to account Matter mode removes outlet endpoints and restores aggregate energy', async () => {
+  const ctx = makePlatform({ matterEnergyMode: 'individual', publishEnergy: true, publishPower: true });
+  try {
+    const { platform, registered, unregistered } = ctx;
+    platform.store.counter('plug-a').update({ todayWh: 10, monthWh: 1000 });
+    platform.store.counter('plug-b').update({ todayWh: 20, monthWh: 2000 });
+    const plug = {
+      id: 'plug-a', kind: 'plug', model: 'P110M', powerCapable: true,
+      reading: { watts: 125 }, info: { device_on: true },
+      rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:01' },
+    };
+    platform.devices.set(plug.id, plug);
+    platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutletType';
+
+    await platform.syncMatter();
+    assert.equal(registered.flatMap(call => call[2]).filter(accessory =>
+      accessory.context?.deviceId === 'plug-a').length, 1);
+
+    platform.config.matterEnergyMode = 'account';
+    await platform.syncMatter();
+
+    assert.equal(unregistered.length, 2, 'the old power-only account meter and individual outlet are retired');
+    const accountMeters = registered.flatMap(call => call[2]).filter(accessory => accessory.context?.virtualMeter);
+    assert.equal(accountMeters.length, 2, 'the account meter is recreated with cumulative energy');
+    assert.equal(accountMeters[1].clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 3000000);
+    assert.equal(registered.flatMap(call => call[2]).some(accessory =>
+      accessory.context?.deviceId === 'plug-a'), true, 'historical registration remains in the call log');
+    assert.equal(platform.matterRegistered.has(platform.matterOutletUuid(plug)), false,
+      'the individual endpoint is no longer registered');
+    assert.equal(platform.store.counter('plug-a').totalWh, 1000);
+    assert.equal(platform.store.counter('plug-b').totalWh, 2000);
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
