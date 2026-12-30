@@ -1100,7 +1100,8 @@ test('S112 mode transition replaces HomeKit service on the same accessory withou
   runtime.api.hap.Categories = { WINDOW_COVERING: 1, OUTLET: 2, SWITCH: 3, LIGHTBULB: 4, FAN: 5 };
   runtime.wantsMatter = () => false;
   runtime.explain = () => {};
-  runtime.dropMatter = () => {};
+  const droppedMatterMatchers = [];
+  runtime.dropMatter = match => droppedMatterMatchers.push(match);
   runtime.unregister = () => {};
   const parent = {
     id: 's112-hk-transition-parent',
@@ -1140,6 +1141,17 @@ test('S112 mode transition replaces HomeKit service on the same accessory withou
       ['AccessoryInformation', 'WindowCovering'].sort(),
       'the old Switch service is removed and exactly one WindowCovering is present');
     assert.equal(parent.childHandlers.length, 1);
+
+    // RelayBox performs stale-endpoint cleanup on the next confirmed, stable
+    // inventory poll. The old individual Matter outlet must be dropped when
+    // the same physical child is now a blind; the account meter is not matched.
+    await box.apply([motorChild]);
+    assert.ok(droppedMatterMatchers.some(match =>
+      match({ deviceId: childId, parentId: parent.id })),
+    'the stale per-relay Matter outlet is selected for removal after the mode settles');
+    assert.ok(!droppedMatterMatchers.some(match =>
+      match({ deviceId: 'virtual-account-meter', virtualMeter: true })),
+    'cleanup does not target the independent account-level ElectricalMeter');
 
     await box.apply([switchChild]);
     await box.apply([switchChild]);
