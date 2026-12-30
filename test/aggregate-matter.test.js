@@ -372,7 +372,7 @@ test('late-discovered device contributes only consumption after its first baseli
     platform.devices.set('plug-b', dev);
     platform.attachEnergy(dev);
     await dev.getEnergy();
-    assert.equal(dev.counter.accountOffsetWh, 5000);
+    assert.equal(platform.store.counters.get(dev.id).accountOffsetWh, 5000);
     const totalBefore = [...platform.store.counters.values()].reduce((sum, counter) =>
       sum + Math.max(0, counter.totalWh - counter.accountOffsetWh), 0);
     monthWh = 5010;
