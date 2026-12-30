@@ -403,14 +403,20 @@ class TapoHubPlatform {
       for (const x of dev.extras || []) {await this.refreshExtra(dev, x, info);}
       // energy: every 30 s for HomeKit "In Use", every 10 s when Apple Home shows the watts (Matter)
       const every = mp ? 10_000 : 30_000;
-      const collectHiddenEnergy = this.collectHiddenEnergy?.(dev) === true;
-      if (!dev.relays && (h && h.updateEnergy || mp || collectHiddenEnergy) && dev.energyCapable !== false && (!dev.lastEnergy || Date.now() - dev.lastEnergy > every - 500)) {
+      const collectEnergy = this.collectEnergy?.(dev) === true;
+      if (!dev.relays && (h && h.updateEnergy || mp || collectEnergy) && dev.energyCapable !== false && (!dev.lastEnergy || Date.now() - dev.lastEnergy > every - 500)) {
         dev.lastEnergy = Date.now();
         try {
           const e = await dev.getEnergy();
-          if (h && h.updateEnergy) {h.updateEnergy(e);}
-          if (mp) {mp.updateEnergy(e);}
-          dev.energyCapable = true;
+          const hasEnergy = [e?.watts, e?.todayWh, e?.monthWh].some(Number.isFinite);
+          if (hasEnergy) {
+            if (h && h.updateEnergy) {h.updateEnergy(e);}
+            if (mp) {mp.updateEnergy(e);}
+            dev.energyCapable = true;
+          } else if (dev.energyCapable === undefined) {
+            // A successful but empty response is a definitive absence of energy telemetry.
+            dev.energyCapable = false;
+          }
         } catch (err) {
           // only a clear no: after a network problem, or a hiccup inside the device, it is asked again
           if (dev.energyCapable === undefined && typeof err.code === 'number' && err.code !== INTERNAL_ERROR) {dev.energyCapable = false;}
