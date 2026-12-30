@@ -81,7 +81,7 @@ class TapoEnergyPlatform {
     // One independent polling loop per metered device, matching Tapo Hub beta.3.
     this.deviceScheduler = new DeviceScheduler({
       poll: dev => this.pollScheduledDevice(dev),
-      intervalFor: dev => this.hubs.has(dev.id) ? (dev.hasStates ? 1500 : 60000) : 3000,
+      intervalFor: dev => dev.hasStates === true ? 1500 : (dev.hasStates === false ? 60000 : 3000),
       retryFor: (dev, failures) => {
         if (['NO_ACCOUNT', 'WRONG_LOGIN', 'BRIDGE_FULL'].includes(dev.lastErrorCode)) return 10 * 60 * 1000;
         if (dev.lastErrorCode === 'LOGIN_CHANGED') return 5000;
