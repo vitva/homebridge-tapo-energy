@@ -687,3 +687,72 @@ test('hidden metered relay retries after a temporary child transport failure', a
     runtime.stop();
   }
 });
+
+
+test('hidden relay becomes visible again without replacing its energy counter', async () => {
+  const runtime = makeRuntime();
+  const hidden = new Set(['s112-visibility-parent', 's112-visibility-child']);
+  runtime.devicePreference = id => ({ hidden: hidden.has(id), entity: 'outlet' });
+  runtime.overrides = new Map();
+  runtime.handlers = new Map();
+  runtime.matterPlugs = new Map();
+  runtime.relayLog = false;
+  runtime.label = dev => dev.name || dev.id;
+  runtime.uuid = id => `uuid:${id}`;
+  runtime.unregister = () => {};
+  runtime.dropMatter = () => {};
+  runtime.wantsMatter = id => !hidden.has(id);
+  runtime.setupMatterPlug = async relay => {
+    runtime.matterPlugs.set(relay.id, { relay });
+    return true;
+  };
+
+  const parent = {
+    id: 's112-visibility-parent',
+    name: 'S112 visibility test',
+    rec: { id: 's112-visibility-parent', model: 'S112', mac: 'AA:BB:CC:DD:EE:FF' },
+    info: { device_mode: 'switch' },
+    childHandlers: [],
+    childCall: async (_id, requests) => requests.map(request => {
+      if (request.method === 'get_energy_usage') {
+        return { method: request.method, error_code: 0, result: { current_power: 5000, today_energy_mwh: 1000, month_energy_mwh: 2000 } };
+      }
+      if (request.method === 'get_current_power') return { method: request.method, error_code: 0, result: { current_power: 5000 } };
+      if (request.method === 'get_emeter_data') return { method: request.method, error_code: 0, result: { power_mw: 5000 } };
+      return { method: request.method, error_code: -1002 };
+    }),
+  };
+  const box = new RelayBox(runtime, parent);
+  const children = [{
+    device_id: 's112-visibility-child',
+    category: 'plug.relaymodel.sub-plug',
+    device_on: true,
+    nickname: 'Hidden channel',
+    position: 1,
+  }];
+
+  try {
+    await box.build(children, 'switch-layout');
+    const relay = box.relays.get(children[0].device_id);
+    assert.ok(relay, 'hidden metered relay stays alive for accounting');
+    runtime.attachEnergy(relay);
+    await relay.getEnergy();
+    const counter = runtime.store.counter(relay.id);
+    assert.equal(counter.totalWh, 2);
+
+    hidden.delete(parent.id);
+    hidden.delete(relay.id);
+    await box.build(children, 'switch-layout');
+
+    assert.strictEqual(box.relays.get(relay.id), relay,
+      'visibility transition reuses the same relay object');
+    assert.strictEqual(runtime.matterPlugs.get(relay.id).relay, relay,
+      'individual Matter publication is recreated for the existing relay');
+    assert.strictEqual(runtime.store.counter(relay.id), counter,
+      'the persistent energy counter is not replaced');
+    assert.equal(counter.totalWh, 2,
+      'the transition itself does not add energy or reset the lifetime total');
+  } finally {
+    runtime.stop();
+  }
+});
