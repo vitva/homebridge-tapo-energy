@@ -1100,6 +1100,56 @@ test('initial cohort waits for cumulative energy when the first response contain
   }
 });
 
+test('upstream poll retries energy capability after voltage/current-only telemetry', async () => {
+  const runtime = makeRuntime();
+  let reads = 0;
+  const id = 'poll-partial-energy-telemetry';
+  const dev = {
+    id,
+    kind: 'plug',
+    model: 'P110M',
+    rec: { id, model: 'P110M', family: 'kasa' },
+    ready: true,
+    away: false,
+    refused: false,
+    info: { device_id: id },
+    lastInfo: Date.now(),
+    lastEnergy: 0,
+    getInfo: async () => ({ device_id: id }),
+    getEnergy: async () => {
+      reads += 1;
+      return reads === 1
+        ? { watts: null, todayWh: null, monthWh: null, voltage: 230, current: 0.12 }
+        : { watts: 8, todayWh: 20, monthWh: 100, voltage: 230, current: 0.12 };
+    },
+  };
+
+  try {
+    runtime.collectEnergy = () => true;
+    runtime.explain = () => {};
+    runtime.schedule = () => {};
+    runtime.attachEnergy(dev);
+
+    await runtime.poll(dev);
+    assert.equal(reads, 1);
+    assert.equal(dev.energyCapable, undefined,
+      'electrical values without accumulated energy must not disable capability probing');
+
+    // The upstream poll interval is intentionally preserved; force the next
+    // scheduled poll to be due without waiting 30 seconds in the test.
+    dev.lastEnergy = 0;
+    await runtime.poll(dev);
+    assert.equal(reads, 2);
+    assert.equal(dev.energyCapable, true,
+      'a later cumulative-energy response confirms the meter through the same poller');
+    assert.equal(runtime.store.counter(id).started, true);
+    assert.equal(runtime.store.counter(id).totalWh, 100);
+  } finally {
+    runtime.stop();
+  }
+});
+
+
 test('initial cohort does not close on a transient telemetry failure', async () => {
   const runtime = makeRuntime();
   runtime.initialEnergyCohort = {
