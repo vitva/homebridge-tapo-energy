@@ -1048,11 +1048,7 @@ class TapoEnergyPlatform {
       // prevent the local cumulative counters from reaching disk.
       this.store.save();
       this.writeDashboardSnapshot();
-      try {
-        await this.syncMatter();
-      } catch (e) {
-        this.log.warn(`Matter publishing: ${e.message}`);
-      }
+      await this.requestMatterSync();
     } catch (e) { this.log.warn(`Tapo polling: ${e.message}`); }
     finally { this.busy = false; }
   }
@@ -1166,6 +1162,10 @@ class TapoEnergyPlatform {
       if (Date.now() - last >= interval) {
         const energyOk = await this.readDevice(dev, { energyOnly: true });
         if (energyOk !== false) this.deviceTelemetryAt.set(dev.id, Date.now());
+        // Matter and the dashboard follow the sample immediately, not at the
+        // next global maintenance tick. The sync is coalesced across devices.
+        this.writeDashboardSnapshot();
+        await this.requestMatterSync();
       }
     });
     return acquired && stateOk;
@@ -1455,6 +1455,27 @@ class TapoEnergyPlatform {
       this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
       return false;
     }
+  }
+  async requestMatterSync() {
+    if (this.matterSyncPromise) {
+      this.matterSyncPending = true;
+      return this.matterSyncPromise;
+    }
+    const run = async () => {
+      do {
+        this.matterSyncPending = false;
+        try {
+          await this.syncMatter();
+        } catch (error) {
+          this.log.warn(`Matter publishing: ${error.message}`);
+        }
+      } while (this.matterSyncPending && !this.stopped);
+    };
+    this.matterSyncPromise = run().finally(() => {
+      this.matterSyncPromise = null;
+      if (this.matterSyncPending && !this.stopped) void this.requestMatterSync();
+    });
+    return this.matterSyncPromise;
   }
   async syncMatter() {
     const matter = this.api.matter;
