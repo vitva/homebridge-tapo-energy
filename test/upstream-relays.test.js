@@ -101,6 +101,48 @@ test('RelayBox cleans up retired endpoints immediately after a confirmed non-emp
   assert.equal(box.relays.has('new-switch'), true);
 });
 
+
+test('RelayBox keeps voltage-only energy capability pending for a later poll', async () => {
+  const { RelayBox } = require('../lib/relays');
+  let reads = 0;
+  const readings = [
+    { voltage: 230 },
+    { watts: 18, monthWh: 42, voltage: 230 },
+  ];
+  const relay = {
+    id: 'relay-voltage-only',
+    kind: 'switch',
+    energyCapable: undefined,
+    lastEnergy: 0,
+    async getEnergy() { return readings[reads++]; },
+  };
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map(),
+    matterPlugs: new Map(),
+    collectEnergy: () => true,
+  };
+  const dev = {
+    id: 's112-voltage-only-test',
+    kind: 'switch',
+    rec: { id: 's112-voltage-only-test', model: 'S112' },
+    info: { device_id: 's112-voltage-only-test' },
+  };
+  const box = new RelayBox(platform, dev);
+  box.relays.set(relay.id, relay);
+
+  await box.readEnergy();
+  assert.equal(relay.energyCapable, undefined, 'voltage-only telemetry must not disable future probes');
+  assert.equal(reads, 1);
+
+  relay.lastEnergy = 0;
+  await box.readEnergy();
+  assert.equal(relay.energyCapable, true, 'the later energy sample confirms capability');
+  assert.equal(reads, 2);
+});
+
+
 test('RelayBox does not accept an incomplete empty inventory as authoritative', async () => {
   const { RelayBox } = require('../lib/relays');
   const relay = { id: 'relay-incomplete-a', kind: 'switch', info: {}, parent: null };
