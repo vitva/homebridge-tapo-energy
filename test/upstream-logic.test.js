@@ -253,14 +253,14 @@ test('kasa-python move: config swap keeps the child bridge and login; cache adop
   const config = { bridge: {}, platforms: [
     { platform: 'config' },
     { platform: 'KasaPython', username: 'me@example.com', password: 'pw', powerThreshold: 3, _bridge: kasaBridge },
-    { platform: 'TapoHub', accounts: [{ email: 'wife@example.com', password: 'x' }], buttons: [{ id: 'b' }] },
+    { platform: 'TapoEnergy', accounts: [{ email: 'wife@example.com', password: 'x' }], buttons: [{ id: 'b' }] },
   ] };
   assert.deepEqual(findKasa(config), { index: 1, childBridge: true, bridgeName: 'Homebridge Kasa Python', hasLogin: true, email: 'me@example.com' });
   const next = migrateConfig(config);
   assert.equal(next.platforms.length, 2);
   const hub = next.platforms[1];
-  assert.equal(hub.platform, 'TapoHub');
-  assert.deepEqual(hub._bridge, { ...kasaBridge, name: 'Tapo Hub' });
+  assert.equal(hub.platform, 'TapoEnergy');
+  assert.deepEqual(hub._bridge, { ...kasaBridge, name: 'Tapo Energy' });
   assert.deepEqual(hub.accounts.map((a) => a.email), ['me@example.com', 'wife@example.com']);
   assert.equal(hub.powerThreshold, 3);
   assert.deepEqual(hub.buttons, [{ id: 'b' }]);
@@ -273,10 +273,10 @@ test('kasa-python move: config swap keeps the child bridge and login; cache adop
   assert.equal(adoptCachedAccessories(dir, config), 0, 'never while kasa-python is still configured');
   assert.equal(adoptCachedAccessories(dir, next), 1);
   const after = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.deepEqual(after.map((a) => a.plugin), ['homebridge-tapo-hub', 'other']);
-  assert.equal(after[0].platform, 'TapoHub');
+  assert.deepEqual(after.map((a) => a.plugin), ['homebridge-tapo-energy', 'other']);
+  assert.equal(after[0].platform, 'TapoEnergy');
   assert.equal(adoptCachedAccessories(dir, next), 0, 'idempotent');
-  assert.ok(fs.existsSync(`${file}.before-tapo-hub`));
+  assert.ok(fs.existsSync(`${file}.before-tapo-energy`));
 });
 
 test('button labels: Home sees Press / Turn right / Turn left, and a rename in Home is kept', async () => {
