@@ -1,7 +1,11 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const hap = require('@homebridge/hap-nodejs');
+let hap;
+test.before(async () => {
+  const imported = await import('@homebridge/hap-nodejs');
+  hap = imported.default || imported;
+});
 const { BulbAccessory } = require('../accessories/bulb');
 const { kindOf } = require('../lib/device');
 const { relayKind } = require('../lib/relays');
