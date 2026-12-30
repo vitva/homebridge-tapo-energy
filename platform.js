@@ -107,6 +107,26 @@ class TapoEnergyPlatform {
   configureAccessory(accessory) { this.cachedAccessories.set(accessory.UUID, accessory); }
   configureMatterAccessory(accessory) { this.matterRestored.set(accessory.UUID, accessory); }
   devicePreference(deviceId) { return getDevicePreference(this.devicePreferences, deviceId); }
+  async updateMatterDeviceState(dev, info) {
+    // Existing Matter outlets should receive a fresh On/Off value as soon as
+    // get_device_info (or a relay inventory row) is available. Do not infer Off
+    // from a missing field, and leave the cache untouched on publication errors
+    // so the regular Matter sync can retry it.
+    if (!this.matterEnabled() || typeof info?.device_on !== 'boolean') return;
+    const preference = this.devicePreference(dev.id);
+    if (preference.hidden || !['auto', 'outlet'].includes(preference.entity) || dev.forceHomeKitFallback) return;
+    const uuid = this.matterOutletUuid(dev);
+    if (!this.matterRegistered.has(uuid)) return;
+    const on = info.device_on;
+    const previous = this.deviceMatterValues.get(uuid) || {};
+    if (previous.on === on) return;
+    try {
+      await this.api.matter.updateAccessoryState(uuid, 'onOff', { onOff: on });
+      this.deviceMatterValues.set(uuid, { ...previous, on });
+    } catch (error) {
+      this.log.debug((dev.name || dev.model || dev.id) + ': immediate Matter state update failed: ' + error.message);
+    }
+  }
   matterOutletUuid(dev) {
     const publishEnergy = this.config.publishEnergy !== false && this.config.matterEnergyMode === 'individual';
     const mode = publishEnergy ? 'individual-energy' : 'power-only';
@@ -697,6 +717,7 @@ class TapoEnergyPlatform {
           relay.on = child.device_on;
           const handler = this.homeHandlers.get(child.device_id);
           if (handler) { handler.setReachable(child.status !== 'offline' && relayStateAvailable(relay.kind, child)); handler.update(child); }
+          if (child.status !== 'offline') await this.updateMatterDeviceState(relay, child);
         }
         return true;
       }
@@ -767,6 +788,7 @@ class TapoEnergyPlatform {
         handler.setInfo({ model: relay.model, serial: relay.mac, firmware: relay.fw_ver });
         handler.update(child);
         this.homeHandlers.set(child.device_id, handler);
+        if (child.status !== 'offline') await this.updateMatterDeviceState(relay, child);
       }
       for (const [id] of parent.relayBox) {
         if (next.has(id)) continue;
@@ -1276,6 +1298,7 @@ class TapoEnergyPlatform {
         stateHandler.setReachable(true);
         stateHandler.update(info);
       }
+      await this.updateMatterDeviceState(dev, info);
 
       if (!['plug', 'unknown'].includes(dev.kind)) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
