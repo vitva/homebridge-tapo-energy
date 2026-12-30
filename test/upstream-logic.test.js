@@ -343,3 +343,30 @@ test('one-button name follows Tapo: set once, a rename in Home is kept, a rename
   b3.updateChild({ nickname: 'Dial' });
   assert.equal(b3.press.getCharacteristic(Characteristic.ConfiguredName).value, 'Press');
 });
+
+
+test('hub watcher: a button with no trigger log does not stop the buttons after it', async () => {
+  const calls = { removed: 0, active: 0 };
+  const hub = {
+    triggerLogs: async (id) => {
+      calls[id]++;
+      if (id === 'removed') {
+        const err = new Error('child has no trigger log');
+        err.code = -1002;
+        throw err;
+      }
+      return [{ id: calls.active, event: 'singleClick' }];
+    },
+  };
+  const w = new HubWatcher(hub, { intervalMs: 150 });
+  w.watch('removed', 'button');
+  w.watch('active', 'button');
+  const events = [];
+  w.on('event', e => events.push(e.childId));
+  await w.pollOnce(); // first answer sets the cursor; removed child is temporarily skipped
+  await w.pollOnce(); // active child must still be polled and deliver its next event
+  assert.equal(calls.removed, 1);
+  assert.equal(calls.active, 2);
+  assert.deepEqual(events, ['active']);
+  w.stop();
+});
