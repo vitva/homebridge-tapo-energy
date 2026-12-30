@@ -352,11 +352,15 @@ class TapoEnergyPlatform {
   }
   async readHubChildren(hub) {
     try {
+      if (this.stopped) return;
       if (hub.transport && typeof hub.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(hub.transport);
+      if (this.stopped) return;
       const hubInfo = typeof hub.getInfo === 'function' ? await hub.getInfo() : {};
+      if (this.stopped) return;
       hub.name = hubInfo.nickname || hub.name || hub.model || 'Tapo hub';
       this.setupHubAlarm(hub, hubInfo);
       const children = await hub.getChildren();
+      if (this.stopped) return;
       hub.children = children;
       const currentChildIds = new Set(children.map(child => child.device_id));
       for (const [childId, cached] of this.hubChildren) {
@@ -848,6 +852,7 @@ class TapoEnergyPlatform {
     });
   }
   async setupHub(hub, children) {
+    if (this.stopped) return;
     const watcher = this.hubWatchers.get(hub.id) || new HubWatcher(hub, {
       intervalMs: Math.max(150, Number(this.config.buttonPollMs) || 400),
       debug: m => this.log.debug(m),
