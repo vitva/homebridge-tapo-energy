@@ -415,3 +415,19 @@ test('per-device loops skip unsupported discovered accessories but retain unknow
   assert.equal(platform.deviceScheduler.timers.has(switchDevice.id), true);
   assert.equal(platform.deviceScheduler.timers.has(unknownPlug.id), true);
 });
+
+
+test('accessory writes schedule the owning device loop, including relay parent boxes', async t => {
+  const { platform } = makePlatform(t);
+  const scheduled = [];
+  platform.deviceScheduler.schedule = (device, delay) => scheduled.push([device.id, delay]);
+  const parent = { id: 'relay-parent' };
+  platform.devicePolled({ id: 'relay-child', parent }, 'soon');
+  platform.devicePolled({ id: 'ordinary-switch' }, 'soon');
+  platform.devicePolled({ id: 'ignored-switch' }, 'later');
+  assert.deepEqual(scheduled, [['relay-parent', 1200], ['ordinary-switch', 1200]]);
+
+  platform.stopped = true;
+  platform.devicePolled({ id: 'stopped-switch' }, 'soon');
+  assert.equal(scheduled.length, 2);
+});
