@@ -209,6 +209,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   stop() {
     clearInterval(this.historySaveTimer);
     this.historySaveTimer = null;
+    for (const handler of new Set([...this.garages.values(), ...this.handlers.values()])) handler.stop?.();
     for (const handler of this.hubAlarmSwitchHandlers.values()) handler.stop?.();
     for (const handler of this.hubAlarmHandlers.values()) handler.stop?.();
     this.store.save(true);
