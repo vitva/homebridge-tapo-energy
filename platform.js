@@ -1029,31 +1029,32 @@ class TapoEnergyPlatform {
         const last = this.deviceTelemetryAt.get(dev.id) || 0;
         return now - last >= interval;
       };
-      // Publish hub and ordinary HomeKit states before the slower energy
-      // telemetry pass. H100 getChildren() already contains the child snapshot,
-      // so its accessories can be updated without per-child network requests.
-      await mapWithConcurrency(
-        [...this.hubs.values()].filter(hub => !hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000),
-        2,
-        hub => this.readHubChildren(hub),
-      );
-      await mapWithConcurrency(
-        [...this.homeDevices.values()].filter(dev => !['plug', 'unknown'].includes(dev.kind) && telemetryDue(dev)),
-        this.pollConcurrency,
-        dev => this.withDeviceRead(dev, async () => {
+      // First refresh every due device's control state, using one bounded
+      // queue. This mirrors Tapo Hub's independent per-device sequence while
+      // preventing a slow energy endpoint on one plug from holding up the
+      // initial On/Off state of plugs later in the list.
+      const dueHubs = [...this.hubs.values()].filter(hub => !hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000);
+      const dueHomeDevices = [...this.homeDevices.values()].filter(dev => !['plug', 'unknown'].includes(dev.kind) && telemetryDue(dev));
+      const dueEnergyDevices = [...this.devices.values()].filter(telemetryDue);
+      const stateTasks = [
+        ...dueHubs.map(hub => () => this.readHubChildren(hub)),
+        ...dueHomeDevices.map(dev => () => this.withDeviceRead(dev, async () => {
           try { await this.readHomeDevice(dev); }
           finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
-        }),
-      );
-      // Energy-capable plugs keep their existing combined info/energy read and
-      // accounting path; they simply no longer delay the initial state of hubs
-      // and non-metered HomeKit accessories.
-      await mapWithConcurrency([...this.devices.values()].filter(telemetryDue), this.pollConcurrency, async dev => {
-        await this.withDeviceRead(dev, async () => {
-          try { await this.readDevice(dev); }
+        })),
+        ...dueEnergyDevices.map(dev => () => this.withDeviceRead(dev, async () => {
+          try { await this.readDevice(dev, { stateOnly: true }); }
           finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
-        });
-      });
+        })),
+      ];
+      await mapWithConcurrency(stateTasks, this.pollConcurrency, task => task());
+
+      // Only after all due control states have had a chance to publish do we
+      // sample plug energy. The accounting, history and Matter energy path
+      // remain unchanged; each device still uses the same serialized session.
+      await mapWithConcurrency(dueEnergyDevices, this.pollConcurrency, dev =>
+        this.withDeviceRead(dev, () => this.readDevice(dev, { energyOnly: true })),
+      );
       await this.pollRelayTelemetry();
       if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
         this.store.accountInitialized = true;
@@ -1267,7 +1268,7 @@ class TapoEnergyPlatform {
       this.matterPowerBusy = false;
     }
   }
-  async readDevice(dev) {
+  async readDevice(dev, { stateOnly = false, energyOnly = false } = {}) {
     try {
       const request = async (method) => {
         const response = await dev.transport.send({ method });
@@ -1280,25 +1281,28 @@ class TapoEnergyPlatform {
       // Authenticate the local Tapo account against this device explicitly before reading it.
       // KLAP credentials remain in Homebridge config; the account registry stores generated IDs only.
       if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
-      const info = await request('get_device_info');
-      info.nickname = require('./lib/home-device').decode(info.nickname);
-      dev.info = info;
-      dev.name = info.nickname || dev.model || 'Tapo device';
-      dev.lastSeen = new Date().toISOString();
-      dev.lastError = null;
-      dev.kind = kindOf(dev.rec || dev);
+      let info = dev.info || null;
+      if (!energyOnly) {
+        info = await request('get_device_info');
+        info.nickname = require('./lib/home-device').decode(info.nickname);
+        dev.info = info;
+        dev.name = info.nickname || dev.model || 'Tapo device';
+        dev.lastSeen = new Date().toISOString();
+        dev.lastError = null;
+        dev.kind = kindOf(dev.rec || dev);
 
-      // Match Tapo Hub's per-device sequence: publish the fresh On/Off state
-      // immediately after get_device_info, before asking the slower energy
-      // endpoints. This keeps HomeKit responsive without changing energy
-      // sampling, counter updates, or archive writes.
-      await this.setupHomeAccessory(dev, info);
-      const stateHandler = this.homeHandlers.get(dev.id);
-      if (stateHandler) {
-        stateHandler.setReachable(true);
-        stateHandler.update(info);
+        // Publish this device's fresh state before any energy endpoint.
+        await this.setupHomeAccessory(dev, info);
+        const stateHandler = this.homeHandlers.get(dev.id);
+        if (stateHandler) {
+          stateHandler.setReachable(true);
+          stateHandler.update(info);
+        }
+        await this.updateMatterDeviceState(dev, info);
+      } else if (!info) {
+        throw new Error('Cannot read energy before the device state has been initialized.');
       }
-      await this.updateMatterDeviceState(dev, info);
+      if (stateOnly) return;
 
       if (!['plug', 'unknown'].includes(dev.kind)) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
