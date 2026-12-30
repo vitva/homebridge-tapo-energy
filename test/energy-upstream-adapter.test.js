@@ -515,3 +515,48 @@ test('hidden endpoint is classified as non-metering only after both telemetry se
     runtime.stop();
   }
 });
+
+
+test('hidden metered relay is read by RelayBox polling without HomeKit or Matter publication', async () => {
+  const runtime = makeRuntime();
+  const parent = {
+    id: 'hidden-s112-parent',
+    kind: 'plug',
+    name: 'Hidden S112',
+    rec: { id: 'hidden-s112-parent', model: 'S112', family: 'tapo', mac: 'AA:BB:CC:DD:EE:FF' },
+    info: { nickname: 'Hidden S112' },
+    childCall: async (_id, requests) => requests.map(request => {
+      if (request.method === 'get_energy_usage') {
+        return { method: request.method, error_code: 0, result: { current_power: 9200, today_energy_mwh: 12500, month_energy_mwh: 68000 } };
+      }
+      if (request.method === 'get_current_power') return { method: request.method, error_code: 0, result: { current_power: 9200 } };
+      if (request.method === 'get_emeter_data') return { method: request.method, error_code: 0, result: { power_mw: 9200 } };
+      return { method: request.method, error_code: -1002 };
+    }),
+  };
+  const relay = new Relay(parent, {
+    device_id: 'hidden-s112-relay',
+    category: 'plug.relaymodel.sub-plug',
+    device_on: true,
+    nickname: 'Hidden channel',
+    position: 1,
+  }, 'switch');
+  runtime.overrides.set(parent.id, { hidden: true });
+  runtime.attachEnergy(relay);
+  runtime.relayDevices.set(relay.id, relay);
+  const box = new RelayBox(runtime, parent);
+  box.relays.set(relay.id, relay);
+
+  try {
+    assert.equal(runtime.collectHiddenEnergy(relay), true);
+    assert.equal(runtime.handlers.has(relay.id), false);
+    assert.equal(runtime.matterPlugs.has(relay.id), false);
+    await box.readEnergy();
+    assert.equal(runtime.store.counter(relay.id).started, true,
+      'the ordinary RelayBox poll path records energy for a hidden child');
+    assert.equal(runtime.store.counter(relay.id).totalWh, 68);
+    assert.equal(relay.reading.watts, 9.2);
+  } finally {
+    runtime.stop();
+  }
+});
