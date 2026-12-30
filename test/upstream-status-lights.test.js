@@ -11,7 +11,7 @@ test.before(async () => {
 
 let Service;
 let Characteristic;
-test.before(() => ({ Service, Characteristic } = hap));
+test.before(() => { ({ Service, Characteristic } = hap); });
 
 function home(cached = new Map()) {
   const log = [];
