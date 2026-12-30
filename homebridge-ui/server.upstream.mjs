@@ -173,7 +173,7 @@ export class TapoHubUiServer extends HomebridgePluginUiServer {
       const backup = path.join(dir, `config-before-kasa-move-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
       fs.copyFileSync(file, backup);
       const mode = fs.statSync(file).mode & 0o777;
-      fs.writeFileSync(`${file}.tapo-hub-tmp`, JSON.stringify(next, null, 4), { mode });
+      fs.writeFileSync(`${file}.tapo-energy-tmp`, JSON.stringify(next, null, 4), { mode });
       fs.renameSync(`${file}.tapo-hub-tmp`, file);
       return { ok: true, backup, block: next.platforms.find((p) => p.platform === 'TapoEnergy') };
     });
@@ -182,7 +182,7 @@ export class TapoHubUiServer extends HomebridgePluginUiServer {
     this.ready();
   }
 
-  /** What the running plugin knows about cameras (tapo-hub/cameras.json, no passwords). */
+  /** What the running plugin knows about cameras (tapo-energy/cameras.json, no passwords). */
   cameraState() {
     try {
       return JSON.parse(fs.readFileSync(path.join(this.homebridgeStoragePath, 'tapo-energy', 'cameras.json'), 'utf8'));
@@ -197,7 +197,7 @@ export class TapoHubUiServer extends HomebridgePluginUiServer {
 
   readTapoBlock() {
     try {
-      return (this.readConfig().platforms || []).find((p) => p.platform === 'TapoHub') || {};
+      return (this.readConfig().platforms || []).find((p) => p.platform === 'TapoEnergy') || {};
     } catch {
       return {};
     }
