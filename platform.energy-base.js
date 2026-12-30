@@ -91,15 +91,20 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   }
 
   /**
-   * Hidden metered devices stay on Tapo Hub's poller, but never get a HomeKit
-   * or individual Matter accessory. Relay children inherit a hidden parent.
+   * Energy collection is capability-driven, not accessory/model-driven. Probe
+   * every supported endpoint once through Tapo Hub's existing poller; after a
+   * definitive "not supported" result it is skipped. Hidden endpoints use the
+   * same path but never need a HomeKit or individual Matter accessory.
    */
+  collectEnergy(dev) {
+    return Boolean(dev && typeof dev.getEnergy === 'function' && dev.energyCapable !== false);
+  }
+
   collectHiddenEnergy(dev) {
     if (!dev) return false;
     const hidden = this.devicePreference(dev.id).hidden ||
       (dev.parent && this.devicePreference(dev.parent.id).hidden);
-    if (!hidden) return false;
-    return METERED.has(dev.kind) || dev.kind === 'kasa-plug';
+    return Boolean(hidden && this.collectEnergy(dev));
   }
 
   /** Individual outlet publication is an Energy Edition mode; account mode uses one aggregate meter. */
