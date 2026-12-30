@@ -145,7 +145,7 @@ test('uses Tapo Hub per-device telemetry cadence and keeps discovery on a 2-minu
   assert.equal(platform.discoveryIntervalMs, 120000);
 
   let discoveries = 0, reads = 0;
-  platform.ensureEnergyDeviceLoops = () => {};
+  platform.ensureDeviceLoops = () => {};
   platform.discover = async () => {
     discoveries++;
     return [{
@@ -317,6 +317,7 @@ test('initial state synchronization reads hubs and ordinary HomeKit devices befo
     id: 'plug-energy',
     kind: 'plug',
   });
+  platform.homeDevices.set('plug-energy', platform.devices.get('plug-energy'));
   platform.readHubChildren = async hub => {
     order.push('hub');
     hub.childrenCheckedAt = Date.now();
@@ -326,16 +327,21 @@ test('initial state synchronization reads hubs and ordinary HomeKit devices befo
 
   await platform.poll();
 
-  assert.deepEqual(order, ['hub', 'homekit-device'],
-    'discovery and non-metered accessory setup remain independent of metered-device energy reads');
-  platform.ensureEnergyDeviceLoops = TapoEnergyPlatform.prototype.ensureEnergyDeviceLoops.bind(platform);
-  platform.ensureEnergyDeviceLoops();
-  assert.ok(platform.deviceScheduler.timers.has('plug-energy'),
-    'the metered device receives its own scheduled polling loop');
-  platform.deviceScheduler.cancel('plug-energy');
+  assert.deepEqual(order, [],
+    'the discovery cycle must not serialize device state reads');
+  platform.ensureDeviceLoops = TapoEnergyPlatform.prototype.ensureDeviceLoops.bind(platform);
+  platform.ensureDeviceLoops();
+  assert.ok(platform.deviceScheduler.timers.has('hub-first') &&
+    platform.deviceScheduler.timers.has('switch-first') &&
+    platform.deviceScheduler.timers.has('plug-energy'),
+    'hubs, ordinary accessories and metered plugs each receive their own loop');
   platform.deviceScheduler.stop();
+  platform.readHubChildren = async hub => { order.push('hub'); hub.childrenCheckedAt = Date.now(); return true; };
+  platform.readHomeDevice = async () => { order.push('homekit-device'); return true; };
   platform.readDevice = async (_dev, options = {}) => { order.push(options.stateOnly ? 'plug-state' : 'energy-device'); return true; };
-  await platform.pollScheduledEnergyDevice(platform.devices.get('plug-energy'));
+  await platform.pollScheduledDevice(platform.hubs.get('hub-first'));
+  await platform.pollScheduledDevice(platform.homeDevices.get('switch-first'));
+  await platform.pollScheduledDevice(platform.devices.get('plug-energy'));
   assert.deepEqual(order, ['hub', 'homekit-device', 'plug-state', 'energy-device'],
-    'each metered device publishes state before its own energy sample');
+    'each device executes its own state-first sequence');
 });
