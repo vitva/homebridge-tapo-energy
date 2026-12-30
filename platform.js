@@ -1102,7 +1102,10 @@ class TapoEnergyPlatform {
     }
   }
   devicePolled(dev, when) {
-    if (when === 'soon' && !this.stopped) setTimeout(() => void this.pollHomeStates(), 250);
+    if (when !== 'soon' || this.stopped) return;
+    // A write to a relay schedules its parent box; all other writes schedule
+    // the device itself, just like Tapo Hub beta.3's devicePolled().
+    this.deviceScheduler.schedule(dev.parent || dev, 1200);
   }
   ensureDeviceLoops() {
     // Match Tapo Hub's discovery gate: don't poll unsupported cameras and
