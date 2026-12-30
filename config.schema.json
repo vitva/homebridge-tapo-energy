@@ -450,12 +450,12 @@
         "description": "Необязательно. Укажите IP-адреса через запятую или с новой строки."
       },
       "pollSeconds": {
-        "title": "Интервал опроса остальных устройств (секунды)",
-        "type": "integer",
-        "default": 30,
-        "minimum": 10,
-        "maximum": 600,
-        "description": "Частота полной телеметрии устройств, которые не опубликованы как Matter-розетки. По умолчанию 30 секунд, как в Tapo Hub. Состояние On/Off обновляется отдельно примерно каждые 3 секунды; поиск новых устройств выполняется раз в 2 минуты."
+        "title": "Основной интервал опроса устройств (секунды)",
+        "type": "number",
+        "default": 3,
+        "minimum": 1,
+        "maximum": 60,
+        "description": "Частота обновления состояния устройств, как в Tapo Hub. Энергетические показания опрашиваются отдельно: примерно каждые 30 секунд для HomeKit и 10 секунд для Matter."
       },
       "buttonPollMs": {
         "title": "Buttons and sensors: check every (milliseconds)",
@@ -500,14 +500,6 @@
         "type": "string",
         "format": "password",
         "description": "Используется только для локальной аутентификации Tapo по KLAP, TPAP или AES."
-      },
-      "matterPollSeconds": {
-        "title": "Интервал опроса Matter-розеток (секунды)",
-        "type": "integer",
-        "default": 10,
-        "minimum": 10,
-        "maximum": 600,
-        "description": "Частота полной телеметрии и энергетических показаний розеток, опубликованных как Matter-аксессуары. По умолчанию 10 секунд, как в Tapo Hub."
       },
       "matterFastLanePairingCode": {
         "title": "Одноразовый код сопряжения Matter Fast Lane",
