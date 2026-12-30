@@ -15,3 +15,16 @@ test('pinned Tapo Hub device model exposes the shared Tapo and Kasa device facto
   assert.equal(typeof device.kindOf, 'function');
   assert.equal(typeof device.unsupportedReason, 'function');
 });
+
+test('Energy Edition runtime is an adapter over the pinned upstream platform', () => {
+  const { TapoEnergyRuntime, configuredAccounts } = require('../platform.energy-base');
+  const upstream = require('../platform.base');
+  assert.equal(Object.getPrototypeOf(TapoEnergyRuntime.prototype), upstream.TapoHubPlatform.prototype);
+  assert.deepEqual(configuredAccounts({ email: 'owner@example.com', password: 'local-pass' }), [
+    { email: 'owner@example.com', password: 'local-pass', name: 'owner@example.com' },
+  ]);
+  assert.deepEqual(configuredAccounts({ accounts: [{ email: 'one@example.com', password: 'p1' }, { email: 'two@example.com', password: 'p2' }] }), [
+    { email: 'one@example.com', password: 'p1', name: 'one@example.com' },
+    { email: 'two@example.com', password: 'p2', name: 'two@example.com' },
+  ]);
+});
