@@ -96,9 +96,15 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   async setupDevice(dev, info) {
     this.attachEnergy(dev);
     const result = await super.setupDevice(dev, info);
+    dev._energySetupReady = true;
     if (dev.relays?.relays) {
-      for (const relay of dev.relays.relays.values()) this.attachEnergy(relay);
+      for (const relay of dev.relays.relays.values()) {
+        this.attachEnergy(relay);
+        relay._energySetupReady = true;
+      }
     }
+    this.refreshEnergyDevices();
+    void this.requestMatterSync();
     return result;
   }
 
@@ -111,6 +117,12 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     if (!dev || typeof dev.getEnergy !== 'function' || this.energyWrapped.has(dev)) return;
     const original = dev.getEnergy.bind(dev);
     this.energyWrapped.add(dev);
+    dev.model = dev.model || dev.rec?.model;
+    dev.mac = dev.mac || dev.rec?.mac || dev.parent?.rec?.mac;
+    if (dev.parent?.childCall) {
+      dev.isRelay = true;
+      dev.parentId = dev.parent.id;
+    }
     dev.getEnergy = async (...args) => {
       const reading = dev.parent?.childCall
         ? await original(...args)
@@ -181,6 +193,9 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.store.recordInterval(dev.id, intervalStart, observedAt, counter.lastDeltaWh, dev.totalWh);
     counter.lastIntervalAt = observedAt.toISOString();
     this.store.record(dev.id, dev.reading, dev.totalWh);
+    this.refreshEnergyDevices();
+    this.writeDashboardSnapshot();
+    if (dev._energySetupReady || dev.parent?._energySetupReady) void this.requestMatterSync();
   }
 
   async start() {
@@ -308,12 +323,12 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       } catch (e) {
         this.log.warn(`${dev.name || dev.model || dev.id}: could not publish Matter outlet: ${e.message}`);
         dev.forceHomeKitFallback = true;
-        if (dev.isRelay && dev.parent) {
-          try { await this.setupRelayBox(dev.parent, dev.parent.info, dev.parent.relayChildren); } catch (fallbackError) {
+        if (dev.isRelay && dev.parent?.relays) {
+          try { await dev.parent.relays.apply(await dev.parent.getChildren()); } catch (fallbackError) {
             this.log.warn(`${dev.name || dev.model || dev.id}: HomeKit relay fallback failed: ${fallbackError.message}`);
           }
         } else {
-          dev.homeReady = false;
+          dev.ready = false;
           try { await this.setupDevice(dev, dev.info || {}); } catch (fallbackError) {
             this.log.warn(`${dev.name || dev.model || dev.id}: HomeKit outlet fallback failed: ${fallbackError.message}`);
           }
