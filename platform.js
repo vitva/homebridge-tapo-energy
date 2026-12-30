@@ -1099,11 +1099,18 @@ class TapoEnergyPlatform {
     if (when === 'soon' && !this.stopped) setTimeout(() => void this.pollHomeStates(), 250);
   }
   ensureDeviceLoops() {
-    const active = new Set([...this.homeDevices.keys(), ...this.hubs.keys()]);
+    // Match Tapo Hub's discovery gate: don't poll unsupported cameras and
+    // accessories that have no adapter. Unknown plug candidates stay eligible
+    // because the local energy endpoint may still identify them.
+    const eligible = [...this.homeDevices.values(), ...this.hubs.values()].filter(dev =>
+      this.hubs.has(dev.id) || this.devices.has(dev.id) ||
+      ['switch', 'bulb'].includes(dev.kind) || Boolean(dev.relayBox?.size),
+    );
+    const active = new Set(eligible.map(dev => dev.id));
     for (const id of [...this.deviceScheduler.timers.keys(), ...this.deviceScheduler.running]) {
       if (!active.has(id)) this.deviceScheduler.cancel(id);
     }
-    for (const dev of [...this.homeDevices.values(), ...this.hubs.values()]) {
+    for (const dev of eligible) {
       if (!this.deviceScheduler.timers.has(dev.id) && !this.deviceScheduler.running.has(dev.id)) {
         this.deviceScheduler.schedule(dev, 0);
       }
