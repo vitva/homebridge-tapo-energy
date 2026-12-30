@@ -849,6 +849,7 @@ test('initial account cohort waits for direct devices and S112 child relays befo
   };
   parent.relays.relays.set(relay.id, relay);
 
+  runtime.attachEnergy(plug);
   runtime.finishInitialDeviceSetup(plug);
   runtime.installRelayEnergyAdapter(parent);
   runtime.finishInitialDeviceSetup(parent);
