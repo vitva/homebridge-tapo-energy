@@ -174,7 +174,7 @@ export class TapoHubUiServer extends HomebridgePluginUiServer {
       fs.copyFileSync(file, backup);
       const mode = fs.statSync(file).mode & 0o777;
       fs.writeFileSync(`${file}.tapo-energy-tmp`, JSON.stringify(next, null, 4), { mode });
-      fs.renameSync(`${file}.tapo-hub-tmp`, file);
+      fs.renameSync(`${file}.tapo-energy-tmp`, file);
       return { ok: true, backup, block: next.platforms.find((p) => p.platform === 'TapoEnergy') };
     });
 
