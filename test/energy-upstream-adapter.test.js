@@ -832,20 +832,23 @@ test('initial account cohort waits for direct devices and S112 child relays befo
     getEnergy: async () => ({ watts: 10, todayWh: monthWh, monthWh }),
   });
   const plug = makeMeter('p110-startup', 120);
-  const parent = { id: 's112-startup', _energyInitialCohort: true, relays: { relays: new Map() } };
+  const parent = {
+    id: 's112-startup',
+    _energyInitialCohort: true,
+    childCall: async () => [],
+    relays: { relays: new Map() },
+  };
   const relay = {
     id: 's112-startup-relay',
-    parent: { id: parent.id, childCall: async () => [] },
+    parent,
     rec: { id: 's112-startup-relay', model: 'S112' },
     getEnergy: async () => ({ watts: 8, todayWh: 40, monthWh: 200 }),
   };
+  parent.relays.relays.set(relay.id, relay);
 
   runtime.finishInitialDeviceSetup(plug);
+  runtime.installRelayEnergyAdapter(parent);
   runtime.finishInitialDeviceSetup(parent);
-  // RelayBox inventory is attached after its setup; registration must join the
-  // same initial cohort, even though the parent setup has already completed.
-  runtime.attachEnergy(relay);
-  runtime.registerInitialEnergyCandidate(relay);
   assert.equal(runtime.store.accountInitialized, false,
     'the account remains uninitialized while the child relay has no first sample');
 

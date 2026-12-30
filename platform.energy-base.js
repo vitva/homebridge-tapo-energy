@@ -214,6 +214,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       for (const [id, relay] of current) {
         this.attachEnergy(relay);
         relay._energySetupReady = true;
+        if (dev._energyInitialCohort) relay._energyInitialCohort = true;
         this.relayDevices.set(id, relay);
         this.registerInitialEnergyCandidate(relay);
       }
