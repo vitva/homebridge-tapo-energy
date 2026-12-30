@@ -1080,11 +1080,8 @@ test('S112 confirmed mode transition rebuilds the upstream relay set and keeps E
     for (const child of used) {
       const kind = require('../lib/relays').relayKind(child);
       const relay = new Relay(parent, child, kind);
-      relay.getEnergy = async () => ({
-        watts: 4,
-        todayWh: 4,
-        monthWh: child.device_id === switchId ? 40 : 45,
-      });
+      relay.monthWh = child.device_id === switchId ? 40 : 45;
+      relay.getEnergy = async () => ({ watts: 4, todayWh: 4, monthWh: relay.monthWh });
       next.set(child.device_id, relay);
     }
     box.relays = next;
@@ -1123,9 +1120,7 @@ test('S112 confirmed mode transition rebuilds the upstream relay set and keeps E
     assert.equal(runtime.relayDevices.has(motorId), false);
     assert.equal(runtime.relayDevices.has(switchId), true);
     const restoredSwitch = box.relays.get(switchId);
-    restoredSwitch.getEnergy = async () => ({ watts: 4, todayWh: 4, monthWh: 44 });
-    runtime.energyWrapped.delete(restoredSwitch);
-    runtime.attachEnergy(restoredSwitch);
+    restoredSwitch.monthWh = 44;
     await restoredSwitch.getEnergy();
     assert.equal(runtime.store.counter(switchId).totalWh, 44,
       'returning to the same physical child id continues its prior lifetime counter');
