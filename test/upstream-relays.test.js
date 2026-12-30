@@ -60,6 +60,47 @@ test('RelayBox retires children only after two complete empty inventories', asyn
   assert.deepEqual(droppedMatter, [relay.id], 'the retired child Matter endpoint is dropped');
 });
 
+
+test('RelayBox cleans up retired endpoints immediately after a confirmed non-empty mode change', async () => {
+  const { RelayBox } = require('../lib/relays');
+  let cleanups = 0;
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map(),
+    matterPlugs: new Map(),
+    label: () => 'S112',
+    explain() {},
+  };
+  const dev = {
+    id: 's112-mode-change-test',
+    kind: 'switch',
+    rec: { id: 's112-mode-change-test', model: 'S112' },
+    info: { device_id: 's112-mode-change-test' },
+  };
+  const box = new RelayBox(platform, dev);
+  box.layout = JSON.stringify([['old-switch', 'switch']]);
+  box.relays.set('old-switch', { id: 'old-switch', kind: 'switch', info: {} });
+  box.build = async (used, layout) => {
+    box.relays = new Map(used.map(child => [child.device_id, {
+      id: child.device_id, kind: 'switch', info: { ...child },
+    }]));
+    box.layout = layout;
+    box.pending = null;
+    box.cleaned = false;
+  };
+  box.cleanUp = () => { cleanups++; box.cleaned = true; };
+  const next = Object.assign([{
+    device_id: 'new-switch', category: SW, device_on: false, active_status: 'active',
+  }], { complete: true });
+
+  await box.apply(next);
+  assert.equal(cleanups, 0, 'one changed inventory is only a candidate');
+  await box.apply(next);
+  assert.equal(cleanups, 1, 'confirmed mode changes clean up immediately');
+  assert.equal(box.relays.has('new-switch'), true);
+});
+
 test('RelayBox does not accept an incomplete empty inventory as authoritative', async () => {
   const { RelayBox } = require('../lib/relays');
   const relay = { id: 'relay-incomplete-a', kind: 'switch', info: {}, parent: null };
