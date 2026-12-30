@@ -146,6 +146,24 @@ test('a complete empty relay inventory removes stale child accessories', async t
   assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-b'));
 });
 
+test('Home state polling also retires children after a complete empty inventory', async t => {
+  const { platform, unregistered } = makePlatform(t);
+  const { parent } = s112Parent();
+  parent.transport = {};
+  await platform.setupRelayBox(parent, parent.info);
+  platform.homeDevices.set(parent.id, parent);
+  assert.equal(parent.relayBox.size, 2);
+
+  parent.getChildren = async () => Object.assign([], { complete: true });
+  await platform.pollHomeStates();
+
+  assert.equal(parent.relayBox.size, 0);
+  assert.equal(platform.homeHandlers.has('s112-relay-a'), false);
+  assert.equal(platform.homeHandlers.has('s112-relay-b'), false);
+  assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-a'));
+  assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-b'));
+});
+
 test('relay parent loop publishes child state before sampling each relay energy channel', async t => {
   const { platform } = makePlatform(t);
   const { parent } = s112Parent();
