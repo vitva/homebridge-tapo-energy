@@ -81,7 +81,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.refreshEnergyDevices();
   }
 
-  discoveryResult(first, success) {
+  discoveryResult(_first, success) {
     const cohort = this.initialEnergyCohort;
     if (!cohort || !success) return;
     // If the first LAN scan fails, keep admitting devices from later upstream

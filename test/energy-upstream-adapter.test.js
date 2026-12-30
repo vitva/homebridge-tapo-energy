@@ -828,7 +828,7 @@ test('initial account cohort waits for direct devices and S112 child relays befo
   const makeMeter = (id, monthWh) => ({
     id,
     _energyInitialCohort: true,
-    rec: { id, model: 'P110M', family: 'tapo' },
+    rec: { id, model: 'P110M', family: 'kasa' },
     getEnergy: async () => ({ watts: 10, todayWh: monthWh, monthWh }),
   });
   const plug = makeMeter('p110-startup', 120);
@@ -884,7 +884,7 @@ test('initial cohort does not close on a transient telemetry failure', async () 
   const dev = {
     id: 'initial-transient-meter',
     _energyInitialCohort: true,
-    rec: { id: 'initial-transient-meter', model: 'P110M', family: 'tapo' },
+    rec: { id: 'initial-transient-meter', model: 'P110M', family: 'kasa' },
     getEnergy: async () => {
       const error = new Error('temporary timeout');
       error.code = 'ETIMEDOUT';
@@ -896,5 +896,23 @@ test('initial cohort does not close on a transient telemetry failure', async () 
   await assert.rejects(dev.getEnergy(), /temporary timeout/);
   assert.equal(runtime.store.accountInitialized, false);
   assert.equal(runtime.initialEnergyCohort.candidates.get(dev.id).resolved, false);
+  runtime.stop();
+});
+
+
+test('initial cohort stays open after a failed first discovery and closes on a later successful scan', () => {
+  const runtime = makeRuntime();
+  runtime.initialEnergyCohort = {
+    open: true,
+    discoveryComplete: false,
+    setupPending: new Set(),
+    candidates: new Map(),
+  };
+  runtime.discoveryResult(true, false);
+  assert.equal(runtime.initialEnergyCohort.open, true);
+  assert.equal(runtime.store.accountInitialized, false);
+  runtime.discoveryResult(false, true);
+  assert.equal(runtime.initialEnergyCohort, null);
+  assert.equal(runtime.store.accountInitialized, true);
   runtime.stop();
 });
