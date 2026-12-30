@@ -761,13 +761,17 @@ test('hidden relay becomes visible again without replacing its energy counter', 
 
 test('S112 work-mode replacement keeps retired lifetime energy and excludes the new relay baseline', async () => {
   const runtime = makeRuntime();
-  const makeRelay = (id, monthWh) => ({
-    id,
-    kind: 'plug',
-    parent: { id: 's112-mode-parent', childCall: async () => [] },
-    rec: { id, model: 'S112' },
-    getEnergy: async () => ({ watts: 10, todayWh: monthWh, monthWh }),
-  });
+  const makeRelay = (id, initialMonthWh) => {
+    let monthWh = initialMonthWh;
+    return {
+      id,
+      kind: 'plug',
+      parent: { id: 's112-mode-parent', childCall: async () => [] },
+      rec: { id, model: 'S112' },
+      getEnergy: async () => ({ watts: 10, todayWh: monthWh, monthWh }),
+      setMonthWh(value) { monthWh = value; },
+    };
+  };
   const accountTotal = () => [...runtime.store.counters.values()].reduce((sum, counter) =>
     sum + (counter.started ? Math.max(0, counter.totalWh - counter.accountOffsetWh) : 0), 0);
 
@@ -802,9 +806,11 @@ test('S112 work-mode replacement keeps retired lifetime energy and excludes the 
       'unchanged source counter does not increase lifetime energy');
     assert.equal(accountTotal(), 2000);
 
-    newRelay.getEnergy = async () => ({ watts: 10, todayWh: 1510, monthWh: 1510 });
-    // The wrapper calls the original reader captured at attach time; update that
-    // reader's source value through a mutable sample instead of replacing wrapper.
+    newRelay.setMonthWh(1510);
+    await newRelay.getEnergy();
+    assert.equal(runtime.store.counter(newRelay.id).totalWh, 1510);
+    assert.equal(accountTotal(), 2010,
+      'only post-discovery consumption from the new relay enters the account total');
   } finally {
     runtime.stop();
   }
