@@ -89,6 +89,24 @@ test('failed device polls use retry policy and reset failure count after recover
   scheduler.stop();
 });
 
+test('cancelling an in-flight device prevents its next scheduled poll', async () => {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const scheduler = new DeviceScheduler({
+    poll: async () => pending,
+    intervalFor: () => 1000,
+  });
+  const device = { id: 'cancel-running' };
+  scheduler.schedule(device);
+  await waitFor(() => scheduler.running.has(device.id));
+  scheduler.cancel(device);
+  release();
+  await tick();
+  assert.equal(scheduler.timers.has(device.id), false);
+  assert.equal(scheduler.cancelled.has(device.id), true);
+  scheduler.stop();
+});
+
 test('stopping scheduler clears timers and prevents late rescheduling', async () => {
   let release;
   const pending = new Promise(resolve => { release = resolve; });
