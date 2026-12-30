@@ -1100,9 +1100,30 @@ test('S112 mode transition replaces HomeKit service on the same accessory withou
   runtime.api.hap.Categories = { WINDOW_COVERING: 1, OUTLET: 2, SWITCH: 3, LIGHTBULB: 4, FAN: 5 };
   runtime.wantsMatter = () => false;
   runtime.explain = () => {};
-  const droppedMatterMatchers = [];
-  runtime.dropMatter = match => droppedMatterMatchers.push(match);
   runtime.unregister = () => {};
+  const unregisteredMatter = [];
+  runtime.api.isMatterEnabled = () => true;
+  runtime.api.matter = {
+    unregisterPlatformAccessories: async (_plugin, _platform, items) => unregisteredMatter.push(...items),
+  };
+  const staleOutletUuid = 'uuid:s112-old-individual-outlet';
+  const accountMeterUuid = 'uuid:virtual-account-meter';
+  const staleOutlet = {
+    UUID: staleOutletUuid,
+    displayName: 'Hall relay',
+    context: { deviceId: 's112-hk-stable-child', parentId: 's112-hk-transition-parent', entity: 'outlet' },
+  };
+  const accountMeter = {
+    UUID: accountMeterUuid,
+    displayName: 'Whole home energy',
+    context: { deviceId: 'virtual-account-meter', virtualMeter: true },
+  };
+  runtime.matterCached.set(staleOutletUuid, staleOutlet);
+  runtime.matterCached.set(accountMeterUuid, accountMeter);
+  runtime.matterRegistered.add(staleOutletUuid);
+  runtime.matterRegistered.add(accountMeterUuid);
+  runtime.lastMatterValues.set(staleOutletUuid, { publicationMode: 'individual-energy' });
+  runtime.deviceMatterValues.set(staleOutletUuid, { on: false, power: 0 });
   const parent = {
     id: 's112-hk-transition-parent',
     rec: { id: 's112-hk-transition-parent', model: 'S112', family: 'tapo' },
@@ -1146,12 +1167,15 @@ test('S112 mode transition replaces HomeKit service on the same accessory withou
     // inventory poll. The old individual Matter outlet must be dropped when
     // the same physical child is now a blind; the account meter is not matched.
     await box.apply([motorChild]);
-    assert.ok(droppedMatterMatchers.some(match =>
-      match({ deviceId: childId, parentId: parent.id })),
-    'the stale per-relay Matter outlet is selected for removal after the mode settles');
-    assert.ok(!droppedMatterMatchers.some(match =>
-      match({ deviceId: 'virtual-account-meter', virtualMeter: true })),
-    'cleanup does not target the independent account-level ElectricalMeter');
+    assert.ok(unregisteredMatter.some(item => item.UUID === staleOutletUuid),
+      'the stale per-relay Matter outlet is actually unregistered after the mode settles');
+    assert.equal(runtime.matterCached.has(staleOutletUuid), false);
+    assert.equal(runtime.matterRegistered.has(staleOutletUuid), false);
+    assert.equal(runtime.lastMatterValues.has(staleOutletUuid), false);
+    assert.equal(runtime.deviceMatterValues.has(staleOutletUuid), false);
+    assert.equal(runtime.matterCached.has(accountMeterUuid), true,
+      'cleanup leaves the independent account-level ElectricalMeter registered');
+    assert.equal(runtime.matterRegistered.has(accountMeterUuid), true);
 
     await box.apply([switchChild]);
     await box.apply([switchChild]);
