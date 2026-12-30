@@ -540,9 +540,11 @@ test('daily fallback reconciles correctly when the month rolls over before month
   counter.update({ todayWh: 500, monthWh: 9500 }, new Date(2026, 0, 31));
   assert.equal(counter.update({ todayWh: 510, monthWh: null }, new Date(2026, 0, 31)), 9510);
   assert.equal(counter.update({ todayWh: 30, monthWh: null }, new Date(2026, 1, 1)), 9540);
-  assert.equal(counter.update({ todayWh: 40, monthWh: null }, new Date(2026, 1, 2)), 9550);
-  assert.equal(counter.update({ todayWh: 45, monthWh: 45 }, new Date(2026, 1, 2)), 9555);
-  assert.equal(counter.update({ todayWh: 46, monthWh: 46 }, new Date(2026, 1, 2)), 9556);
+  // Each new day contributes its full daily counter: 30 Wh on Feb 1,
+  // then 40 Wh on Feb 2. The returning monthly counter must reflect 70 Wh.
+  assert.equal(counter.update({ todayWh: 40, monthWh: null }, new Date(2026, 1, 2)), 9580);
+  assert.equal(counter.update({ todayWh: 45, monthWh: 70 }, new Date(2026, 1, 2)), 9580);
+  assert.equal(counter.update({ todayWh: 46, monthWh: 71 }, new Date(2026, 1, 2)), 9581);
 });
 
 test('cumulative-only readings are included in fallback reconciliation after restart', () => {
