@@ -923,3 +923,37 @@ test('dashboard includes every relay endpoint type, not only plug and switch rel
   }
 });
 
+test('Tapo endpoints with emeter-only cumulative telemetry are included in lifetime accounting', async () => {
+  const runtime = makeRuntime();
+  const id = 'emeter-only-device';
+  const dev = {
+    id,
+    kind: 'bulb',
+    rec: { id, model: 'energy-capable-bulb', family: 'tapo' },
+    async request(method) {
+      if (method === 'get_energy_usage') {
+        const error = new Error('get_energy_usage is not supported');
+        error.code = -1;
+        throw error;
+      }
+      if (method === 'get_emeter_data') return {
+        power_mw: 8500, total_wh: 1234, voltage_mv: 230000, current_ma: 37,
+      };
+      throw new Error(`unexpected method ${method}`);
+    },
+    async getEnergy() { return { watts: null, todayWh: null, monthWh: null }; },
+  };
+  try {
+    runtime.attachEnergy(dev);
+    const reading = await dev.getEnergy();
+    assert.equal(reading.watts, 8.5);
+    assert.equal(reading.cumulativeWh, 1234);
+    assert.equal(runtime.store.counter(id).started, true);
+    assert.equal(runtime.store.counter(id).totalWh, 1234);
+    assert.equal(dev.energyCapable, undefined,
+      'capability remains the poller’s responsibility; successful telemetry is not discarded by accessory kind');
+  } finally {
+    runtime.stop();
+  }
+});
+
