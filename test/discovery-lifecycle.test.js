@@ -13,7 +13,7 @@ function makePlatform() {
   const api = { user: { storagePath: () => directory }, on: events.on.bind(events) };
   const log = { error(){}, warn(){}, info(){}, debug(){} };
   const platform = new TapoEnergyPlatform(log, { email: 'test@example.invalid', password: 'test' }, api);
-  platform.ensureEnergyDeviceLoops = () => {};
+  platform.ensureDeviceLoops = () => {};
   platform.readDevice = async (dev, options = {}) => {
     if (options.stateOnly) return true;
     dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
@@ -98,7 +98,7 @@ test('excludes Tapo hubs from discovery, cached devices and polling', async t =>
   const plug = device('192.168.1.20');
   platform.discover = async () => [hub, plug];
   const polled = [];
-  platform.ensureEnergyDeviceLoops = () => {};
+  platform.ensureDeviceLoops = () => {};
   platform.readDevice = async (dev, options = {}) => {
     if (options.stateOnly) return true;
     polled.push(dev.id);
