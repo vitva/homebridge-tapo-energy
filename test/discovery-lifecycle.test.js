@@ -92,7 +92,8 @@ test('excludes Tapo hubs from discovery, cached devices and polling', async t =>
   const plug = device('192.168.1.20');
   platform.discover = async () => [hub, plug];
   const polled = [];
-  platform.readDevice = async dev => {
+  platform.readDevice = async (dev, options = {}) => {
+    if (options.stateOnly) return;
     polled.push(dev.id);
     dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
     dev.counter = platform.store.counter(dev.id);
