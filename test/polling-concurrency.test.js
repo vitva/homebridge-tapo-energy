@@ -161,6 +161,7 @@ test('uses Tapo Hub per-device telemetry cadence and keeps discovery on a 2-minu
   };
 
   await platform.poll();
+  await platform.poll();
   const cadenceDevice = platform.devices.get('plug-discovery-cadence');
   await platform.pollScheduledEnergyDevice(cadenceDevice);
   await platform.pollScheduledEnergyDevice(cadenceDevice);
@@ -189,9 +190,10 @@ test('Matter outlets are sampled every 10 seconds while non-Matter devices wait 
   platform.matterRegistered.add(platform.matterOutletUuid(matter));
   let matterReads = 0, ordinaryReads = 0;
   platform.readDevice = async (dev, options = {}) => {
-    if (options.stateOnly) { dev.powerCapable = dev.id === matter.id; return; }
+    if (options.stateOnly) { dev.powerCapable = dev.id === matter.id; return true; }
     if (dev.id === matter.id) { matterReads++; dev.powerCapable = true; }
     else { ordinaryReads++; dev.powerCapable = false; }
+    return true;
   };
 
   await platform.pollScheduledEnergyDevice(matter);
@@ -218,7 +220,7 @@ test('uses the slower cadence when a Matter outlet falls back to HomeKit', async
   };
   platform.devices.set(dev.id, dev);
   let reads = 0;
-  platform.readDevice = async (dev, options = {}) => { if (options.energyOnly) reads++; };
+  platform.readDevice = async (dev, options = {}) => { if (options.energyOnly) reads++; return true; };
   await platform.pollScheduledEnergyDevice(dev);
   await platform.pollScheduledEnergyDevice(dev);
   assert.equal(reads, 1, 'HomeKit fallback device must use the 30-second non-Matter cadence');
