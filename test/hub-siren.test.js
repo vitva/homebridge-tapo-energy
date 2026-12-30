@@ -300,6 +300,25 @@ test('H100 siren recognizes a retrigger after one delayed pre-stop snapshot', as
 });
 
 
+
+test('redundant H100 siren Off does not suppress a new alarm', async () => {
+  const { handler, services } = makeHarness('switch', {
+    soundAlarm: async () => ({}),
+  });
+  try {
+    await handler.pollAlarmState();
+    const on = services.get('Switch').getCharacteristic('On');
+    assert.equal(on.value, false);
+    await handler.setSiren(false);
+    assert.equal(on.value, false);
+    handler.update({ in_alarm: true });
+    assert.equal(on.value, true, 'a new alarm after an already-off stop must be visible immediately');
+    assert.equal(handler.alarmAcknowledged, false);
+  } finally {
+    handler.stop();
+  }
+});
+
 test('stopped H100 automation switch rejects writes as No Response', async () => {
   const { handler, platform } = makeHarness('alarm', { getInfo: async () => ({ in_alarm: false }) });
   const switchServices = new Map();
