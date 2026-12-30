@@ -34,11 +34,6 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       ...device,
       garage: device.garage || device.garageSensorId || undefined,
     }));
-    super(log, { ...raw, accounts, devices }, api);
-
-    // cleanSettings() belongs to Tapo Hub. Keep Energy Edition-only settings
-    // alongside the cleaned upstream settings rather than dropping them.
-    // Normalize the legacy boolean Fast Lane settings into beta.3's object shape.
     const fastLane = raw.matterFastLane && typeof raw.matterFastLane === 'object'
       ? raw.matterFastLane
       : {
@@ -46,6 +41,11 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         pairingCode: raw.matterFastLanePairingCode || '',
         port: Number(raw.matterFastLanePort) || 5560,
       };
+    super(log, { ...raw, accounts, devices, matterFastLane: fastLane }, api);
+
+    // cleanSettings() belongs to Tapo Hub. Keep Energy Edition-only settings
+    // alongside the cleaned upstream settings rather than dropping them.
+    // Keep the beta.3 object shape while accepting legacy Energy Edition booleans.
     this.config = { ...this.config, ...raw, accounts, devices, matterFastLane: fastLane };
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
     this.timeZone = resolveTimeZone(this.config.timeZone);
