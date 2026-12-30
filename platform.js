@@ -89,7 +89,8 @@ class TapoEnergyPlatform {
       },
       onError: (error, dev, failures) => {
         if (dev.lastErrorCode === 'LOGIN_CHANGED' || dev.lastErrorCode === 'REFUSED' || failures >= 2) this.lastDiscoveryAt = 0;
-        this.log.debug((dev.name || dev.model || dev.id) + ': device loop failed (' + failures + '): ' + error.message);
+        if (failures >= 2) this.markDeviceAway(dev, error);
+        else this.log.debug((dev.name || dev.model || dev.id) + ': first poll failure: ' + error.message);
       },
       isStopped: () => this.stopped,
     });
@@ -427,8 +428,6 @@ class TapoEnergyPlatform {
       if (this.stopped) return;
       hub.lastChildrenError = error.message;
       hub.lastErrorCode = error.code || null;
-      for (const handler of hub.childHandlers || []) handler.setReachable(false);
-      this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
       return false;
     }
   }
@@ -1084,9 +1083,6 @@ class TapoEnergyPlatform {
       if (e.code === 'LOGIN_CHANGED' || e.code === 'REFUSED') this.lastDiscoveryAt = 0;
       dev.lastError = e.message;
       dev.lastErrorCode = e.code || null;
-      const handler = this.homeHandlers.get(dev.id);
-      if (handler) handler.setReachable(false);
-      this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
       return false;
     }
   }
@@ -1151,7 +1147,6 @@ class TapoEnergyPlatform {
       return true;
     } catch (error) {
       dev.lastChildrenError = error.message;
-      for (const childId of dev.relayBox.keys()) this.homeHandlers.get(childId)?.setReachable(false);
       this.log.debug(`${dev.name || dev.model || dev.id}: relay state refresh failed: ${error.message}`);
       return false;
     }
@@ -1183,7 +1178,9 @@ class TapoEnergyPlatform {
         ok = await this.readHomeDevice(dev) !== false;
       }
     });
-    return acquired && ok;
+    const success = acquired && ok;
+    this.noteDeviceRecovery(dev, success);
+    return success;
   }
   async pollScheduledEnergyDevice(dev) {
     if (this.stopped || !this.devices.has(dev.id)) return false;
@@ -1210,6 +1207,25 @@ class TapoEnergyPlatform {
       }
     });
     return acquired && stateOk;
+  }
+  markDeviceAway(dev, error) {
+    if (dev.away) return;
+    dev.away = true;
+    const message = error?.message || dev.lastError || dev.lastChildrenError || 'no response';
+    if (this.hubs.has(dev.id)) {
+      this.homeHandlers.get(dev.id)?.setReachable(false);
+      for (const handler of dev.childHandlers || []) handler.setReachable(false);
+    } else if (dev.relayBox?.size) {
+      for (const childId of dev.relayBox.keys()) this.homeHandlers.get(childId)?.setReachable(false);
+    } else {
+      this.homeHandlers.get(dev.id)?.setReachable(false);
+    }
+    this.log.warn(`${dev.name || dev.model || dev.id} is not answering (${message}); retrying.`);
+  }
+  noteDeviceRecovery(dev, success) {
+    if (!success || !dev.away) return;
+    dev.away = false;
+    this.log.info(`${dev.name || dev.model || dev.id} is reachable again.`);
   }
   async withDeviceRead(dev, worker) {
     const key = dev.id || dev.mac || dev.ip;
@@ -1491,12 +1507,10 @@ class TapoEnergyPlatform {
       if (dev.info && !dev.homeReady && !dev.powerCapable) {
         try { await this.setupHomeAccessory(dev, dev.info); } catch (setupError) { this.log.debug(`${dev.name}: HomeKit setup: ${setupError.message}`); }
       }
-      const handler = this.homeHandlers.get(dev.id);
-      if (handler) handler.setReachable(false);
+      // Reachability is marked unavailable after two consecutive failed device polls.
       // Do not keep reporting an old live-power sample as if the device were online.
       // Its persisted cumulative energy counter remains available to the account meter.
       dev.reading = null;
-      this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
       return false;
     }
   }
