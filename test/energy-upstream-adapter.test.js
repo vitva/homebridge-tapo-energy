@@ -277,3 +277,31 @@ test('active runtime registers Matter outlets with cumulative energy and throttl
     'cumulative energy is not resent more than once per minute');
   runtime.stop();
 });
+
+test('energy registry drops relays when their upstream parent is retired', () => {
+  const runtime = makeRuntime();
+  const parent = {
+    id: 'retired-s112-parent',
+    kind: 'plug',
+    rec: { id: 'retired-s112-parent', model: 'S112', family: 'tapo' },
+    relays: { relays: new Map() },
+  };
+  const relay = {
+    id: 'retired-s112-child',
+    kind: 'plug',
+    parent,
+    rec: { id: 'retired-s112-child', model: 'S112' },
+    getEnergy: async () => ({ watts: 5, todayWh: 20, monthWh: 100 }),
+  };
+  parent.relays.relays.set(relay.id, relay);
+  runtime.devices = new Map([[parent.id, parent]]);
+  runtime.refreshEnergyDevices();
+  assert.strictEqual(runtime.relayDevices.get(relay.id), relay);
+
+  // Mirrors the upstream Kasa twin-replacement lifecycle: the old parent is
+  // removed from the live device map before the registry is rebuilt.
+  runtime.devices.delete(parent.id);
+  runtime.refreshEnergyDevices();
+  assert.equal(runtime.relayDevices.has(relay.id), false);
+  runtime.stop();
+});
