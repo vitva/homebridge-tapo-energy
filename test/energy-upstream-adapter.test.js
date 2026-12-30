@@ -79,3 +79,97 @@ test('upstream RelayBox child energy reads feed the same Energy Edition counter'
   assert.equal(relay.parentId, 's112-parent');
   runtime.stop();
 });
+
+
+test('new runtime wires H100 SecuritySystem and optional automation Switch from per-hub preferences', () => {
+  const runtime = makeRuntime();
+  const servicesByAccessory = new Map();
+  const accessories = new Map();
+  const removed = [];
+  const Service = {
+    AccessoryInformation: 'AccessoryInformation',
+    Switch: 'Switch',
+    SecuritySystem: 'SecuritySystem',
+  };
+  const Characteristic = {
+    Manufacturer: 'Manufacturer',
+    Model: 'Model',
+    SerialNumber: 'SerialNumber',
+    FirmwareRevision: 'FirmwareRevision',
+    On: 'On',
+    SecuritySystemCurrentState: { AWAY_ARM: 1, ALARM_TRIGGERED: 4 },
+    SecuritySystemTargetState: { DISARM: 3 },
+  };
+  class FakeCharacteristic {
+    onGet(fn) { this.get = fn; return this; }
+    onSet(fn) { this.set = fn; return this; }
+    setProps(props) { this.props = props; return this; }
+    updateValue(value) { this.value = value; return this; }
+  }
+  class FakeService {
+    constructor() { this.chars = new Map(); }
+    getCharacteristic(key) {
+      if (!this.chars.has(key)) this.chars.set(key, new FakeCharacteristic());
+      return this.chars.get(key);
+    }
+    setCharacteristic(key, value) { this.getCharacteristic(key).updateValue(value); return this; }
+    updateCharacteristic(key, value) { this.getCharacteristic(key).updateValue(value); return this; }
+  }
+  class FakeAccessory {
+    constructor(name, category) {
+      this.displayName = name;
+      this.category = category;
+      this.context = {};
+      this.services = new Map();
+    }
+    getService(type) { return this.services.get(type); }
+    getServiceById(type, subtype) { return this.services.get(subtype ? `${type}:${subtype}` : type); }
+    addService(type, name, subtype) {
+      const key = subtype ? `${type}:${subtype}` : type;
+      const svc = new FakeService();
+      this.services.set(key, svc);
+      return svc;
+    }
+    removeService(type) { this.services.delete(type); }
+  }
+  runtime.api.hap = {
+    Service,
+    Characteristic,
+    Categories: { SWITCH: 1, ALARM_SYSTEM: 2 },
+    uuid: { generate: value => `uuid:${value}` },
+    HapStatusError: class extends Error {},
+    HAPStatus: { SERVICE_COMMUNICATION_FAILURE: -70402 },
+  };
+  runtime.api.platformAccessory = FakeAccessory;
+  runtime.api.updatePlatformAccessories = () => {};
+  runtime.stopped = false;
+  runtime.devicePreference = () => ({ entity: 'alarm', publishAlarmSwitch: true, name: 'Hall siren' });
+  runtime.accessoryFor = (id, name, category) => {
+    if (!accessories.has(id)) accessories.set(id, new FakeAccessory(name, category));
+    return accessories.get(id);
+  };
+  runtime.unregisterHomeAccessory = id => removed.push(id);
+  runtime.hubAlarmHandlers = new Map();
+  runtime.hubAlarmSwitchHandlers = new Map();
+  runtime.homeHandlers = new Map();
+  const hub = { id: 'h100-adapter', name: 'Hall', model: 'H100', soundAlarm: async () => {} };
+
+  runtime.setupHubAlarm(hub, { in_alarm: false });
+  const alarm = runtime.hubAlarmHandlers.get(hub.id);
+  const automation = runtime.hubAlarmSwitchHandlers.get(hub.id);
+  assert.ok(alarm);
+  assert.ok(automation);
+  assert.strictEqual(alarm.automationSwitchHandler, automation);
+  assert.equal(accessories.get(hub.id).category, 2);
+  assert.equal(accessories.get(`${hub.id}:siren-switch`).category, 1);
+
+  runtime.devicePreference = () => ({ entity: 'alarm', publishAlarmSwitch: false, name: 'Hall siren' });
+  runtime.setupHubAlarm(hub, { in_alarm: false });
+  assert.strictEqual(runtime.hubAlarmHandlers.get(hub.id), alarm);
+  assert.equal(runtime.hubAlarmSwitchHandlers.has(hub.id), false);
+  assert.equal(alarm.automationSwitchHandler, null);
+  assert.ok(removed.includes(`${hub.id}:siren-switch`));
+
+  alarm.stop();
+  runtime.stop();
+});
