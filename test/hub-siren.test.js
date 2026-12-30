@@ -383,3 +383,15 @@ test('H100 siren serializes overlapping on/off commands in request order', async
     handler.stop();
   }
 });
+
+test('stopped H100 alarm handler ignores late direct state updates', async () => {
+  const { handler, services } = makeHarness('switch');
+  await handler.pollAlarmState();
+  const on = services.get('Switch').getCharacteristic('On');
+  assert.equal(on.value, false);
+  handler.stop();
+  handler.update({ in_alarm: true });
+  assert.equal(on.value, false);
+  assert.equal(handler.state.alarmActive, false);
+  assert.equal(handler.lastAlarmState, false);
+});
