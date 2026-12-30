@@ -400,6 +400,54 @@ test('active runtime registers Matter outlets with cumulative energy and throttl
   runtime.stop();
 });
 
+test('Matter outlet does not invent Off when device_on is unknown and retains last confirmed state', async () => {
+  const runtime = makeRuntime();
+  const registered = [];
+  const updates = [];
+  const dev = {
+    id: 'matter-unknown-on-state',
+    kind: 'plug',
+    model: 'P110M',
+    rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:11' },
+    powerCapable: true,
+    totalWh: 5,
+    info: { device_id: 'matter-unknown-on-state' },
+    reading: { watts: 8 },
+  };
+  runtime.config = { publishEnergy: true, matterEnergyMode: 'individual' };
+  runtime.devices = new Map([[dev.id, dev]]);
+  runtime.relayDevices = new Map();
+  runtime.matterRegistered = new Set();
+  runtime.matterCached = new Map();
+  runtime.matterRestored = new Set();
+  runtime.deviceMatterValues = new Map();
+  runtime.devicePreference = () => ({ hidden: false, entity: 'outlet', keepHomeKit: true });
+  runtime.matterOutletUuid = item => 'uuid:' + item.id;
+  runtime.unregisterHomeAccessory = () => {};
+  runtime.homeHandlers = new Map();
+  runtime.api.matter = {
+    deviceTypes: { OnOffOutlet: 'OnOffOutlet' },
+    registerPlatformAccessories: async (_plugin, _platform, items) => registered.push(...items),
+    updateAccessoryState: async (uuid, cluster, value) => updates.push({ uuid, cluster, value }),
+  };
+
+  const wanted = new Set();
+  await runtime.syncMatterDeviceAccessories(wanted);
+  assert.equal(registered.length, 0, 'an unknown On/Off state must not be commissioned as Off');
+
+  dev.info.device_on = true;
+  await runtime.syncMatterDeviceAccessories(wanted);
+  assert.equal(registered.length, 1);
+  assert.deepEqual(registered[0].clusters.onOff, { onOff: true });
+
+  dev.info = { device_id: dev.id };
+  await runtime.syncMatterDeviceAccessories(wanted);
+  assert.equal(updates.some(item => item.cluster === 'onOff' && item.value.onOff === false), false,
+    'a missing field must not overwrite the last confirmed On state');
+  assert.equal(wanted.has('uuid:' + dev.id), true, 'the existing endpoint remains registered while state is unknown');
+  runtime.stop();
+});
+
 test('energy registry drops relays when their upstream parent is retired', () => {
   const runtime = makeRuntime();
   const parent = {
