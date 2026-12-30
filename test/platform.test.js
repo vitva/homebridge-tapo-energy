@@ -88,6 +88,53 @@ test('reads actual KLAP energy and live electrical telemetry without changing th
   assert.equal(dev.totalWh, 4321.456);
 });
 
+test('publishes the plug HomeKit state before waiting for energy telemetry', async () => {
+  const { platform } = makePlatform();
+  let resolveEnergy;
+  let energyStarted;
+  const energyPending = new Promise(resolve => { resolveEnergy = resolve; });
+  const energyRequestStarted = new Promise(resolve => { energyStarted = resolve; });
+  const updates = [];
+  const dev = {
+    id: 'dev-state-first', ip: '192.0.2.12', protocol: 'klap', model: 'P110',
+    transport: { send: async request => {
+      if (request.method === 'get_device_info') {
+        return { error_code: 0, result: { nickname: 'State first plug', device_on: true } };
+      }
+      if (request.method === 'get_energy_usage') {
+        energyStarted();
+        return energyPending;
+      }
+      return { error_code: 0, result: { power_mw: 12000 } };
+    } },
+  };
+  platform.setupHomeAccessory = async () => {};
+  platform.homeHandlers.set(dev.id, {
+    setReachable(value) { updates.push(['reachable', value]); },
+    update(info) { updates.push(['state', info.device_on]); },
+    updateEnergy(reading) { updates.push(['energy', reading.watts]); },
+  });
+
+  const pendingRead = platform.readDevice(dev);
+  await energyRequestStarted;
+  assert.deepEqual(updates, [['reachable', true], ['state', true]],
+    'HomeKit must receive the fresh On state before the energy endpoint responds');
+
+  resolveEnergy({ error_code: 0, result: {
+    current_power: 12000, today_energy_mwh: 1000, month_energy_mwh: 5000,
+  } });
+  await pendingRead;
+
+  assert.deepEqual(updates, [
+    ['reachable', true],
+    ['state', true],
+    ['energy', 12],
+  ], 'energy telemetry follows the already-published HomeKit state');
+  assert.equal(dev.reading.watts, 12);
+  assert.equal(dev.totalWh, 5);
+  platform.stop();
+});
+
 test('does not treat a KLAP error envelope as valid telemetry', async () => {
   const { platform } = makePlatform();
   const dev = { id: 'dev-error', model: 'P110', transport: { send: async () => ({ error_code: -1501, result: {} }) } };
