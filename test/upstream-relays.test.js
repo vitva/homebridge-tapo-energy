@@ -5,7 +5,7 @@ const { TapoDevice, KasaDevice, createDevice } = require('../lib/device');
 const { KasaSim } = require('./sim/kasa-sim');
 const { relayKind, usedRelays, relayNames, mayHaveRelays, Relay } = require('../lib/relays');
 const { sanitize, changes, isBeta } = require('../lib/relay-log');
-const { BlindAccessory } = require('../accessories/relay');
+const { BlindAccessory } = require('../accessories/relay-base');
 const { TapoSim } = require('./sim/tapo-sim');
 
 const ME = { email: 'me@example.com', password: 'pw' };
