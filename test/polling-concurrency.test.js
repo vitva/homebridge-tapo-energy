@@ -394,3 +394,24 @@ test('per-device retry policy matches Tapo Hub login recovery and rediscovery be
   platform.deviceScheduler.onError(new Error('offline'), { id: 'offline', lastErrorCode: null }, 2);
   assert.equal(platform.lastDiscoveryAt, 0, 'repeated device failures must trigger discovery');
 });
+
+
+test('per-device loops skip unsupported discovered accessories but retain unknown energy candidates', async t => {
+  const { platform } = makePlatform(t);
+  const camera = { id: 'camera-unsupported', kind: 'camera' };
+  const button = { id: 'button-unsupported', kind: 'button' };
+  const switchDevice = { id: 'switch-supported', kind: 'switch' };
+  const unknownPlug = { id: 'unknown-energy-candidate', kind: 'unknown' };
+  platform.homeDevices.set(camera.id, camera);
+  platform.homeDevices.set(button.id, button);
+  platform.homeDevices.set(switchDevice.id, switchDevice);
+  platform.homeDevices.set(unknownPlug.id, unknownPlug);
+  platform.devices.set(unknownPlug.id, unknownPlug);
+
+  platform.ensureDeviceLoops();
+
+  assert.equal(platform.deviceScheduler.timers.has(camera.id), false);
+  assert.equal(platform.deviceScheduler.timers.has(button.id), false);
+  assert.equal(platform.deviceScheduler.timers.has(switchDevice.id), true);
+  assert.equal(platform.deviceScheduler.timers.has(unknownPlug.id), true);
+});
