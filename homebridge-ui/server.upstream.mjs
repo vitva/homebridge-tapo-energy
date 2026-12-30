@@ -4,6 +4,7 @@
 import { HomebridgePluginUiServer } from '@homebridge/plugin-ui-utils';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { setTimeout } from 'node:timers';
 
 const require = createRequire(import.meta.url);
 const { discover } = require('../lib/discovery');
