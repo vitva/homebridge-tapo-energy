@@ -1,16 +1,16 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { createRequire } from 'node:module';
-import { TapoHubUiServer } from './server.upstream.mjs';
+'use strict';
 
-const require = createRequire(import.meta.url);
+const fs = require('node:fs');
+const path = require('node:path');
 const { exportHistory: buildCsvExport } = require('../lib/csv-export');
 const { mergeHistorySources, getRangeStartAt } = require('../lib/history-chart');
 const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceRequest: cancelQueuedMaintenanceRequest, getMaintenanceStatus: readMaintenanceStatus } = require('../lib/maintenance');
 const { resolveTimeZone } = require('../lib/time-zone');
 const { HistoryArchive } = require('../lib/history-archive');
 
-class TapoEnergyUiServer extends TapoHubUiServer {
+(async () => {
+  const { TapoHubUiServer } = await import('./server.upstream.mjs');
+  class TapoEnergyUiServer extends TapoHubUiServer {
     registerEnergyRoutes() {
       this.historyArchive = new HistoryArchive();
       this.onRequest('/dashboard', this.getDashboard.bind(this));
@@ -104,4 +104,8 @@ class TapoEnergyUiServer extends TapoHubUiServer {
     }
   }
 
-new TapoEnergyUiServer();
+  new TapoEnergyUiServer();
+})().catch(error => {
+  process.stderr.write('Tapo Energy UI server failed: ' + error.message + '\\n');
+  process.exitCode = 1;
+});
