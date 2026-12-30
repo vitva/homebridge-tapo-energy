@@ -20,7 +20,7 @@ function configuredAccounts(config = {}) {
 }
 
 /**
- * Energy Edition adapter around the pinned Tapo Hub beta.3 runtime.
+ * Energy Edition adapter around Tapo Hub 1.0.0-beta.4 development baseline (v1-all-devices @ e022f72471a9).
  *
  * The upstream platform owns discovery, device identity, transport selection,
  * per-device scheduling/retries, HomeKit accessories, hub lifecycle and relays.
@@ -45,7 +45,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
     // cleanSettings() belongs to Tapo Hub. Keep Energy Edition-only settings
     // alongside the cleaned upstream settings rather than dropping them.
-    // Keep the beta.3 object shape while accepting legacy Energy Edition booleans.
+    // Keep the upstream beta.4 object shape while accepting legacy Energy Edition booleans.
     this.config = { ...this.config, ...raw, accounts, devices, matterFastLane: fastLane };
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
     this.timeZone = resolveTimeZone(this.config.timeZone);
