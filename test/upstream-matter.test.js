@@ -8,6 +8,7 @@ const { stepDegrees, normSerial, FastLane } = require('../lib/matter/fastlane');
 const { RotationArbiter } = require('../lib/matter/arbiter');
 const { esmEntry, pickImport, packageDir, findHomebridgeDir, loadMatter } = require('../lib/matter/load');
 const { TapoHubPlatform } = require('../platform.base');
+const { EnergyCounter } = require('../lib/matter/energy');
 
 test('fast lane: Level Control step → signed degrees; serials normalised', () => {
   assert.equal(stepDegrees({ stepMode: 0, stepSize: 30 }), 30);
@@ -245,3 +246,14 @@ test('why a plug switched itself off: once per reason, again after it was over',
   newReasons({ overheat_status: 'normal' }, seen);
   assert.deepEqual(newReasons({ overheat_status: 'overheated', charging_status: 'finished' }, seen), ['it is too hot', 'charging has finished']);
 });
+
+test('individual Matter energy counter supports cumulative-only meters and device resets', () => {
+  const counter = new EnergyCounter(null);
+  assert.equal(counter.update({ cumulativeWh: 1250 }), 1250);
+  assert.equal(counter.update({ cumulativeWh: 1264 }), 1264);
+  assert.equal(counter.update({ cumulativeWh: 0 }), 1264);
+  assert.equal(counter.update({ cumulativeWh: 7 }), 1271);
+  const restored = new EnergyCounter(JSON.parse(JSON.stringify(counter)));
+  assert.equal(restored.update({ cumulativeWh: 10 }), 1274);
+});
+
