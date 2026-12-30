@@ -3,15 +3,14 @@ const test = require('node:test');
 const assert = require('node:assert');
 let hap;
 let StatusLights;
+let Service;
+let Characteristic;
 test.before(async () => {
   const imported = await import('@homebridge/hap-nodejs');
   hap = imported.default || imported;
+  ({ Service, Characteristic } = hap);
   ({ StatusLights } = require('../accessories/status-lights'));
 });
-
-let Service;
-let Characteristic;
-test.before(() => { ({ Service, Characteristic } = hap); });
 
 function home(cached = new Map()) {
   const log = [];
