@@ -26,7 +26,7 @@ function service() {
   };
 }
 
-function makeHarness(mode, { getInfo = async () => ({ in_alarm: false }), soundAlarm = async () => ({}) } = {}) {
+function makeHarness(mode, { getInfo = async () => ({ in_alarm: false }), soundAlarm = async () => ({}), initialInfo = null } = {}) {
   const services = new Map();
   const updates = [];
   const accessory = {
@@ -57,7 +57,7 @@ function makeHarness(mode, { getInfo = async () => ({ in_alarm: false }), soundA
     devicePolled() {},
   };
   const hub = { getInfo, soundAlarm };
-  const handler = new HubAlarmAccessory(platform, accessory, hub, mode);
+  const handler = new HubAlarmAccessory(platform, accessory, hub, mode, initialInfo);
   return { handler, accessory, services, updates, platform };
 }
 
@@ -410,4 +410,19 @@ test('H100 siren ignores a poll response older than a direct hub inventory updat
   assert.equal(on.value, true, 'the older poll must not overwrite the newer inventory state');
   assert.equal(handler.lastAlarmState, true);
   handler.stop();
+});
+
+
+test('H100 siren uses the initial hub info snapshot without a duplicate getInfo request', () => {
+  let reads = 0;
+  const { handler, services } = makeHarness('switch', {
+    getInfo: async () => { reads++; return { in_alarm: false }; },
+    initialInfo: { in_alarm: true },
+  });
+  try {
+    assert.equal(services.get('Switch').getCharacteristic('On').value, true);
+    assert.equal(reads, 0, 'a valid getInfo snapshot from the hub inventory is already authoritative');
+  } finally {
+    handler.stop();
+  }
 });
