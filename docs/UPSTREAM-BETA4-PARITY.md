@@ -203,3 +203,9 @@ Compared all 16 upstream accessories/*.js source files from v1-all-devices with 
 - Relevant retained/additional tests include upstream-lights, upstream-extras, upstream-status-lights, upstream-logic, upstream-shown-states, upstream-regressions, fan-accessory, and plug-accessory.
 
 Disposition: no accessory code was changed in this pass. The nine exact matches are source-verified. The seven divergent files (plug.js plus the six above) remain subject to semantic review, especially command/state behavior during missed polls and reconnection. Do not infer release readiness from this source comparison.
+### Accessory state validity follow-up
+
+- The semantic review found one inconsistency in bulb state handling: Energy Edition's On getter correctly reports No Response before the first confirmed reading, but a later full device snapshot containing device_id without a boolean device_on could leave the previous On value cached.
+- Updated BulbAccessory.update() to invalidate On only for a full device snapshot (device_id present) with no boolean device_on. Partial updates from the rotation engine remain unaffected.
+- Added a regression test verifying that On becomes unavailable on the malformed full snapshot, independent valid brightness remains readable, and a later valid On reading restores the characteristic.
+- This is a deliberate Energy Edition unavailable-state safeguard; the upstream beta.4 accessory defaults are not used to fabricate an On state.

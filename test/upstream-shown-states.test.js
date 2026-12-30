@@ -261,6 +261,20 @@ test('plug: off is not in use, and the meter is asked right after a switch', asy
   assert.equal(await get(h, Service.Outlet, C.OutletInUse), true);
 });
 
+test('bulb: a full snapshot without device_on makes On unavailable until a valid reading returns', async () => {
+  const p = platform();
+  const dev = { id: 'b', rec: { model: 'L530' }, info: {}, setInfo: async () => {} };
+  const info = { device_id: 'b', device_on: true, brightness: 50, hue: 0, saturation: 0, color_temp: 4000, color_temp_range: [2500, 6500] };
+  const h = new BulbAccessory(p, p.accessoryFor('b', 'Bulb', Categories.LIGHTBULB), dev, info);
+  h.update(info);
+  assert.equal(await get(h, Service.Lightbulb, C.On), true);
+  h.update({ device_id: 'b', brightness: 60 });
+  assert.equal(await get(h, Service.Lightbulb, C.On), NO_RESPONSE);
+  assert.equal(await get(h, Service.Lightbulb, C.Brightness), 60, 'other valid fields remain available');
+  h.update({ device_id: 'b', device_on: false });
+  assert.equal(await get(h, Service.Lightbulb, C.On), false);
+});
+
 test('bulb: a command that fails after Home got its answer is taken back at once', async () => {
   const p = platform();
   const dev = { id: 'b', rec: { model: 'L530' }, info: {}, setInfo: () => new Promise((_, no) => {setTimeout(() => no(gone()), 150);}) };
