@@ -35,6 +35,12 @@ Compared with the upstream tree at the audited commit:
 
 The differing shared paths are not automatically regressions: several are deliberate Energy Edition extensions or split modules. They still require semantic review; file-name overlap is not proof of parity.
 
+## Configuration/UI parity check
+
+Every upstream `config.schema.json` field path in beta.4 is present in the Energy Edition schema. Energy Edition adds its own fields for the aggregate meter, time zone, hidden-device entity preferences, and H100 automation switch.
+
+The upstream UI server class is retained as `homebridge-ui/server.upstream.mjs`; `homebridge-ui/server.js` subclasses it and adds only Energy Edition dashboard/history/maintenance routes.
+
 ## Runtime/API shape checks completed
 
 - Upstream platform methods: 53; all method names were found across `platform.base.js` and `platform.energy-base.js`.
