@@ -801,13 +801,31 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   refreshEnergyDevices() {
     this.relayDevices.clear();
     this.hubs.clear();
+    this.hubChildren.clear();
     for (const parent of this.devices.values()) {
-      if (parent.kind === 'hub') this.hubs.set(parent.id, parent);
+      parent.model = parent.model || parent.rec?.model;
+      parent.mac = parent.mac || parent.rec?.mac;
+      if (parent.kind === 'hub') {
+        this.hubs.set(parent.id, parent);
+        for (const handler of parent.childHandlers || []) {
+          const child = handler.lastChild || handler.child || null;
+          if (!handler.childId || !child) continue;
+          this.hubChildren.set(handler.childId, {
+            ...child,
+            id: handler.childId,
+            hubId: parent.id,
+            hubName: parent.name || parent.model || 'Tapo hub',
+            name: child.nickname || child.model || handler.childId,
+            model: child.model || 'Tapo child device',
+            online: !parent.away && !parent.refused,
+          });
+        }
+      }
       for (const relay of parent.relays?.relays?.values?.() || []) {
         relay.parentId = parent.id;
         relay.isRelay = true;
-        relay.model = relay.rec?.model || parent.rec?.model;
-        relay.mac = parent.rec?.mac;
+        relay.model = relay.model || relay.rec?.model || parent.rec?.model;
+        relay.mac = relay.mac || parent.rec?.mac;
         relay.name = relay.info?.nickname || parent.info?.nickname || relay.model || relay.id;
         this.attachEnergy(relay);
         this.relayDevices.set(relay.id, relay);
@@ -854,7 +872,14 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
   async poll(dev) {
     await super.poll(dev);
-    if (dev.info) await this.updateMatterDeviceState(dev, dev.info);
+    if (dev.info && !dev.away && !dev.refused) {
+      dev.name = dev.info.nickname || dev.model || dev.id;
+      dev.lastSeen = new Date().toISOString();
+      dev.lastError = null;
+      await this.updateMatterDeviceState(dev, dev.info);
+    } else if (dev.away || dev.refused) {
+      dev.lastError = dev.lastError || (dev.refused ? 'local login needs attention' : 'device unavailable');
+    }
     for (const relay of dev.relays?.relays?.values?.() || []) {
       await this.updateMatterDeviceState(relay, relay.info);
     }
