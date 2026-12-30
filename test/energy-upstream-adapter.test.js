@@ -1045,3 +1045,91 @@ test('hidden non-outlet relay kinds are capability-probed and included in energy
   }
 });
 
+
+
+test('S112 confirmed mode transition rebuilds the upstream relay set and keeps Energy Edition counters by child id', async () => {
+  const runtime = makeRuntime();
+  runtime.refreshEnergyDevices = () => {};
+  runtime.requestMatterSync = async () => {};
+  runtime.relayLog = false;
+  const parent = {
+    id: 's112-confirmed-mode-parent',
+    rec: { id: 's112-confirmed-mode-parent', model: 'S112', family: 'tapo' },
+    info: { device_id: 's112-confirmed-mode-parent', device_mode: 'switch' },
+    childCall: async () => [],
+  };
+  const box = new RelayBox(runtime, parent);
+  parent.relays = box;
+  const switchId = 's112-switch-child';
+  const motorId = 's112-motor-child';
+  const makeChild = (id, category, activeStatus, position) => ({
+    device_id: id, model: 'S112', nickname: id, category,
+    active_status: activeStatus, position, device_on: false,
+  });
+  const switchLayout = [
+    makeChild(switchId, 'plug.relaymodel.sub-plug', 'active', 1),
+    makeChild(motorId, 'plug.relaymodel.sub-motor', 'inactive', 2),
+  ];
+  const motorLayout = [
+    makeChild(switchId, 'plug.relaymodel.sub-plug', 'inactive', 1),
+    makeChild(motorId, 'plug.relaymodel.sub-motor', 'active', 2),
+  ];
+  const built = [];
+  box.build = async (used, layout) => {
+    const next = new Map();
+    for (const child of used) {
+      const kind = require('../lib/relays').relayKind(child);
+      const relay = new Relay(parent, child, kind);
+      relay.getEnergy = async () => ({
+        watts: 4,
+        todayWh: 4,
+        monthWh: child.device_id === switchId ? 40 : 45,
+      });
+      next.set(child.device_id, relay);
+    }
+    box.relays = next;
+    box.layout = layout;
+    box.pending = null;
+    built.push([...next.keys()]);
+  };
+  try {
+    await box.apply(switchLayout);
+    assert.deepEqual([...box.relays.keys()], [switchId]);
+    runtime.installRelayEnergyAdapter(parent);
+    const firstRelay = box.relays.get(switchId);
+    await firstRelay.getEnergy();
+    assert.equal(runtime.store.counter(switchId).totalWh, 40);
+
+    await box.apply(motorLayout);
+    assert.deepEqual([...box.relays.keys()], [switchId],
+      'one observation of a changed work mode must not replace the live relay set');
+    assert.equal(box.pending, JSON.stringify([[motorId, 'blind']]));
+
+    await box.apply(motorLayout);
+    assert.deepEqual([...box.relays.keys()], [motorId],
+      'the second matching observation confirms and applies the new work mode');
+    assert.deepEqual(built, [[switchId], [motorId]]);
+    assert.equal(runtime.relayDevices.has(switchId), false,
+      'the inactive switch relay is removed from the live Energy Edition registry');
+    assert.equal(runtime.relayDevices.has(motorId), true,
+      'the newly active motor relay is attached to Energy Edition');
+    await box.relays.get(motorId).getEnergy();
+    assert.equal(runtime.store.counter(motorId).totalWh, 45);
+
+    // Re-enter the original switch mode: its lifetime counter is retained in
+    // storage even though that child was temporarily absent from the live map.
+    await box.apply(switchLayout);
+    await box.apply(switchLayout);
+    assert.equal(runtime.relayDevices.has(motorId), false);
+    assert.equal(runtime.relayDevices.has(switchId), true);
+    const restoredSwitch = box.relays.get(switchId);
+    restoredSwitch.getEnergy = async () => ({ watts: 4, todayWh: 4, monthWh: 44 });
+    runtime.energyWrapped.delete(restoredSwitch);
+    runtime.attachEnergy(restoredSwitch);
+    await restoredSwitch.getEnergy();
+    assert.equal(runtime.store.counter(switchId).totalWh, 44,
+      'returning to the same physical child id continues its prior lifetime counter');
+  } finally {
+    runtime.stop();
+  }
+});
