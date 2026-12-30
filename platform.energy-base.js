@@ -553,12 +553,14 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       const uuid = this.matterOutletUuid(dev);
       wanted.add(uuid);
       const existing = this.matterRegistered.has(uuid);
+      const restored = this.matterRestored.has(uuid);
+      const knownEndpoint = existing || restored;
       const previous = this.deviceMatterValues.get(uuid) || {};
       const hasConfirmedOn = typeof dev.info?.device_on === 'boolean';
       // A new outlet needs a confirmed On/Off value before commissioning.
       // An existing endpoint can still publish fresh power/energy while its
       // latest inventory omits device_on; preserve its last confirmed state.
-      if (!hasConfirmedOn && !existing) continue;
+      if (!hasConfirmedOn && !knownEndpoint) continue;
       const counter = this.store.counters.get(dev.id);
       // Declare cumulative energy at commissioning, as Tapo Hub does.
       // Matter's feature map is derived at registration; adding this attribute
@@ -589,7 +591,11 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         } },
       };
       try {
-        if (!existing) {
+        // A restored endpoint is already commissioned. If its first post-restart
+        // inventory omits device_on, update only its independent telemetry and
+        // leave the cached On/Off state untouched. Once On/Off is confirmed, the
+        // normal registration path refreshes the endpoint and clears restoration.
+        if (!existing && !(restored && !hasConfirmedOn)) {
           await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
           this.matterRegistered.add(uuid);
           this.matterCached.set(uuid, accessory);
@@ -613,8 +619,8 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         }
         const values = { ...previous, on, power: power.activePower };
         if (publishOutletEnergy) {
-          values.energy = existing ? (previous.energy ?? energyMwh) : energyMwh;
-          values.energySentAt = existing ? (previous.energySentAt || 0) : 0;
+          values.energy = knownEndpoint ? (previous.energy ?? energyMwh) : energyMwh;
+          values.energySentAt = knownEndpoint ? (previous.energySentAt || 0) : 0;
         }
         this.deviceMatterValues.set(uuid, values);
       } catch (e) {
