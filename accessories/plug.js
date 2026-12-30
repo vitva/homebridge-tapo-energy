@@ -14,7 +14,7 @@ class PlugAccessory extends BaseAccessory {
           await this.device.setInfo({ device_on: Boolean(v) }, { priority: 'control' });
           this.state.on = Boolean(v);
           if (this.device.info) {this.device.info.device_on = Boolean(v);}
-          if (!this.hasEnergy) {this.svc.updateCharacteristic(Characteristic.OutletInUse, Boolean(v));}
+          this.switched();
           this.platform.devicePolled(this.device, 'soon');
         } catch (err) {
           this.log.warn(`[${this.name}] could not switch ${v ? 'on' : 'off'}: ${err.message}`);
@@ -36,18 +36,26 @@ class PlugAccessory extends BaseAccessory {
   }
 
   update(info) {
-    const { Characteristic } = this.hap;
+    const was = this.state.on;
     if (typeof info.device_on !== 'boolean') {
       this.state.on = undefined;
       this.state.inUse = undefined;
       return;
     }
     this.state.on = info.device_on;
-    this.svc.updateCharacteristic(Characteristic.On, this.state.on);
-    if (!this.hasEnergy) {
-      this.state.inUse = this.state.on;
-      this.svc.updateCharacteristic(Characteristic.OutletInUse, this.state.inUse);
-    }
+    this.svc.updateCharacteristic(this.hap.Characteristic.On, this.state.on);
+    if (this.state.on !== was || !this.hasEnergy) this.switched();
+  }
+
+  /**
+   * Match Tapo Hub beta.3: off is never in use. On, a metered plug waits for
+   * the next power sample; invalidate the previous sample so it is polled now.
+   */
+  switched() {
+    this.device.lastEnergy = 0;
+    if (this.state.on && this.hasEnergy) return;
+    this.state.inUse = this.state.on;
+    this.svc.updateCharacteristic(this.hap.Characteristic.OutletInUse, this.state.inUse);
   }
 
   updateEnergy(e) {
