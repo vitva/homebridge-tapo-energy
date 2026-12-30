@@ -458,6 +458,73 @@ test('Matter outlet does not invent Off when device_on is unknown and retains la
   runtime.stop();
 });
 
+test('restored Matter outlet keeps its cached On state while power and energy recover', async () => {
+  const runtime = makeRuntime();
+  const registered = [];
+  const updates = [];
+  const id = 'matter-restored-unknown-state';
+  const uuid = 'uuid:' + id;
+  const restored = {
+    UUID: uuid,
+    displayName: 'Restored plug',
+    context: { deviceId: id, source: 'local-tapo-klap', entity: 'outlet' },
+  };
+  const dev = {
+    id,
+    kind: 'plug',
+    model: 'P110M',
+    name: 'Restored plug',
+    rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:22' },
+    powerCapable: true,
+    totalWh: 5,
+    info: { device_id: id },
+    reading: { watts: 8 },
+  };
+  runtime.config = { publishEnergy: true, matterEnergyMode: 'individual' };
+  runtime.devices = new Map([[id, dev]]);
+  runtime.relayDevices = new Map();
+  runtime.store.counters.set(id, { totalWh: 5 });
+  runtime.matterRegistered = new Set();
+  runtime.matterCached = new Map([[uuid, restored]]);
+  runtime.matterRestored = new Map([[uuid, restored]]);
+  runtime.deviceMatterValues = new Map();
+  runtime.devicePreference = () => ({ hidden: false, entity: 'outlet', keepHomeKit: true });
+  runtime.matterOutletUuid = item => 'uuid:' + item.id;
+  runtime.unregisterHomeAccessory = () => {};
+  runtime.homeHandlers = new Map();
+  runtime.api.matter = {
+    deviceTypes: { OnOffOutlet: 'OnOffOutlet' },
+    registerPlatformAccessories: async (_plugin, _platform, items) => registered.push(...items),
+    updateAccessoryState: async (target, cluster, value) => updates.push({ uuid: target, cluster, value }),
+  };
+
+  try {
+    const wanted = new Set();
+    await runtime.syncMatterDeviceAccessories(wanted);
+    assert.equal(wanted.has(uuid), true, 'the restored endpoint remains wanted');
+    assert.equal(registered.length, 0,
+      'do not re-register a restored endpoint before its On/Off state is known');
+    assert.ok(updates.some(item => item.cluster === 'electricalPowerMeasurement' &&
+      item.value.activePower === 8000), 'fresh power is published immediately');
+    assert.ok(updates.some(item => item.cluster === 'electricalEnergyMeasurement' &&
+      item.value.cumulativeEnergyImported.energy === 5000), 'fresh cumulative energy is published immediately');
+    assert.equal(updates.some(item => item.cluster === 'onOff'), false,
+      'unknown device_on never overwrites the cached Matter On/Off state');
+    assert.equal(runtime.matterRestored.has(uuid), true,
+      'the restored endpoint remains pending until On/Off is confirmed');
+
+    dev.info.device_on = true;
+    await runtime.syncMatterDeviceAccessories(wanted);
+    assert.equal(registered.length, 1,
+      'the restored endpoint is refreshed through the normal registration path once state is confirmed');
+    assert.deepEqual(registered[0].clusters.onOff, { onOff: true });
+    assert.equal(runtime.matterRestored.has(uuid), false);
+    assert.equal(runtime.matterRegistered.has(uuid), true);
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('energy registry drops relays when their upstream parent is retired', () => {
   const runtime = makeRuntime();
   const parent = {
