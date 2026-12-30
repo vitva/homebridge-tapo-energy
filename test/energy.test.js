@@ -544,3 +544,23 @@ test('daily fallback reconciles correctly when the month rolls over before month
   assert.equal(counter.update({ todayWh: 45, monthWh: 45 }, new Date(2026, 1, 2)), 9555);
   assert.equal(counter.update({ todayWh: 46, monthWh: 46 }, new Date(2026, 1, 2)), 9556);
 });
+
+test('cumulative-only readings are included in fallback reconciliation after restart', () => {
+  const first = new EnergyCounter();
+  first.update({ todayWh: 300, monthWh: 5300, cumulativeWh: 10000 }, new Date(2026, 0, 10));
+  assert.equal(first.update({ todayWh: null, monthWh: null, cumulativeWh: 10050 }, new Date(2026, 0, 10)), 5350);
+
+  const restored = new EnergyCounter(JSON.parse(JSON.stringify(first.toJSON())));
+  assert.equal(restored.update({ todayWh: null, monthWh: null, cumulativeWh: 10070 }, new Date(2026, 0, 11)), 5370);
+  assert.equal(restored.update({ todayWh: 20, monthWh: 5380, cumulativeWh: 10080 }, new Date(2026, 0, 11)), 5380);
+  assert.equal(restored.update({ todayWh: 21, monthWh: 5381, cumulativeWh: 10081 }, new Date(2026, 0, 11)), 5381);
+});
+
+test('cumulative-only fallback resets its reconciliation window at a month boundary', () => {
+  const counter = new EnergyCounter();
+  counter.update({ todayWh: 500, monthWh: 9500, cumulativeWh: 100000 }, new Date(2026, 0, 31));
+  assert.equal(counter.update({ todayWh: null, monthWh: null, cumulativeWh: 100010 }, new Date(2026, 0, 31)), 9510);
+  assert.equal(counter.update({ todayWh: null, monthWh: null, cumulativeWh: 100040 }, new Date(2026, 1, 1)), 9540);
+  assert.equal(counter.update({ todayWh: null, monthWh: null, cumulativeWh: 100050 }, new Date(2026, 1, 2)), 9550);
+  assert.equal(counter.update({ todayWh: 45, monthWh: 45, cumulativeWh: 100055 }, new Date(2026, 1, 2)), 9555);
+});
