@@ -80,8 +80,8 @@ class TapoEnergyPlatform {
     this.relayTelemetryAt = new Map();
     // One independent polling loop per metered device, matching Tapo Hub beta.3.
     this.deviceScheduler = new DeviceScheduler({
-      poll: dev => this.pollScheduledEnergyDevice(dev),
-      intervalFor: () => 3000,
+      poll: dev => this.pollScheduledDevice(dev),
+      intervalFor: dev => this.hubs.has(dev.id) ? (dev.children?.length ? 1500 : 60000) : 3000,
       retryFor: (_dev, failures) => Math.min(30000, 3000 * (2 ** Math.min(failures, 3))),
       onError: (error, dev, failures) => this.log.debug((dev.name || dev.model || dev.id) + ': device loop failed (' + failures + '): ' + error.message),
       isStopped: () => this.stopped,
@@ -255,7 +255,6 @@ class TapoEnergyPlatform {
     this.stopped = true;
     for (const handler of new Set([...this.garages.values(), ...this.homeHandlers.values()])) handler.stop?.();
     clearInterval(this.pollTimer);
-    clearInterval(this.homeStateTimer);
     clearInterval(this.matterPowerTimer);
     this.deviceScheduler.stop();
     clearInterval(this.saveTimer);
@@ -279,7 +278,6 @@ class TapoEnergyPlatform {
     // HomeKit state remains on its independent 3-second cycle. The telemetry scheduler
     // runs at the fastest configured cadence and applies a per-device 10/30-second deadline.
     this.pollTimer = setInterval(() => void this.poll(), this.pollIntervalMs);
-    this.homeStateTimer = setInterval(() => void this.pollHomeStates(), 3000);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
     // The optional Fast Lane is a separate Matter node/fabric. It is never required
     // for normal HomeKit, KLAP, or energy operation.
@@ -416,11 +414,13 @@ class TapoEnergyPlatform {
       }
       hub.childrenCheckedAt = Date.now();
       hub.lastChildrenError = null;
+      return true;
     } catch (error) {
       if (this.stopped) return;
       hub.lastChildrenError = error.message;
       for (const handler of hub.childHandlers || []) handler.setReachable(false);
       this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
+      return false;
     }
   }
   setupHubAlarm(hub, info = hub.info || {}) {
@@ -1028,32 +1028,10 @@ class TapoEnergyPlatform {
         if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
         else this.devices.delete(rec.id);
       }
-      this.ensureEnergyDeviceLoops();
-      const telemetryDue = dev => {
-        const preference = this.devicePreference(dev.id);
-        const matterUuid = dev.powerCapable === true ? this.matterOutletUuid(dev) : null;
-        const matterOutlet = Boolean(matterUuid && this.matterEnabled() &&
-          !preference.hidden && ['auto', 'outlet'].includes(preference.entity) &&
-          !dev.forceHomeKitFallback &&
-          (this.matterRegistered.has(matterUuid) || this.matterRestored.has(matterUuid)));
-        const interval = matterOutlet ? this.matterPollIntervalMs : this.nonMatterPollIntervalMs;
-        const last = this.deviceTelemetryAt.get(dev.id) || 0;
-        return now - last >= interval;
-      };
-      // First refresh every due device's control state, using one bounded
-      // queue. This mirrors Tapo Hub's independent per-device sequence while
-      // preventing a slow energy endpoint on one plug from holding up the
-      // initial On/Off state of plugs later in the list.
-      const dueHubs = [...this.hubs.values()].filter(hub => !hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000);
-      const dueHomeDevices = [...this.homeDevices.values()].filter(dev => !['plug', 'unknown'].includes(dev.kind) && telemetryDue(dev));
-      const stateTasks = [
-        ...dueHubs.map(hub => () => this.readHubChildren(hub)),
-        ...dueHomeDevices.map(dev => () => this.withDeviceRead(dev, async () => {
-          try { await this.readHomeDevice(dev); }
-          finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
-        })),
-      ];
-      await mapWithConcurrency(stateTasks, this.pollConcurrency, task => task());
+      // Every discovered device now owns its own polling loop, as in Tapo Hub
+      // beta.3. Hubs, ordinary accessories and metered plugs no longer wait in
+      // a shared global state/energy queue.
+      this.ensureDeviceLoops();
       await this.pollRelayTelemetry();
       if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
         this.store.accountInitialized = true;
@@ -1082,6 +1060,8 @@ class TapoEnergyPlatform {
       await this.setupHomeAccessory(dev, info);
       const handler = this.homeHandlers.get(dev.id);
       if (handler) { handler.setReachable(true); handler.update(info); }
+      await this.updateMatterDeviceState(dev, info);
+      return true;
     } catch (e) {
       if (e.code === 'LOGIN_CHANGED' || e.code === 'REFUSED') this.lastDiscoveryAt = 0;
       dev.lastError = e.message;
@@ -1105,16 +1085,62 @@ class TapoEnergyPlatform {
   devicePolled(dev, when) {
     if (when === 'soon' && !this.stopped) setTimeout(() => void this.pollHomeStates(), 250);
   }
-  ensureEnergyDeviceLoops() {
-    const active = new Set(this.devices.keys());
+  ensureDeviceLoops() {
+    const active = new Set([...this.homeDevices.keys(), ...this.hubs.keys()]);
     for (const id of [...this.deviceScheduler.timers.keys(), ...this.deviceScheduler.running]) {
       if (!active.has(id)) this.deviceScheduler.cancel(id);
     }
-    for (const dev of this.devices.values()) {
+    for (const dev of [...this.homeDevices.values(), ...this.hubs.values()]) {
       if (!this.deviceScheduler.timers.has(dev.id) && !this.deviceScheduler.running.has(dev.id)) {
         this.deviceScheduler.schedule(dev, 0);
       }
     }
+  }
+  async pollRelayChildren(dev) {
+    try {
+      if (typeof dev.transport.authenticate === 'function') await this.utilityAccount.authenticateDevice(dev.transport);
+      const children = await dev.getChildren();
+      dev.lastChildrenError = null;
+      if (children.complete !== false) {
+        this.traceRelayInventory(dev, children);
+        const used = usedRelays(children, dev.info || {});
+        const liveLayout = JSON.stringify(used.map(c => [c.device_id, relayKind(c)]));
+        if (liveLayout !== dev.relayLayout && used.length) await this.setupRelayBox(dev, dev.info || {}, children);
+        for (const child of used) {
+          const relay = dev.relayBox.get(child.device_id);
+          if (!relay) continue;
+          relay.info = { ...relay.info, ...child };
+          relay.on = child.device_on;
+          const childHandler = this.homeHandlers.get(child.device_id);
+          if (childHandler) {
+            childHandler.setReachable(child.status !== 'offline' && relayStateAvailable(relay.kind, child));
+            childHandler.update(child);
+          }
+          if (child.status !== 'offline') await this.updateMatterDeviceState(relay, child);
+        }
+      }
+      return true;
+    } catch (error) {
+      dev.lastChildrenError = error.message;
+      for (const childId of dev.relayBox.keys()) this.homeHandlers.get(childId)?.setReachable(false);
+      this.log.debug(`${dev.name || dev.model || dev.id}: relay state refresh failed: ${error.message}`);
+      return false;
+    }
+  }
+  async pollScheduledDevice(dev) {
+    if (this.stopped) return false;
+    if (this.devices.has(dev.id)) return this.pollScheduledEnergyDevice(dev);
+    let ok = false;
+    const acquired = await this.withDeviceRead(dev, async () => {
+      if (this.hubs.has(dev.id)) {
+        ok = await this.readHubChildren(dev) !== false;
+      } else if (dev.relayBox?.size) {
+        ok = await this.pollRelayChildren(dev) !== false;
+      } else {
+        ok = await this.readHomeDevice(dev) !== false;
+      }
+    });
+    return acquired && ok;
   }
   async pollScheduledEnergyDevice(dev) {
     if (this.stopped || !this.devices.has(dev.id)) return false;
