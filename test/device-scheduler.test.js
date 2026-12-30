@@ -3,7 +3,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DeviceScheduler } = require('../lib/device-scheduler');
 
-const tick = () => new Promise(resolve => setImmediate(resolve));
+const tick = () => new Promise(resolve => setTimeout(resolve, 5));
+async function waitFor(predicate) {
+  for (let i = 0; i < 100; i++) {
+    if (predicate()) return;
+    await tick();
+  }
+  throw new Error('timed out waiting for scheduler condition');
+}
 
 test('per-device loops run independently: a slow poll does not block another device', async () => {
   const started = [];
@@ -24,6 +31,7 @@ test('per-device loops run independently: a slow poll does not block another dev
   scheduler.schedule(slow);
   scheduler.schedule(fast);
   await fastFinished;
+  await waitFor(() => !scheduler.running.has('fast'));
   assert.deepEqual(started.sort(), ['fast', 'slow']);
   assert.equal(scheduler.running.has('slow'), true);
   assert.equal(scheduler.running.has('fast'), false);
@@ -49,11 +57,11 @@ test('one device never has overlapping polls and reschedules after completion', 
   });
   const device = { id: 'one' };
   scheduler.schedule(device);
-  await tick();
+  await waitFor(() => calls === 1);
   scheduler.schedule(device);
   assert.equal(calls, 1);
   release();
-  await tick();
+  await waitFor(() => scheduler.timers.has('one'));
   assert.equal(maximum, 1);
   assert.equal(scheduler.timers.has('one'), true);
   scheduler.stop();
@@ -72,14 +80,11 @@ test('failed device polls use retry policy and reset failure count after recover
   });
   const device = { id: 'retry' };
   scheduler.schedule(device);
-  while (calls < 1) await tick();
-  // Let the first run's finally block enqueue its retry timer.
-  await tick();
+  await waitFor(() => calls >= 1 && scheduler.timers.has('retry'));
   assert.deepEqual(delays, [1]);
   scheduler.cancel(device);
   scheduler.schedule(device);
-  while (calls < 2) await tick();
-  await tick();
+  await waitFor(() => calls >= 2 && scheduler.timers.has('retry'));
   assert.equal(scheduler.failures.get('retry'), 0);
   scheduler.stop();
 });
@@ -93,7 +98,7 @@ test('stopping scheduler clears timers and prevents late rescheduling', async ()
   });
   const device = { id: 'pending' };
   scheduler.schedule(device);
-  await tick();
+  await waitFor(() => scheduler.running.has('pending'));
   scheduler.stop();
   release();
   await tick();
