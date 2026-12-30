@@ -247,7 +247,9 @@ class HubAlarmAccessory extends BaseAccessory {
       throw this.commFailure();
     }
     this.alarmAcknowledged = !on;
-    this.staleActiveReads = on ? 0 : 2;
+    // Only expect delayed active snapshots when the siren was actually active
+    // before the stop command. A redundant Off must not mask a fresh alarm.
+    this.staleActiveReads = on || this.state.alarmActive !== true ? 0 : 2;
     this.persistAcknowledgement();
     this.state.alarmActive = on;
     if (!on) this.lastAlarmState = false;
