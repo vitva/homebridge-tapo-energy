@@ -441,9 +441,19 @@ test('Matter outlet does not invent Off when device_on is unknown and retains la
   assert.deepEqual(registered[0].clusters.onOff, { onOff: true });
 
   dev.info = { device_id: dev.id };
+  dev.totalWh = 6;
+  dev.reading.watts = 9.5;
   await runtime.syncMatterDeviceAccessories(wanted);
-  assert.equal(updates.some(item => item.cluster === 'onOff' && item.value.onOff === false), false,
+  assert.equal(updates.some(item => item.cluster === 'onOff'), false,
     'a missing field must not overwrite the last confirmed On state');
+  assert.ok(updates.some(item => item.cluster === 'electricalPowerMeasurement' &&
+    item.value.activePower === 9500),
+  'live power continues updating while On/Off is temporarily unknown');
+  assert.ok(updates.some(item => item.cluster === 'electricalEnergyMeasurement' &&
+    item.value.cumulativeEnergyImported.energy === 6000),
+  'cumulative energy continues updating while On/Off is temporarily unknown');
+  assert.equal(runtime.deviceMatterValues.get('uuid:' + dev.id).on, true,
+    'the last confirmed On state remains in the local Matter value cache');
   assert.equal(wanted.has('uuid:' + dev.id), true, 'the existing endpoint remains registered while state is unknown');
   runtime.stop();
 });
