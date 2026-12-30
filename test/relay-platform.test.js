@@ -125,6 +125,30 @@ test('S112 publishes two independent HomeKit switches and records per-relay ener
   assert.deepEqual(snapshot.relayChildren.map(d => d.id).sort(), ['s112-relay-a', 's112-relay-b']);
 });
 
+test('relay parent loop publishes child state before sampling each relay energy channel', async t => {
+  const { platform } = makePlatform(t);
+  const { parent } = s112Parent();
+  await platform.setupHomeAccessory(parent, parent.info);
+  const order = [];
+  const child = platform.homeHandlers.get('s112-relay-a');
+  const update = child.update.bind(child);
+  child.update = info => { order.push('state'); return update(info); };
+  const relay = platform.relayDevices.get('s112-relay-a');
+  const getEnergy = relay.getEnergy.bind(relay);
+  relay.getEnergy = async () => { order.push('energy'); return getEnergy(); };
+  platform.writeDashboardSnapshot = () => order.push('dashboard');
+  platform.requestMatterSync = async () => order.push('matter');
+
+  await platform.pollScheduledDevice(parent);
+
+  assert.ok(order.indexOf('state') >= 0);
+  assert.ok(order.indexOf('energy') > order.indexOf('state'),
+    'the relay's latest On/Off state must be applied before its energy endpoint is queried');
+  assert.ok(order.includes('dashboard'));
+  assert.ok(order.includes('matter'));
+  assert.equal(relay.reading.watts, 12);
+});
+
 test('relay energy polling groups channels by parent so neither channel starves', async t => {
   const { platform } = makePlatform(t);
   const parent = { id: 'one-parent' };
