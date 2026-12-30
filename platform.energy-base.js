@@ -75,7 +75,57 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.hubChildren = new Map();
     this.energyWrapped = new WeakSet();
     this.historySaveTimer = null;
+    // The first discovery pass defines the initial meter cohort. A late device
+    // must not add its month-to-date baseline to an already established account.
+    this.initialEnergyCohort = null;
     this.refreshEnergyDevices();
+  }
+
+  registerInitialEnergyCandidate(dev) {
+    const cohort = this.initialEnergyCohort;
+    if (!cohort || !dev || !dev._energyInitialCohort || typeof dev.getEnergy !== 'function') return;
+    if (!cohort.candidates.has(dev.id)) {
+      const counter = this.store.counter(dev.id);
+      cohort.candidates.set(dev.id, {
+        resolved: counter.started || dev.energyCapable === false,
+      });
+    }
+    this.tryFinalizeInitialEnergyCohort();
+  }
+
+  resolveInitialEnergyCandidate(dev, supported) {
+    const candidate = this.initialEnergyCohort?.candidates.get(dev?.id);
+    if (!candidate || candidate.resolved) return;
+    candidate.resolved = true;
+    candidate.supported = Boolean(supported);
+    this.tryFinalizeInitialEnergyCohort();
+  }
+
+  finishInitialDeviceSetup(dev) {
+    const cohort = this.initialEnergyCohort;
+    if (!cohort || !dev?._energyInitialCohort) return;
+    cohort.setupPending.delete(dev.id);
+    if (dev.relays?.relays) {
+      // A relay box is an inventory parent, not an energy meter. Its child
+      // endpoints are the actual independently metered members of the cohort.
+      cohort.candidates.delete(dev.id);
+      for (const relay of dev.relays.relays.values()) this.registerInitialEnergyCandidate(relay);
+    } else {
+      this.registerInitialEnergyCandidate(dev);
+    }
+    this.tryFinalizeInitialEnergyCohort();
+  }
+
+  tryFinalizeInitialEnergyCohort() {
+    const cohort = this.initialEnergyCohort;
+    if (!cohort || cohort.open || !cohort.discoveryComplete || cohort.setupPending.size) return false;
+    if ([...cohort.candidates.values()].some(candidate => !candidate.resolved)) return false;
+    this.store.accountInitialized = true;
+    this.store.saveAccountState();
+    this.store.save();
+    this.initialEnergyCohort = null;
+    this.log.info('Initial energy device cohort is complete; later-discovered meter baselines will be excluded from the account total.');
+    return true;
   }
 
   configureMatterAccessory(accessory) {
@@ -119,7 +169,13 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
   upsertDevice(rec) {
     const dev = super.upsertDevice(rec);
-    if (dev) this.attachEnergy(dev);
+    if (dev) {
+      this.attachEnergy(dev);
+      if (this.initialEnergyCohort?.open && dev.supported) {
+        dev._energyInitialCohort = true;
+        this.initialEnergyCohort.setupPending.add(dev.id);
+      }
+    }
     // The upstream runtime may retire a duplicate Kasa identity while inserting
     // its replacement. Rebuild the child registry from the live parent devices
     // so relays belonging to a retired parent cannot remain in energy totals or
@@ -133,6 +189,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     const result = await super.setupDevice(dev, info);
     dev._energySetupReady = true;
     if (dev.relays?.relays) this.installRelayEnergyAdapter(dev);
+    this.finishInitialDeviceSetup(dev);
     this.refreshEnergyDevices();
     void this.requestMatterSync();
     return result;
@@ -158,6 +215,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         this.attachEnergy(relay);
         relay._energySetupReady = true;
         this.relayDevices.set(id, relay);
+        this.registerInitialEnergyCandidate(relay);
       }
       dev._energyRelayIds = new Set(current.keys());
     };
@@ -192,11 +250,19 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       dev.parentId = dev.parent.id;
     }
     dev.getEnergy = async (...args) => {
-      const reading = dev.parent?.childCall
-        ? await original(...args)
-        : (dev.rec?.family === 'kasa' ? await original(...args) : await this.readTapoEnergy(dev, original, args));
-      this.recordEnergySample(dev, reading);
-      return reading;
+      try {
+        const reading = dev.parent?.childCall
+          ? await original(...args)
+          : (dev.rec?.family === 'kasa' ? await original(...args) : await this.readTapoEnergy(dev, original, args));
+        this.recordEnergySample(dev, reading);
+        const hasEnergy = [reading?.watts, reading?.todayWh, reading?.monthWh, reading?.cumulativeWh].some(Number.isFinite);
+        if (hasEnergy) this.resolveInitialEnergyCandidate(dev, true);
+        else this.resolveInitialEnergyCandidate(dev, false);
+        return reading;
+      } catch (error) {
+        if (unsupportedEnergyError(error)) this.resolveInitialEnergyCandidate(dev, false);
+        throw error;
+      }
     };
   }
 
@@ -279,11 +345,27 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   }
 
   async start() {
+    // Capture every supported endpoint seen during the initial cache + network
+    // discovery pass. The cohort is closed only after discovery has completed;
+    // individual devices may finish setup and their first telemetry later.
+    if (!this.store.accountInitialized) {
+      this.initialEnergyCohort = {
+        open: true,
+        discoveryComplete: false,
+        setupPending: new Set(),
+        candidates: new Map(),
+      };
+    }
     // Publish the persisted account meter immediately on Homebridge launch.
     // Do not wait for a physical device poll: the lifetime counter is already
     // available from EnergyStore and must survive an offline device or empty LAN.
     await this.requestMatterSync();
     await super.start();
+    if (this.initialEnergyCohort) {
+      this.initialEnergyCohort.open = false;
+      this.initialEnergyCohort.discoveryComplete = true;
+      this.tryFinalizeInitialEnergyCohort();
+    }
     if (!this.stopped && !this.historySaveTimer) {
       this.historySaveTimer = setInterval(() => this.store.save(), 60_000);
     }

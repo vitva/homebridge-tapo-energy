@@ -815,3 +815,83 @@ test('S112 work-mode replacement keeps retired lifetime energy and excludes the 
     runtime.stop();
   }
 });
+
+
+test('initial account cohort waits for direct devices and S112 child relays before accepting late baselines', async () => {
+  const runtime = makeRuntime();
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(['p110-startup', 's112-startup']),
+    candidates: new Map(),
+  };
+  const makeMeter = (id, monthWh) => ({
+    id,
+    _energyInitialCohort: true,
+    rec: { id, model: 'P110M', family: 'tapo' },
+    getEnergy: async () => ({ watts: 10, todayWh: monthWh, monthWh }),
+  });
+  const plug = makeMeter('p110-startup', 120);
+  const parent = { id: 's112-startup', _energyInitialCohort: true, relays: { relays: new Map() } };
+  const relay = {
+    id: 's112-startup-relay',
+    parent: { id: parent.id, childCall: async () => [] },
+    rec: { id: 's112-startup-relay', model: 'S112' },
+    getEnergy: async () => ({ watts: 8, todayWh: 40, monthWh: 200 }),
+  };
+
+  runtime.finishInitialDeviceSetup(plug);
+  runtime.finishInitialDeviceSetup(parent);
+  // RelayBox inventory is attached after its setup; registration must join the
+  // same initial cohort, even though the parent setup has already completed.
+  runtime.attachEnergy(relay);
+  runtime.registerInitialEnergyCandidate(relay);
+  assert.equal(runtime.store.accountInitialized, false,
+    'the account remains uninitialized while the child relay has no first sample');
+
+  await plug.getEnergy();
+  assert.equal(runtime.store.accountInitialized, false,
+    'one successful direct endpoint must not close a cohort with pending relay data');
+  await relay.getEnergy();
+  assert.equal(runtime.store.accountInitialized, true,
+    'the cohort closes only after both the direct endpoint and relay have a baseline');
+  assert.equal(runtime.store.counter(plug.id).totalWh, 120);
+  assert.equal(runtime.store.counter(relay.id).totalWh, 200);
+
+  const late = { id: 'late-p110', rec: { model: 'P110M' } };
+  runtime.recordEnergySample(late, { watts: 4, todayWh: 25, monthWh: 900 });
+  assert.equal(runtime.store.counter(late.id).totalWh, 900);
+  assert.equal(runtime.store.counter(late.id).accountOffsetWh, 900);
+  assert.equal(runtime.store.counters.get(plug.id).totalWh -
+    runtime.store.counters.get(plug.id).accountOffsetWh +
+    runtime.store.counters.get(relay.id).totalWh -
+    runtime.store.counters.get(relay.id).accountOffsetWh, 320,
+  'the aggregate keeps the initial cohort baseline but excludes the late endpoint baseline');
+  runtime.stop();
+});
+
+test('initial cohort does not close on a transient telemetry failure', async () => {
+  const runtime = makeRuntime();
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(),
+    candidates: new Map(),
+  };
+  const dev = {
+    id: 'initial-transient-meter',
+    _energyInitialCohort: true,
+    rec: { id: 'initial-transient-meter', model: 'P110M', family: 'tapo' },
+    getEnergy: async () => {
+      const error = new Error('temporary timeout');
+      error.code = 'ETIMEDOUT';
+      throw error;
+    },
+  };
+  runtime.registerInitialEnergyCandidate(dev);
+  runtime.attachEnergy(dev);
+  await assert.rejects(dev.getEnergy(), /temporary timeout/);
+  assert.equal(runtime.store.accountInitialized, false);
+  assert.equal(runtime.initialEnergyCohort.candidates.get(dev.id).resolved, false);
+  runtime.stop();
+});
