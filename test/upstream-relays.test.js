@@ -12,6 +12,74 @@ const ME = { email: 'me@example.com', password: 'pw' };
 const SW = 'plug.relaymodel.sub-plug', MOTOR = 'plug.relaymodel.sub-motor', SOCKET = 'plug.powerstrip.sub-plug';
 const dev = (sim) => new TapoDevice({ id: sim.state.device_id, ip: '127.0.0.1', port: sim.port, protocol: 'klap', family: 'tapo', model: sim.state.model, type: sim.state.type }, { accounts: [ME] });
 
+test('RelayBox retires children only after two complete empty inventories', async () => {
+  const { RelayBox } = require('../lib/relays');
+  const removed = [];
+  const handler = { setReachable() {} };
+  const relay = { id: 'relay-empty-a', kind: 'switch', info: {}, parent: null };
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map([[relay.id, handler]]),
+    matterPlugs: new Map(),
+    cached: new Map(),
+    overrides: new Map(),
+    api: { hap: { Categories: {}, Service: {} } },
+    label: () => 'S112',
+    explain() {},
+    wantsMatter: () => false,
+    uuid: id => id,
+    unregister: id => removed.push(id),
+    dropMatter() {},
+    accessoryFor() { throw new Error('empty inventory must not create accessories'); },
+  };
+  const dev = {
+    id: 's112-empty-test',
+    kind: 'switch',
+    rec: { id: 's112-empty-test', model: 'S112', mac: 'AA:BB' },
+    info: { device_id: 's112-empty-test' },
+    childHandlers: [handler],
+  };
+  const box = new RelayBox(platform, dev);
+  relay.parent = dev;
+  box.relays.set(relay.id, relay);
+  box.layout = JSON.stringify([[relay.id, 'switch']]);
+
+  const empty = Object.assign([], { complete: true });
+  await box.apply(empty);
+  assert.equal(box.relays.has(relay.id), true, 'one empty snapshot is not enough');
+  assert.equal(platform.handlers.has(relay.id), true, 'the existing handler remains live');
+
+  await box.apply(empty);
+  assert.equal(box.relays.size, 0, 'the second complete empty snapshot retires the relay');
+  assert.equal(platform.handlers.has(relay.id), false);
+  assert.deepEqual(dev.childHandlers, []);
+  assert.ok(removed.includes('s112-empty-test'), 'the obsolete parent accessory is cleaned up');
+});
+
+test('RelayBox does not accept an incomplete empty inventory as authoritative', async () => {
+  const { RelayBox } = require('../lib/relays');
+  const relay = { id: 'relay-incomplete-a', kind: 'switch', info: {}, parent: null };
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map([[relay.id, {}]]),
+    matterPlugs: new Map(),
+    cached: new Map(),
+    overrides: new Map(),
+    api: { hap: { Categories: {}, Service: {} } },
+    label: () => 'S112',
+  };
+  const dev = { id: 's112-incomplete-test', kind: 'switch', rec: { id: 's112-incomplete-test', model: 'S112' }, childHandlers: [] };
+  const box = new RelayBox(platform, dev);
+  relay.parent = dev;
+  box.relays.set(relay.id, relay);
+  box.layout = JSON.stringify([[relay.id, 'switch']]);
+  await assert.rejects(box.apply(Object.assign([], { complete: false })), /device lists no relays/);
+  assert.equal(box.relays.has(relay.id), true);
+  assert.equal(platform.handlers.has(relay.id), true);
+});
+
 test('relays: what each one becomes', () => {
   assert.strictEqual(relayKind({ category: SW, device_on: true }), 'switch');
   assert.strictEqual(relayKind({ category: 'switch.sub-plug', device_on: false }), 'switch');
