@@ -165,3 +165,54 @@ test('unwatching one child during a poll does not starve the remaining watched c
   assert.deepEqual(calls, ['removed-child', 'remaining-child']);
   assert.equal(watcher.children.has('remaining-child'), true);
 });
+
+test('a trigger-log failure for one H100 child does not starve other children', async () => {
+  const calls = [];
+  const watcher = new HubWatcher({
+    triggerLogs: async id => {
+      calls.push(id);
+      if (id === 'unreachable-child') throw new Error('temporary network failure');
+      return [{ id: 1, event: 'single_click', timestamp: 456 }];
+    },
+  });
+  watcher.watch('unreachable-child', 'button');
+  watcher.watch('available-child', 'button');
+  const received = [];
+  const errors = [];
+  watcher.on('event', event => received.push(event));
+  watcher.on('error', error => errors.push(error));
+
+  await watcher.pollOnce();
+
+  assert.deepEqual(calls, ['unreachable-child', 'available-child']);
+  assert.equal(errors.length, 1);
+  assert.deepEqual(received.map(event => [event.childId, event.type]), [['available-child', 'single']]);
+  assert.equal(watcher.children.get('available-child').cursor, 1);
+});
+
+test('H100 watcher reports its event stream online after repeated failures recover', async () => {
+  let available = false;
+  const watcher = new HubWatcher({
+    triggerLogs: async () => {
+      if (!available) throw new Error('temporary network failure');
+      return [];
+    },
+  });
+  watcher.watch('button-1', 'button');
+  let offline = 0;
+  let online = 0;
+  watcher.on('error', () => {});
+  watcher.on('offline', () => offline++);
+  watcher.on('online', () => online++);
+
+  await watcher.pollOnce();
+  await watcher.pollOnce();
+  await watcher.pollOnce();
+  assert.equal(offline, 1);
+  assert.equal(online, 0);
+
+  available = true;
+  await watcher.pollOnce();
+  assert.equal(online, 1);
+  assert.equal(watcher.failures, 0);
+});
