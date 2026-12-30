@@ -213,6 +213,10 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.store.save(true);
     super.stop();
   }
+  async energyStateChanged(dev, info) {
+    await this.updateMatterDeviceState(dev, info);
+  }
+
   async updateMatterDeviceState(dev, info) {
     // Existing Matter outlets should receive a fresh On/Off value as soon as
     // get_device_info (or a relay inventory row) is available. Do not infer Off
