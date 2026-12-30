@@ -82,6 +82,34 @@ test('rediscovery updates a device IP without creating a duplicate; temporary ab
   assert.ok(discoveryCalls[1].hosts.includes('192.168.1.20'));
 });
 
+test('incomplete H100 child inventory preserves the last complete snapshot', async t => {
+  const { platform, directory } = makePlatform();
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const previous = {
+    id: 'contact-1', hubId: 'hub-100', hubName: 'Hall hub',
+    model: 'Tapo contact sensor', kind: 'contact', name: 'Front door', online: true,
+  };
+  platform.hubChildren.set(previous.id, previous);
+  let setupCalls = 0;
+  platform.setupHub = async () => { setupCalls++; };
+  const hub = {
+    id: 'hub-100', model: 'H100', name: 'Hall hub', info: {},
+    getInfo: async () => ({ nickname: 'Hall hub' }),
+    getChildren: async () => Object.assign([{
+      device_id: 'partial-child', nickname: 'Partial response', status: 'online',
+    }], { complete: false }),
+  };
+
+  const result = await platform.readHubChildren(hub);
+
+  assert.equal(result, false);
+  assert.equal(platform.hubChildren.has('contact-1'), true);
+  assert.equal(platform.hubChildren.has('partial-child'), false);
+  assert.equal(platform.hubChildren.get('contact-1'), previous);
+  assert.equal(setupCalls, 0, 'an incomplete page must not reconcile HomeKit accessories');
+  assert.equal(hub.lastChildrenError, 'incomplete child inventory');
+});
+
 test('excludes Tapo hubs from discovery, cached devices and polling', async t => {
   const { platform, directory } = makePlatform();
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
