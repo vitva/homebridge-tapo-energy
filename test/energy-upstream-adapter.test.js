@@ -933,7 +933,7 @@ test('Tapo endpoints with emeter-only cumulative telemetry are included in lifet
     async request(method) {
       if (method === 'get_energy_usage') {
         const error = new Error('get_energy_usage is not supported');
-        error.code = -1;
+        error.code = -1002;
         throw error;
       }
       if (method === 'get_emeter_data') return {
