@@ -374,3 +374,23 @@ test('initial state synchronization reads hubs and ordinary HomeKit devices befo
   assert.deepEqual(order, ['hub', 'homekit-device', 'plug-state', 'energy-device'],
     'each device executes its own state-first sequence');
 });
+
+
+test('per-device retry policy matches Tapo Hub login recovery and rediscovery behavior', async t => {
+  const { platform } = makePlatform(t);
+  const retry = platform.deviceScheduler.retryFor;
+  assert.equal(retry({ lastErrorCode: 'LOGIN_CHANGED' }, 1), 5000);
+  assert.equal(retry({ lastErrorCode: 'NO_ACCOUNT' }, 1), 600000);
+  assert.equal(retry({ lastErrorCode: 'WRONG_LOGIN' }, 1), 600000);
+  assert.equal(retry({ lastErrorCode: 'BRIDGE_FULL' }, 1), 600000);
+  assert.equal(retry({ lastErrorCode: null }, 2), 12000);
+  assert.equal(retry({ lastErrorCode: null }, 8), 30000);
+
+  platform.lastDiscoveryAt = Date.now();
+  platform.deviceScheduler.onError(new Error('login changed'), { id: 'login', lastErrorCode: 'LOGIN_CHANGED' }, 1);
+  assert.equal(platform.lastDiscoveryAt, 0, 'a changed device login must trigger discovery promptly');
+
+  platform.lastDiscoveryAt = Date.now();
+  platform.deviceScheduler.onError(new Error('offline'), { id: 'offline', lastErrorCode: null }, 2);
+  assert.equal(platform.lastDiscoveryAt, 0, 'repeated device failures must trigger discovery');
+});
