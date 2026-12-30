@@ -652,3 +652,17 @@ test('does not set up H100 accessories when shutdown interrupts the hub info req
   assert.equal(alarmSetups, 0, 'shutdown must prevent late accessory registration');
   assert.equal(platform.hubChildren.size, 0);
 });
+
+test('does not set up an H100 alarm directly after platform shutdown', () => {
+  const { platform } = makePlatform();
+  let accessoryRequests = 0;
+  platform.api.hap = { Categories: { SWITCH: 8, ALARM_SYSTEM: 9 }, Service: {} };
+  platform.api.platformAccessory = class PlatformAccessory {};
+  platform.accessoryFor = () => { accessoryRequests++; throw new Error('must not create accessories'); };
+  platform.stopped = true;
+
+  platform.setupHubAlarm({ id: 'hub-stopped', model: 'H100' }, { in_alarm: true });
+
+  assert.equal(accessoryRequests, 0);
+  assert.equal(platform.hubAlarmHandlers.size, 0);
+});
