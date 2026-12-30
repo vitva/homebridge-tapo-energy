@@ -145,6 +145,7 @@ test('uses Tapo Hub per-device telemetry cadence and keeps discovery on a 2-minu
   assert.equal(platform.discoveryIntervalMs, 120000);
 
   let discoveries = 0, reads = 0;
+  platform.ensureEnergyDeviceLoops = () => {};
   platform.discover = async () => {
     discoveries++;
     return [{
@@ -325,8 +326,12 @@ test('initial state synchronization reads hubs and ordinary HomeKit devices befo
 
   assert.deepEqual(order, ['hub', 'homekit-device'],
     'discovery and non-metered accessory setup remain independent of metered-device energy reads');
+  platform.ensureEnergyDeviceLoops = TapoEnergyPlatform.prototype.ensureEnergyDeviceLoops.bind(platform);
+  platform.ensureEnergyDeviceLoops();
   assert.ok(platform.deviceScheduler.timers.has('plug-energy'),
     'the metered device receives its own scheduled polling loop');
+  platform.deviceScheduler.cancel('plug-energy');
+  platform.deviceScheduler.stop();
   platform.readDevice = async (_dev, options = {}) => { order.push(options.stateOnly ? 'plug-state' : 'energy-device'); return true; };
   await platform.pollScheduledEnergyDevice(platform.devices.get('plug-energy'));
   assert.deepEqual(order, ['hub', 'homekit-device', 'plug-state', 'energy-device'],
