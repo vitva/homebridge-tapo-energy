@@ -619,3 +619,99 @@ test('hidden metered relay accepts a valid month-only energy counter', async () 
   assert.equal(runtime.store.rows.at(-1).monthWh, 42);
   runtime.stop();
 });
+
+
+test('hidden metered plug is scheduled by the upstream lifecycle and recorded without a HomeKit accessory', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-p110m-lifecycle';
+  runtime.overrides.set(id, { id, hidden: true });
+  runtime.devicePreference = deviceId => ({ hidden: deviceId === id });
+  // Avoid the separate one-time cache cleanup read; this test exercises the actual scheduled poll.
+  runtime.purgeHidden = () => {};
+  const dev = runtime.upsertDevice({
+    id, model: 'P110M', type: 'SMART.PLUG', protocol: 'klap',
+    ip: '192.0.2.51', mac: 'AA:BB:CC:DD:EE:51',
+  });
+  assert.ok(dev.supported);
+  assert.ok(runtime.loops.has(id), 'hidden metered device must enter Tapo Hub scheduler');
+  clearTimeout(runtime.loops.get(id));
+  runtime.loops.delete(id);
+
+  const info = { device_id: id, nickname: 'Hidden P110M', device_on: true };
+  dev.getInfo = async () => { dev.info = info; return info; };
+  const requests = [];
+  dev.request = async method => {
+    requests.push(method);
+    if (method === 'get_energy_usage') {
+      return { today_energy_mwh: 12500, month_energy_mwh: 85000, current_power: 12000 };
+    }
+    if (method === 'get_emeter_data') {
+      return { power_mw: 12345, voltage_mv: 230000, current_ma: 540 };
+    }
+    throw new Error(`unexpected request: ${method}`);
+  };
+
+  try {
+    await runtime.poll(dev);
+    assert.deepEqual(requests, ['get_energy_usage', 'get_emeter_data']);
+    assert.equal(runtime.store.counter(id).started, true);
+    assert.equal(runtime.store.counter(id).totalWh, 85);
+    assert.equal(dev.reading.watts, 12.345);
+    assert.equal(runtime.handlers.has(id), false, 'hidden device must not create a HomeKit handler');
+    assert.equal(runtime.cached.size, 0, 'hidden device must not register a HomeKit accessory');
+    assert.ok(runtime.loops.has(id), 'device remains on the same upstream polling loop');
+  } finally {
+    runtime.stop();
+  }
+});
+
+test('hidden S112 parent discovers and polls its metered relay through the same upstream RelayBox', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-s112-parent';
+  const childId = 'hidden-s112-relay';
+  runtime.relayLog = false;
+  runtime.overrides.set(id, { id, hidden: true });
+  runtime.devicePreference = deviceId => ({ hidden: deviceId === id });
+  runtime.purgeHidden = () => {};
+  const dev = runtime.upsertDevice({
+    id, model: 'S112', type: 'SMART.SWITCH', protocol: 'klap',
+    ip: '192.0.2.52', mac: 'AA:BB:CC:DD:EE:52',
+  });
+  assert.ok(dev.supported);
+  clearTimeout(runtime.loops.get(id));
+  runtime.loops.delete(id);
+
+  const info = { device_id: id, nickname: 'Hidden S112', device_on: true };
+  dev.getInfo = async () => { dev.info = info; return info; };
+  const children = [{
+    device_id: childId, model: 'S112', nickname: 'Hidden relay',
+    category: 'subg.plugswitch', device_on: true, position: 1,
+  }];
+  dev.getChildren = async () => children;
+  dev.childCall = async (_child, requests) => requests.map(request => ({
+    error_code: 0,
+    result: request.method === 'get_energy_usage'
+      ? { today_energy_mwh: 7000, month_energy_mwh: 42000, current_power: 8000 }
+      : request.method === 'get_current_power'
+        ? { current_power: 8000 }
+        : { power_mw: 8500, voltage_mv: 230000, current_ma: 370 },
+  }));
+
+  try {
+    await runtime.poll(dev); // first poll discovers the RelayBox inventory
+    assert.ok(dev.relays, 'hidden S112 still initializes its relay inventory');
+    assert.ok(runtime.relayDevices.has(childId), 'hidden metered relay is attached to Energy Edition');
+    assert.equal(runtime.handlers.has(childId), false);
+    assert.equal(runtime.cached.size, 0);
+
+    await runtime.poll(dev); // next upstream RelayBox poll reads relay energy
+    const counter = runtime.store.counter(childId);
+    assert.equal(counter.started, true);
+    assert.equal(counter.totalWh, 42);
+    assert.equal(runtime.relayDevices.has(childId), true);
+    assert.equal(runtime.handlers.has(childId), false);
+    assert.equal(runtime.cached.size, 0);
+  } finally {
+    runtime.stop();
+  }
+});
