@@ -69,7 +69,9 @@ class TapoHubPlatform {
     this.matterPlugs = new Map(); // device id -> MatterPlug
     this.statusLights = new StatusLights(this);
     this.matterTwins = new Map(); // the same, of a device that was found again under a new id
-    this.energy = new EnergyStore(path.join(api.user.storagePath(), 'tapo-hub', 'energy.json'));
+    // Preserve Energy Edition's existing storage root; upstream's Matter counter gets its own file.
+    this.directory = path.join(api.user.storagePath(), 'tapo-energy');
+    this.energy = new EnergyStore(path.join(this.directory, 'matter-energy.json'));
 
     this.accounts = (this.config.accounts || []).filter((a) => a && a.email && a.password)
       .map((a) => ({ email: String(a.email).trim(), password: String(a.password), name: a.name || a.email }));
@@ -84,7 +86,7 @@ class TapoHubPlatform {
       if (/^[0-9A-F]{40}$/i.test(id) && !this.overrides.has(alias)) {this.overrides.set(alias, o);}
     }
     this.buttonCfg = new Map((this.config.buttons || []).filter((b) => b && b.id).map((b) => [b.id, b]));
-    this.cacheFile = path.join(api.user.storagePath(), 'tapo-hub', 'devices.json');
+    this.cacheFile = path.join(this.directory, 'devices.json');
     this.remote = new HomeKitRemote({
       configPath: this.config.homebridgeConfigPath || path.join(api.user.storagePath(), 'config.json'),
       log: (m) => this.log.debug(m),
@@ -153,7 +155,7 @@ class TapoHubPlatform {
       return;
     }
     const lane = new FastLane({
-      storageDir: path.join(this.api.user.storagePath(), 'tapo-hub', 'matter'),
+      storageDir: path.join(this.directory, 'matter-fastlane'),
       port: Number(m.port) || 5560,
       pairingCode: m.pairingCode,
       log: this.log,
