@@ -228,3 +228,37 @@ test('honours an explicitly configured non-Matter telemetry interval', t => {
   assert.equal(custom.nonMatterPollIntervalMs, 45000);
   assert.equal(custom.pollIntervalMs, 10000);
 });
+
+
+test('initial state synchronization reads hubs and ordinary HomeKit devices before energy telemetry', async t => {
+  const { platform } = makePlatform(t);
+  platform.discover = async () => [];
+  platform.lastDiscoveryAt = Date.now();
+  const order = [];
+  platform.hubs.set('hub-first', {
+    id: 'hub-first',
+    childrenCheckedAt: 0,
+  });
+  platform.homeDevices.set('switch-first', {
+    id: 'switch-first',
+    kind: 'switch',
+    powerCapable: false,
+  });
+  platform.devices.set('plug-energy', {
+    id: 'plug-energy',
+    kind: 'plug',
+  });
+  platform.readHubChildren = async hub => {
+    order.push('hub');
+    hub.childrenCheckedAt = Date.now();
+  };
+  platform.readHomeDevice = async () => { order.push('homekit-device'); };
+  platform.readDevice = async () => { order.push('energy-device'); };
+
+  await platform.poll();
+
+  assert.deepEqual(order, ['hub', 'homekit-device', 'energy-device'],
+    'H100 and ordinary HomeKit states must not wait behind energy sampling');
+  assert.ok(platform.deviceTelemetryAt.has('switch-first'),
+    'the prioritized read must count toward the normal telemetry cadence');
+});
