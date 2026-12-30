@@ -548,6 +548,46 @@ test('H100 child accessories become unreachable when hub polling fails and recov
 });
 
 
+
+test('H100 child removal keeps its HomeKit identity and re-pairing resumes event watching', async t => {
+  const { platform, registered, unregistered } = makePlatform(t);
+  const child = {
+    device_id: 't110-repaired', model: 'T110', category: 'sensor.contact',
+    status: 'online', open: true, battery_percentage: 90,
+  };
+  let inventory = [child];
+  const hub = {
+    id: 'h100-repair', name: 'H100', model: 'H100',
+    getInfo: async () => ({ nickname: 'H100' }),
+    getChildren: async () => Object.assign(inventory.map(item => ({ ...item })), { complete: true }),
+    triggerLogs: async () => [],
+  };
+  platform.hubs.set(hub.id, hub);
+  await platform.readHubChildren(hub);
+  const handler = platform.homeHandlers.get(child.device_id);
+  assert.ok(handler);
+  const accessory = registered.find(item => item.context.deviceId === child.device_id);
+  assert.ok(accessory);
+  platform.hubWatchers.get(hub.id)?.stop();
+
+  inventory = [];
+  await platform.readHubChildren(hub);
+  assert.equal(platform.homeHandlers.get(child.device_id), handler,
+    'a complete inventory without the child must retain the accessory handler');
+  assert.equal(handler.reachable, false);
+  assert.equal(platform.hubWatchers.get(hub.id)?.children.has(child.device_id), false);
+  assert.equal(unregistered.some(item => item.context.deviceId === child.device_id), false,
+    'removing a child from the hub must not unregister its HomeKit identity');
+
+  inventory = [child];
+  await platform.readHubChildren(hub);
+  assert.equal(platform.homeHandlers.get(child.device_id), handler,
+    're-pairing the same child id must reuse its original handler');
+  assert.equal(handler.reachable, true);
+  assert.equal(platform.hubWatchers.get(hub.id)?.children.has(child.device_id), true,
+    're-pairing must resume trigger-log polling');
+});
+
 test('S112 relay switch reports No Response when a full child reading omits device_on', async t => {
   const { platform, hap } = makePlatform(t);
   const { parent } = s112Parent();
