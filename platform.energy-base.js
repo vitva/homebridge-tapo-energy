@@ -552,7 +552,8 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     // would mistake an empty in-memory inventory for retired devices.
     if (!this.deviceDiscoveryReady) {
       for (const [uuid, accessory] of this.matterRestored) {
-        if (accessory.context?.source === 'local-tapo-klap' && accessory.context?.deviceId) wanted.add(uuid);
+        if (accessory.context?.source === 'local-tapo-klap' &&
+            accessory.context?.entity === 'outlet' && accessory.context?.deviceId) wanted.add(uuid);
       }
     }
     // Individual outlet endpoints belong exclusively to individual mode. In
