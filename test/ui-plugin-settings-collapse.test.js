@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 test('dashboard heading is simplified and the lower plugin sections are collapsed by default', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'energy.html'), 'utf8');
 
   assert.ok(html.includes('<h5 class="mb-3">Общий счётчик электроэнергии</h5>'));
   
