@@ -577,7 +577,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       // generic stale-endpoint cleanup would unregister it before powerCapable
       // can be rediscovered by Tapo Hub's normal poll.
       if (knownEndpoint) wanted.add(uuid);
-      if (dev.powerCapable !== true && !knownEndpoint) continue;
+      if (dev.powerCapable !== true) continue;
       wanted.add(uuid);
       const previous = this.deviceMatterValues.get(uuid) || {};
       const hasConfirmedOn = typeof dev.info?.device_on === 'boolean';
