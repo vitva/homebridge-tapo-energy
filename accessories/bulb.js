@@ -82,7 +82,7 @@ class BulbAccessory extends BaseAccessory {
       this.wantK = params.color_temp;
       this.agreed = false;
       this.tries = 0;
-      if (Object.keys(params).length === 1 && !this.state.on) {return;} // off: see update()
+      if (Object.keys(params).length === 1 && (!this.state.on || this.goingOff)) {return;} // off or turning off: see update()
     }
     // switched on: with the right white at once, unless the lamp already has it (it answers a lot sooner then)
     const has = this.state.white && Math.abs(miredToKelvin(this.state.mired) - this.wantK) <= OFF_BY;
@@ -123,6 +123,17 @@ class BulbAccessory extends BaseAccessory {
     if (this.writing) return;
     this.state = before;
     this.update(before.white && before.mired ? { color_temp: miredToKelvin(before.mired) } : {});
+  }
+
+  /** An off command is in flight: ignore Adaptive Lighting writes and stale reads until it settles. */
+  turningOff(write) {
+    this.goingOff = (this.goingOff || 0) + 1;
+    this.writing = (this.writing || 0) + 1;
+    const done = () => {
+      this.goingOff--;
+      this.writing--;
+    };
+    write.then(done, done);
   }
 
   merge(p) {
