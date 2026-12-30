@@ -17,6 +17,10 @@ test('identifies H100/H200 hubs while retaining them for child discovery', () =>
   assert.equal(isTapoHub(found100), true);
   assert.equal(isTapoHub(found200), true);
   assert.equal(isTapoHub({ type: 'SMART.TAPOHUB', model: 'unknown' }), true);
+  // Some firmware reports a generic type; the model string must still identify the hub.
+  assert.equal(isTapoHub({ type: 'SMART.TAPO', model: 'H200(EU)' }), true);
+  assert.equal(isTapoHub({ type: 'SMART.TAPO', model: 'H100 (EU)' }), true);
+  assert.equal(isTapoHub({ type: 'SMART.TAPO', model: 'P110M' }), false);
 });
 
 test('continues to discover supported Tapo energy plugs', () => {
