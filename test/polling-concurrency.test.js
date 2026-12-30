@@ -63,6 +63,33 @@ test('polls metered devices in independent per-device loops without a global wor
   assert.equal(active, 0);
 });
 
+test('marks a device unavailable after two failed polls and restores it after recovery', async t => {
+  const { platform } = makePlatform(t);
+  const dev = { id: 'flaky-switch', model: 'S110E' };
+  platform.homeDevices.set(dev.id, dev);
+  const reachable = [];
+  platform.homeHandlers.set(dev.id, { setReachable(value) { reachable.push(value); }, update() {} });
+  platform.readHomeDevice = async () => { dev.lastError = 'connection timeout'; return false; };
+
+  await platform.deviceScheduler.run(dev);
+  assert.equal(dev.away, undefined, 'one transient failure must not mark the accessory away');
+  assert.deepEqual(reachable, []);
+
+  await platform.deviceScheduler.run(dev);
+  assert.equal(dev.away, true, 'two consecutive failures mark the device away');
+  assert.deepEqual(reachable, [false]);
+
+  platform.readHomeDevice = async () => {
+    dev.lastError = null;
+    platform.homeHandlers.get(dev.id).setReachable(true);
+    return true;
+  };
+  await platform.deviceScheduler.run(dev);
+  assert.equal(dev.away, false, 'a successful poll restores the device');
+  assert.deepEqual(reachable, [false, true]);
+  platform.deviceScheduler.stop();
+});
+
 test('coalesces concurrent Matter publications instead of running overlapping full syncs', async t => {
   const { platform } = makePlatform(t);
   let releaseFirst;
