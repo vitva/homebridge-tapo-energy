@@ -19,6 +19,7 @@ const { SimpleAccessory } = require('./accessories/simple');
 const { GarageAccessory } = require('./accessories/garage');
 const { RelayAccessory, BlindAccessory } = require('./accessories/relay');
 const { FanAccessory } = require('./accessories/fan');
+const { DeviceScheduler } = require('./lib/device-scheduler');
 const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays, METERED } = require('./lib/relays');
 const { sanitize: sanitizeRelayLog, changes: relayChanges } = require('./lib/relay-log');
 const { FastLane, normSerial } = require('./lib/matter/fastlane');
@@ -77,6 +78,14 @@ class TapoEnergyPlatform {
     this.pollIntervalMs = Math.min(this.matterPollIntervalMs, this.nonMatterPollIntervalMs);
     this.deviceTelemetryAt = new Map();
     this.relayTelemetryAt = new Map();
+    // One independent polling loop per metered device, matching Tapo Hub beta.3.
+    this.deviceScheduler = new DeviceScheduler({
+      poll: dev => this.pollScheduledEnergyDevice(dev),
+      intervalFor: () => 3000,
+      retryFor: (_dev, failures) => Math.min(30000, 3000 * (2 ** Math.min(failures, 3))),
+      onError: (error, dev, failures) => this.log.debug((dev.name || dev.model || dev.id) + ': device loop failed (' + failures + '): ' + error.message),
+      isStopped: () => this.stopped,
+    });
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
     this.discover = discover;
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
@@ -248,6 +257,7 @@ class TapoEnergyPlatform {
     clearInterval(this.pollTimer);
     clearInterval(this.homeStateTimer);
     clearInterval(this.matterPowerTimer);
+    this.deviceScheduler.stop();
     clearInterval(this.saveTimer);
     for (const watcher of this.hubWatchers.values()) watcher.stop();
     for (const handler of this.hubAlarmSwitchHandlers.values()) handler.stop();
@@ -1018,6 +1028,7 @@ class TapoEnergyPlatform {
         if (dev.kind === 'plug' || dev.kind === 'unknown') this.devices.set(rec.id, dev);
         else this.devices.delete(rec.id);
       }
+      this.ensureEnergyDeviceLoops();
       const telemetryDue = dev => {
         const preference = this.devicePreference(dev.id);
         const matterUuid = dev.powerCapable === true ? this.matterOutletUuid(dev) : null;
@@ -1035,26 +1046,14 @@ class TapoEnergyPlatform {
       // initial On/Off state of plugs later in the list.
       const dueHubs = [...this.hubs.values()].filter(hub => !hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000);
       const dueHomeDevices = [...this.homeDevices.values()].filter(dev => !['plug', 'unknown'].includes(dev.kind) && telemetryDue(dev));
-      const dueEnergyDevices = [...this.devices.values()].filter(telemetryDue);
       const stateTasks = [
         ...dueHubs.map(hub => () => this.readHubChildren(hub)),
         ...dueHomeDevices.map(dev => () => this.withDeviceRead(dev, async () => {
           try { await this.readHomeDevice(dev); }
           finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
         })),
-        ...dueEnergyDevices.map(dev => () => this.withDeviceRead(dev, async () => {
-          try { await this.readDevice(dev, { stateOnly: true }); }
-          finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
-        })),
       ];
       await mapWithConcurrency(stateTasks, this.pollConcurrency, task => task());
-
-      // Only after all due control states have had a chance to publish do we
-      // sample plug energy. The accounting, history and Matter energy path
-      // remain unchanged; each device still uses the same serialized session.
-      await mapWithConcurrency(dueEnergyDevices, this.pollConcurrency, dev =>
-        this.withDeviceRead(dev, () => this.readDevice(dev, { energyOnly: true })),
-      );
       await this.pollRelayTelemetry();
       if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
         this.store.accountInitialized = true;
@@ -1089,6 +1088,7 @@ class TapoEnergyPlatform {
       const handler = this.homeHandlers.get(dev.id);
       if (handler) handler.setReachable(false);
       this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
+      return false;
     }
   }
   deviceChanged(dev, partial) {
@@ -1104,6 +1104,39 @@ class TapoEnergyPlatform {
   }
   devicePolled(dev, when) {
     if (when === 'soon' && !this.stopped) setTimeout(() => void this.pollHomeStates(), 250);
+  }
+  ensureEnergyDeviceLoops() {
+    const active = new Set(this.devices.keys());
+    for (const id of [...this.deviceScheduler.timers.keys(), ...this.deviceScheduler.running]) {
+      if (!active.has(id)) this.deviceScheduler.cancel(id);
+    }
+    for (const dev of this.devices.values()) {
+      if (!this.deviceScheduler.timers.has(dev.id) && !this.deviceScheduler.running.has(dev.id)) {
+        this.deviceScheduler.schedule(dev, 0);
+      }
+    }
+  }
+  async pollScheduledEnergyDevice(dev) {
+    if (this.stopped || !this.devices.has(dev.id)) return false;
+    let stateOk = false;
+    const acquired = await this.withDeviceRead(dev, async () => {
+      // Ported Tapo Hub beta.3 sequence: read the live device state first,
+      // publish HomeKit/Matter On-Off, then sample energy only when due.
+      stateOk = await this.readDevice(dev, { stateOnly: true }) !== false;
+      if (!stateOk) return;
+      const preference = this.devicePreference(dev.id);
+      const uuid = dev.powerCapable === true ? this.matterOutletUuid(dev) : null;
+      const matterOutlet = Boolean(uuid && this.matterEnabled() && !preference.hidden &&
+        ['auto', 'outlet'].includes(preference.entity) && !dev.forceHomeKitFallback &&
+        (this.matterRegistered.has(uuid) || this.matterRestored.has(uuid)));
+      const interval = matterOutlet ? this.matterPollIntervalMs : this.nonMatterPollIntervalMs;
+      const last = this.deviceTelemetryAt.get(dev.id) || 0;
+      if (Date.now() - last >= interval) {
+        const energyOk = await this.readDevice(dev, { energyOnly: true });
+        if (energyOk !== false) this.deviceTelemetryAt.set(dev.id, Date.now());
+      }
+    });
+    return acquired && stateOk;
   }
   async withDeviceRead(dev, worker) {
     const key = dev.id || dev.mac || dev.ip;
@@ -1121,7 +1154,7 @@ class TapoEnergyPlatform {
     if (this.homeStateBusy || this.stopped) return;
     this.homeStateBusy = true;
     try {
-      await mapWithConcurrency(this.homeDevices.values(), this.pollConcurrency, dev =>
+      await mapWithConcurrency([...this.homeDevices.values()].filter(dev => !this.devices.has(dev.id)), this.pollConcurrency, dev =>
         this.withDeviceRead(dev, async () => {
           const handler = this.homeHandlers.get(dev.id);
           const preference = this.devicePreference(dev.id);
@@ -1302,7 +1335,7 @@ class TapoEnergyPlatform {
       } else if (!info) {
         throw new Error('Cannot read energy before the device state has been initialized.');
       }
-      if (stateOnly) return;
+      if (stateOnly) return true;
 
       if (!['plug', 'unknown'].includes(dev.kind)) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
@@ -1313,7 +1346,7 @@ class TapoEnergyPlatform {
       catch (energyError) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
         this.log.debug(`${dev.name}: energy endpoint unavailable; retaining its regular HomeKit accessory: ${energyError.message}`);
-        return;
+        return true;
       }
       // Optional live electrical telemetry. A device that does not implement
       // get_emeter_data must continue to work with its existing energy data.
@@ -1359,7 +1392,7 @@ class TapoEnergyPlatform {
       if (watts === null && todayWh === null && monthWh === null && voltage === null) {
         dev.reading = null;
         this.log.warn(`${dev.name} (${dev.ip}): KLAP connected, but get_energy_usage returned no recognized numeric telemetry fields. Keys: ${Object.keys(energy).join(', ') || '(empty)'}`);
-        return;
+        return true;
       }
       if (Number.isFinite(watts) && watts >= 0) dev.powerCapable = true;
       const handler = this.homeHandlers.get(dev.id);
@@ -1376,6 +1409,7 @@ class TapoEnergyPlatform {
       dev.counter.lastIntervalAt = observedAt.toISOString();
       this.store.record(dev.id, dev.reading, dev.totalWh);
       this.log.info(`${dev.name} [${dev.ip}] — ${watts === null ? 'power: n/a' : `power: ${watts.toFixed(1)} W`}; ${voltage === null ? 'voltage: n/a' : `voltage: ${voltage.toFixed(1)} V`}; ${current === null ? 'current: n/a' : `current: ${current.toFixed(3)} A`}; ${todayWh === null ? 'today: n/a' : `today: ${todayWh} Wh`}; ${monthWh === null ? 'month: n/a' : `month: ${monthWh} Wh`}; total: ${dev.totalWh.toFixed(1)} Wh`);
+      return true;
     } catch (e) {
       dev.lastError = e.message;
       if (dev.info && !dev.homeReady && !dev.powerCapable) {
