@@ -411,3 +411,107 @@ test('hidden energy-capable Tapo model outside the known model list is polled an
   }
 });
 
+
+
+test('temporary energy transport failure stays capability-unknown and is retried by the same upstream poller', async () => {
+  const runtime = makeRuntime();
+  const id = 'unknown-model-transient-energy';
+  let usageReads = 0;
+  const dev = {
+    id,
+    kind: 'plug',
+    model: 'TapoEnergySwitch-Transient',
+    rec: { id, model: 'TapoEnergySwitch-Transient', family: 'tapo' },
+    ready: true,
+    away: false,
+    refused: false,
+    info: { device_id: id, device_on: true, nickname: 'Transient energy switch' },
+    lastInfo: Date.now(),
+    lastEnergy: 0,
+    getInfo: async () => ({ device_id: id, device_on: true, nickname: 'Transient energy switch' }),
+    getEnergy: async () => ({}),
+    request: async method => {
+      if (method === 'get_energy_usage') {
+        usageReads += 1;
+        if (usageReads === 1) {
+          const error = new Error('temporary LAN timeout');
+          error.code = 'ETIMEDOUT';
+          throw error;
+        }
+        return { current_power: 6400, today_energy_mwh: 8000, month_energy_mwh: 24000 };
+      }
+      if (method === 'get_emeter_data') return { power_mw: 6400, voltage_mv: 230000, current_ma: 28 };
+      throw new Error('unexpected method ' + method);
+    },
+  };
+  runtime.devices.set(id, dev);
+  runtime.overrides.set(id, { hidden: true });
+  runtime.schedule = () => {};
+  runtime.explain = () => {};
+  runtime.attachEnergy(dev);
+
+  try {
+    await runtime.poll(dev);
+    assert.equal(dev.energyCapable, undefined,
+      'a transport failure must not permanently classify the device as non-metering');
+    assert.equal(runtime.store.counter(id).started, false,
+      'a failed read must not create an energy baseline');
+
+    dev.lastEnergy = 0; // simulate the next ordinary upstream poll interval
+    await runtime.poll(dev);
+    assert.equal(usageReads, 2, 'the next upstream poll retries telemetry');
+    assert.equal(dev.energyCapable, true);
+    assert.equal(runtime.store.counter(id).started, true);
+    assert.equal(runtime.store.counter(id).totalWh, 24);
+  } finally {
+    runtime.stop();
+  }
+});
+
+test('hidden endpoint is classified as non-metering only after both telemetry services definitively reject it', async () => {
+  const runtime = makeRuntime();
+  const id = 'unknown-model-no-energy';
+  let usageReads = 0;
+  let emeterReads = 0;
+  const unsupported = () => {
+    const error = new Error('service is not supported');
+    error.code = -1002;
+    return error;
+  };
+  const dev = {
+    id,
+    kind: 'plug',
+    model: 'TapoSwitch-NoMeter',
+    rec: { id, model: 'TapoSwitch-NoMeter', family: 'tapo' },
+    ready: true,
+    away: false,
+    refused: false,
+    info: { device_id: id, device_on: true, nickname: 'No meter switch' },
+    lastInfo: Date.now(),
+    getInfo: async () => ({ device_id: id, device_on: true, nickname: 'No meter switch' }),
+    getEnergy: async () => ({}),
+    request: async method => {
+      if (method === 'get_energy_usage') { usageReads += 1; throw unsupported(); }
+      if (method === 'get_emeter_data') { emeterReads += 1; throw unsupported(); }
+      throw new Error('unexpected method ' + method);
+    },
+  };
+  runtime.devices.set(id, dev);
+  runtime.overrides.set(id, { hidden: true });
+  runtime.schedule = () => {};
+  runtime.explain = () => {};
+  runtime.attachEnergy(dev);
+
+  try {
+    await runtime.poll(dev);
+    assert.equal(usageReads, 1);
+    assert.equal(emeterReads, 1);
+    assert.equal(dev.energyCapable, false,
+      'only definitive unsupported responses from both telemetry services classify the endpoint as non-metering');
+    assert.equal(runtime.store.counter(id).started, false);
+    assert.equal(runtime.loops.has(id), false,
+      'a hidden endpoint with no energy telemetry does not retain an unnecessary polling loop');
+  } finally {
+    runtime.stop();
+  }
+});
