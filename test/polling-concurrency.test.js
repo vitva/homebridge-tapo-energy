@@ -458,3 +458,12 @@ test('accessory writes schedule the owning device loop, including relay parent b
   platform.devicePolled({ id: 'stopped-switch' }, 'soon');
   assert.equal(scheduled.length, 2);
 });
+
+
+test('H100 device loops use the Tapo Hub sensor-state and inventory cadences', t => {
+  const { platform } = makePlatform(t);
+  const interval = platform.deviceScheduler.intervalFor;
+  assert.equal(interval({ id: 'h100-with-sensors', hasStates: true }), 1500);
+  assert.equal(interval({ id: 'h100-buttons-only', hasStates: false }), 60000);
+  assert.equal(interval({ id: 'ordinary-device' }), 3000);
+});
