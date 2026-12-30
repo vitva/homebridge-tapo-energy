@@ -474,10 +474,10 @@
         "minimum": 30
       },
       "sweep": {
-        "title": "Сканировать локальную сеть /24",
+        "title": "Дополнительно проверять все адреса локальной сети",
         "type": "boolean",
-        "default": false,
-        "description": "Поиск устройств Tapo в локальной подсети."
+        "default": true,
+        "description": "Помогает находить устройства в mesh/Wi-Fi сетях, где широковещательное обнаружение работает нестабильно."
       },
       "powerThreshold": {
         "title": "Plug 'In Use' above (watts)",
