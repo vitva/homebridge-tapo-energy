@@ -194,3 +194,29 @@ test('repairs a truncated CSV tail from the last persisted JSON sample without l
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('cumulative-only meters build a monotonic lifetime counter and survive resets/restarts', () => {
+  withDirectory(directory => {
+    const store = new EnergyStore(directory);
+    const counter = store.counter('cumulative-only');
+    assert.equal(counter.update({ cumulativeWh: 1250 }, new Date('2026-12-30T10:00:00.000Z')), 1250);
+    assert.equal(counter.update({ cumulativeWh: 1264 }, new Date('2026-12-30T10:01:00.000Z')), 1264);
+    // A device-side reset must not make the lifetime counter go backwards.
+    assert.equal(counter.update({ cumulativeWh: 0 }, new Date('2026-12-30T10:02:00.000Z')), 1264);
+    assert.equal(counter.update({ cumulativeWh: 7 }, new Date('2026-12-30T10:03:00.000Z')), 1271);
+    store.save(true);
+    const restored = new EnergyStore(directory);
+    const afterRestart = restored.counter('cumulative-only');
+    assert.equal(afterRestart.totalWh, 1271);
+    assert.equal(afterRestart.lastCumulativeWh, 7);
+    assert.equal(afterRestart.update({ cumulativeWh: 10 }, new Date('2026-12-30T10:04:00.000Z')), 1274);
+  });
+});
+
+test('cumulative-only fallback starts from its baseline when monthly telemetry becomes unavailable', () => {
+  const counter = new EnergyCounter();
+  assert.equal(counter.update({ monthWh: 500, cumulativeWh: 2500 }, new Date('2026-12-30T10:00:00.000Z')), 500);
+  assert.equal(counter.update({ cumulativeWh: 2510 }, new Date('2026-12-30T10:01:00.000Z')), 510);
+  assert.equal(counter.update({ cumulativeWh: 2520 }, new Date('2026-12-30T10:02:00.000Z')), 520);
+});
+
