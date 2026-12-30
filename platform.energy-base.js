@@ -78,17 +78,25 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     // The first discovery pass defines the initial meter cohort. A late device
     // must not add its month-to-date baseline to an already established account.
     this.initialEnergyCohort = null;
+    // Do not retire restored individual Matter outlets until at least one
+    // successful Tapo discovery has populated the runtime device inventory.
+    this.deviceDiscoveryReady = false;
     this.refreshEnergyDevices();
   }
 
   discoveryResult(_first, success) {
+    if (!success) return;
+    const firstSuccessfulDiscovery = !this.deviceDiscoveryReady;
+    this.deviceDiscoveryReady = true;
     const cohort = this.initialEnergyCohort;
-    if (!cohort || !success) return;
-    // If the first LAN scan fails, keep admitting devices from later upstream
-    // rediscovery passes until one completes successfully.
-    cohort.open = false;
-    cohort.discoveryComplete = true;
-    this.tryFinalizeInitialEnergyCohort();
+    if (cohort) {
+      // If the first LAN scan fails, keep admitting devices from later upstream
+      // rediscovery passes until one completes successfully.
+      cohort.open = false;
+      cohort.discoveryComplete = true;
+      this.tryFinalizeInitialEnergyCohort();
+    }
+    if (firstSuccessfulDiscovery) void this.requestMatterSync();
   }
 
   registerInitialEnergyCandidate(dev) {
@@ -538,9 +546,19 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   }
 
   async syncMatterDeviceAccessories(wanted) {
+    // configureAccessory() restores Matter endpoints before Tapo Hub loads its
+    // cached devices and completes discovery. Keep those local device endpoints
+    // wanted during that startup window; otherwise the first account-meter sync
+    // would mistake an empty in-memory inventory for retired devices.
+    if (!this.deviceDiscoveryReady) {
+      for (const [uuid, accessory] of this.matterRestored) {
+        if (accessory.context?.source === 'local-tapo-klap' && accessory.context?.deviceId) wanted.add(uuid);
+      }
+    }
     // Individual outlet endpoints belong exclusively to individual mode. In
     // account mode the aggregate meter is the sole energy publication surface;
-    // returning here lets syncMatter() retire previously registered outlets.
+    // returning here lets syncMatter() retire previously registered outlets
+    // after discovery has confirmed the current device inventory.
     if (this.config.matterEnergyMode !== 'individual') return;
     const matter = this.api.matter;
     const outletType = matter?.deviceTypes?.OnOffOutlet;
