@@ -715,3 +715,77 @@ test('hidden S112 parent discovers and polls its metered relay through the same 
     runtime.stop();
   }
 });
+
+
+test('non-metered Tapo device is capability-probed and accounted without relying on an accessory handler', async () => {
+  const runtime = makeRuntime();
+  const id = 'energy-capable-bulb';
+  const dev = {
+    id,
+    kind: 'bulb',
+    rec: { id, model: 'L930', family: 'tapo' },
+    ready: true,
+    getInfo: async () => ({ device_id: id, nickname: 'Energy bulb', device_on: true }),
+    getEnergy: async () => ({ watts: null, todayWh: null, monthWh: null }),
+    request: async method => {
+      if (method === 'get_energy_usage') {
+        return { current_power: 6400, today_energy_mwh: 12500, month_energy_mwh: 92000 };
+      }
+      if (method === 'get_emeter_data') return { power_mw: 6700, voltage_mv: 230000, current_ma: 30 };
+      throw new Error('unexpected method ' + method);
+    },
+  };
+  runtime.devices.set(id, dev);
+  runtime.schedule = () => {};
+  runtime.attachEnergy(dev);
+
+  try {
+    assert.equal(runtime.collectEnergy(dev), true);
+    await runtime.poll(dev);
+
+    assert.equal(dev.energyCapable, true);
+    assert.equal(runtime.store.counter(id).started, true);
+    assert.equal(runtime.store.counter(id).totalWh, 92);
+    assert.equal(runtime.store.rows.at(-1).watts, 6.7);
+    assert.equal(runtime.handlers.has(id), false,
+      'energy accounting does not depend on a plug/switch HomeKit handler');
+  } finally {
+    runtime.stop();
+  }
+});
+
+test('hidden non-metered relay is retained and accounted when its telemetry proves energy capability', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-energy-light-relay';
+  const parentId = 'hidden-multi-relay-parent';
+  runtime.devicePreferences = require('../lib/device-preferences').normalizeDevicePreferences([
+    { id, hidden: true, entity: 'none' },
+    { id: parentId, hidden: true, entity: 'none' },
+  ]);
+  const relay = {
+    id,
+    kind: 'light',
+    parentId,
+    parent: { id: parentId, childCall: async () => [] },
+    rec: { id, model: 'L930', family: 'tapo' },
+    lastEnergy: 0,
+    getEnergy: async () => ({ watts: 4.2, todayWh: 18, monthWh: 63 }),
+  };
+  runtime.attachEnergy(relay);
+  const box = new RelayBox(runtime, { id: parentId, name: 'Hidden relay box', rec: { model: 'P300' } });
+  box.relays.set(id, relay);
+
+  try {
+    assert.equal(runtime.collectEnergy(relay), true);
+    assert.equal(runtime.collectHiddenEnergy(relay), true,
+      'hidden collection is not restricted to plug/switch relay kinds');
+    await box.readEnergy();
+
+    assert.equal(relay.energyCapable, true);
+    assert.equal(runtime.store.counter(id).started, true);
+    assert.equal(runtime.store.rows.at(-1).id, id);
+    assert.equal(runtime.store.rows.at(-1).watts, 4.2);
+  } finally {
+    runtime.stop();
+  }
+});
