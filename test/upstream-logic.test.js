@@ -279,8 +279,8 @@ test('kasa-python move: config swap keeps the child bridge and login; cache adop
   assert.ok(fs.existsSync(`${file}.before-tapo-hub`));
 });
 
-test('button labels: Home sees Press / Turn right / Turn left, and a rename in Home is kept', () => {
-  const { Service, Characteristic } = require('@homebridge/hap-nodejs');
+test('button labels: Home sees Press / Turn right / Turn left, and a rename in Home is kept', async () => {
+  const { Service, Characteristic } = await import('@homebridge/hap-nodejs');
   const { labelButton } = require('../accessories/sensors');
   const svc = new Service.StatelessProgrammableSwitch('Entry Button', 'right');
   assert.equal(labelButton(svc, Characteristic, 'Turn right'), 'Turn right');
@@ -289,8 +289,8 @@ test('button labels: Home sees Press / Turn right / Turn left, and a rename in H
   assert.equal(labelButton(svc, Characteristic, 'Turn right'), 'Dim up'); // next restart: kept
 });
 
-test('button tiles: one button = press + battery only; three buttons = labelled list; switching cleans up', () => {
-  const hap = require('@homebridge/hap-nodejs');
+test('button tiles: one button = press + battery only; three buttons = labelled list; switching cleans up', async () => {
+  const hap = await import('@homebridge/hap-nodejs');
   const { Service, Characteristic } = hap;
   const { ButtonAccessory } = require('../accessories/sensors');
   const platform = { api: { hap }, log: { info() {}, warn() {}, debug() {} } };
@@ -310,8 +310,8 @@ test('button tiles: one button = press + battery only; three buttons = labelled 
   assert.equal(one.press.getCharacteristic(Characteristic.ConfiguredName).value, 'Entry Button');
 });
 
-test('one-button name follows Tapo: set once, a rename in Home is kept, a rename in Tapo wins', () => {
-  const hap = require('@homebridge/hap-nodejs');
+test('one-button name follows Tapo: set once, a rename in Home is kept, a rename in Tapo wins', async () => {
+  const hap = await import('@homebridge/hap-nodejs');
   const { Characteristic } = hap;
   const { ButtonAccessory } = require('../accessories/sensors');
   let saves = 0;
