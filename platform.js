@@ -1421,6 +1421,7 @@ class TapoEnergyPlatform {
       // Its persisted cumulative energy counter remains available to the account meter.
       dev.reading = null;
       this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
+      return false;
     }
   }
   async syncMatter() {
