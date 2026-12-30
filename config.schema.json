@@ -4,17 +4,472 @@
   "singular": true,
   "customUi": true,
   "headerDisplay": "Models Tapo Energy as a virtual electricity utility with a persistent electricity account, local KLAP, TPAP and AES authentication, and a Matter ElectricalMeter. No Tapo cloud required.",
+  "footerDisplay": "Docs: https://github.com/pirates-killer/homebridge-tapo-hub",
   "schema": {
     "type": "object",
-    "required": [
-      "email",
-      "password"
-    ],
     "properties": {
       "name": {
         "title": "Название платформы",
         "type": "string",
         "default": "Tapo Energy"
+      },
+      "accounts": {
+        "title": "TP-Link accounts",
+        "description": "Add every account that owns devices you use, e.g. your partner's account for devices they share with you.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Label",
+              "type": "string",
+              "placeholder": "Me"
+            },
+            "email": {
+              "title": "E-mail",
+              "type": "string",
+              "format": "email"
+            },
+            "password": {
+              "title": "Password",
+              "type": "string",
+              "x-schema-form": {
+                "type": "password"
+              }
+            }
+          },
+          "required": [
+            "email",
+            "password"
+          ]
+        }
+      },
+      "devices": {
+        "title": "Настройки отображения устройств Tapo",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "hidden": {
+              "type": "boolean",
+              "default": false
+            },
+            "matter": {
+              "title": "Show in Apple Home through Matter (plugs: power and energy; vacuums: as a vacuum)",
+              "type": "boolean",
+              "default": false
+            },
+            "keepHomeKit": {
+              "type": "boolean",
+              "default": false
+            },
+            "alarm": {
+              "title": "Hub: show its siren as a switch",
+              "type": "boolean",
+              "default": false
+            },
+            "olderLogin": {
+              "title": "Allow the older login (old firmware only)",
+              "type": "boolean",
+              "default": false
+            },
+            "led": {
+              "title": "Status LED: part of the Status Lights tile in Home",
+              "type": "boolean",
+              "default": false
+            },
+            "effects": {
+              "title": "Light effects as switches: L1 (Party), L2 (Relax) of a bulb, effect (the last one) of a light strip, or all",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "childLock": {
+              "title": "Radiator valve: Child Lock as a switch",
+              "type": "boolean",
+              "default": false
+            },
+            "boost": {
+              "title": "Radiator valve KE110: Boost as a switch",
+              "type": "boolean",
+              "default": false
+            },
+            "emptyBin": {
+              "title": "Vacuum: Empty Bin as a button",
+              "type": "boolean",
+              "default": false
+            },
+            "findMe": {
+              "title": "Vacuum: Locate as a button (it calls out)",
+              "type": "boolean",
+              "default": false
+            },
+            "doorbell": {
+              "title": "Hub: the button of its doorbell, for automations",
+              "type": "boolean",
+              "default": false
+            },
+            "garage": {
+              "title": "S110E in pulse mode: id of the door sensor, to show it as a garage door",
+              "type": "string",
+              "description": "S110E pulse mode: upstream garage sensor id; garageSensorId remains accepted for Energy Edition configurations."
+            },
+            "keys": {
+              "title": "Infrared remote (H110): keys in Home",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "publishAlarmSwitch": {
+              "title": "Публиковать дополнительный выключатель сирены H100",
+              "type": "boolean",
+              "default": false,
+              "description": "Публикует отдельный аксессуар Switch для управления той же сиреной H100 и использования в автоматизациях Apple Home. Состояние синхронизируется с карточкой сигнализации. По умолчанию выключено."
+            },
+            "garageSensorId": {
+              "type": "string",
+              "default": "",
+              "maxLength": 256
+            },
+            "entity": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "outlet",
+                "lightbulb",
+                "switch",
+                "fan",
+                "valve",
+                "motion",
+                "contact",
+                "leak",
+                "climate",
+                "presence",
+                "temperature",
+                "humidity",
+                "button",
+                "alarm"
+              ],
+              "default": "auto"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "default": [],
+        "description": "Индивидуальные настройки публикации устройств в Apple Home. Редактируются в разделе «Публикация устройств в Apple Home» интерфейса плагина."
+      },
+      "matterAllPlugs": {
+        "title": "Show the power of every energy plug in Apple Home (Matter)",
+        "type": "boolean",
+        "default": false
+      },
+      "buttons": {
+        "title": "Buttons",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "title": "Button id",
+              "type": "string"
+            },
+            "turnButtons": {
+              "title": "Show 'Turn right' / 'Turn left' as buttons in Home",
+              "type": "boolean",
+              "default": true
+            },
+            "rotate": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "title": "Change per notch (%)",
+                  "type": "number",
+                  "default": 10,
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "offAtMin": {
+                  "title": "Turning left at the minimum switches off",
+                  "type": "boolean",
+                  "default": true
+                },
+                "smooth": {
+                  "title": "Smooth (fade between steps)",
+                  "type": "boolean",
+                  "default": true
+                },
+                "target": {
+                  "type": "object",
+                  "description": "Older single-target form; still read."
+                },
+                "mode": {
+                  "title": "Turning the dial",
+                  "type": "string",
+                  "enum": [
+                    "level",
+                    "press"
+                  ],
+                  "default": "level"
+                },
+                "right": {
+                  "type": [
+                    "array",
+                    "object"
+                  ]
+                },
+                "left": {
+                  "type": [
+                    "array",
+                    "object"
+                  ]
+                },
+                "targets": {
+                  "title": "Controls (each one moves on every notch)",
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      },
+      "matterFastLane": {
+        "title": "Включить Matter Fast Lane для S200D",
+        "type": "boolean",
+        "default": false,
+        "description": "Дополнительный Matter-клиент для прямой передачи вращения диска S200D через H100. Не заменяет обычный опрос событий и не влияет на счётчик энергии."
+      },
+      "cameraAccounts": {
+        "title": "Camera Accounts",
+        "description": "Tapo app → camera → Settings → Advanced Settings → Camera Account (made by the camera's owner). Each camera is matched to the account it accepts.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Label",
+              "type": "string"
+            },
+            "username": {
+              "title": "User name",
+              "type": "string"
+            },
+            "password": {
+              "title": "Password",
+              "type": "string",
+              "x-schema-form": {
+                "type": "password"
+              }
+            }
+          },
+          "required": [
+            "username",
+            "password"
+          ]
+        }
+      },
+      "cameras": {
+        "title": "Camera settings",
+        "description": "Per camera, by MAC address.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "mac": {
+              "title": "MAC address",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "hidden": {
+              "title": "Keep out of Apple Home",
+              "type": "boolean"
+            },
+            "motion": {
+              "title": "Motion sensor",
+              "type": "boolean",
+              "default": true
+            },
+            "audio": {
+              "title": "Sound in live view",
+              "type": "boolean",
+              "default": true
+            },
+            "recording": {
+              "title": "HomeKit Secure Video",
+              "description": "Offer recording of motion events (turned on in the Home app; needs a home hub). Needs the motion sensor.",
+              "type": "boolean",
+              "default": true
+            },
+            "privacy": {
+              "title": "Privacy mode as a switch",
+              "description": "Covers the lens. Needs the TP-Link account that owns the camera, and Third-Party Compatibility on in the Tapo app.",
+              "type": "boolean",
+              "default": false
+            },
+            "light": {
+              "title": "Lamp in Home",
+              "description": "Needs the TP-Link account that owns the camera, and Third-Party Compatibility on in the Tapo app.",
+              "type": "boolean",
+              "default": false
+            },
+            "siren": {
+              "title": "Siren as a switch",
+              "description": "Needs the TP-Link account that owns the camera, and Third-Party Compatibility on in the Tapo app.",
+              "type": "boolean",
+              "default": false
+            },
+            "tracking": {
+              "title": "Auto Tracking as a switch",
+              "description": "Needs the TP-Link account that owns the camera, and Third-Party Compatibility on in the Tapo app.",
+              "type": "boolean",
+              "default": false
+            },
+            "positions": {
+              "title": "Viewpoints as buttons: their ids, or all",
+              "description": "Needs the TP-Link account that owns the camera, and Third-Party Compatibility on in the Tapo app.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "homeSettings": {
+              "title": "In the settings of the camera in the Home app: statusLight, nightVision",
+              "description": "Needs the TP-Link account that owns the camera, and Third-Party Compatibility on in the Tapo app. Needs recording.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "stream": {
+              "title": "Picture",
+              "type": "string",
+              "default": "auto",
+              "oneOf": [
+                {
+                  "title": "Automatic",
+                  "enum": [
+                    "auto"
+                  ]
+                },
+                {
+                  "title": "Always HD",
+                  "enum": [
+                    "hd"
+                  ]
+                },
+                {
+                  "title": "Always SD",
+                  "enum": [
+                    "sd"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "mac"
+          ]
+        }
+      },
+      "cameraDiscovery": {
+        "title": "Look for cameras",
+        "type": "boolean",
+        "default": true
+      },
+      "cameraMotionHoldSeconds": {
+        "title": "Camera motion: stay on at least (s)",
+        "type": "integer",
+        "default": 10,
+        "minimum": 0,
+        "maximum": 600
+      },
+      "cameraMotionRefreshMinutes": {
+        "title": "Camera motion: new subscription every (minutes)",
+        "description": "Some cameras (C200) stop sending motion without a sign. A fresh subscription now and then cures that. 0 = never.",
+        "type": "integer",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 60
+      },
+      "cameraEventLog": {
+        "title": "Log camera motion and recordings",
+        "description": "Motion, HomeKit Secure Video recordings and camera stream trouble in the log, without debug mode.",
+        "type": "boolean",
+        "default": true
+      },
+      "relayLog": {
+        "title": "Диагностика многоканальных устройств",
+        "type": "boolean",
+        "description": "Показывать в журнале обезличенные ответы и изменения реле S112 и многоканальных устройств. Имена, идентификаторы, MAC-адреса, IP-адреса и данные учётной записи скрываются. По умолчанию включено в beta."
+      },
+      "ffmpegPath": {
+        "title": "ffmpeg path",
+        "description": "Only if ffmpeg is not found automatically, e.g. /usr/local/bin/ffmpeg.",
+        "type": "string"
+      },
+      "hosts": {
+        "title": "Известные IP-адреса устройств",
+        "type": "string",
+        "description": "Необязательно. Укажите IP-адреса через запятую или с новой строки."
+      },
+      "pollSeconds": {
+        "title": "Интервал опроса остальных устройств (секунды)",
+        "type": "integer",
+        "default": 30,
+        "minimum": 10,
+        "maximum": 600,
+        "description": "Частота полной телеметрии устройств, которые не опубликованы как Matter-розетки. По умолчанию 30 секунд, как в Tapo Hub. Состояние On/Off обновляется отдельно примерно каждые 3 секунды; поиск новых устройств выполняется раз в 2 минуты."
+      },
+      "buttonPollMs": {
+        "title": "Buttons and sensors: check every (milliseconds)",
+        "type": "number",
+        "default": 400,
+        "minimum": 150,
+        "maximum": 5000
+      },
+      "discoverySeconds": {
+        "title": "Look for new or moved devices every (seconds)",
+        "type": "number",
+        "default": 120,
+        "minimum": 30
+      },
+      "sweep": {
+        "title": "Сканировать локальную сеть /24",
+        "type": "boolean",
+        "default": false,
+        "description": "Поиск устройств Tapo в локальной подсети."
+      },
+      "powerThreshold": {
+        "title": "Plug 'In Use' above (watts)",
+        "type": "number",
+        "default": 2
+      },
+      "motionClearSeconds": {
+        "title": "Motion clears after (seconds)",
+        "type": "number",
+        "default": 30
+      },
+      "homebridgeConfigPath": {
+        "title": "Homebridge config.json for dial targets (advanced)",
+        "type": "string"
       },
       "email": {
         "title": "Электронная почта учётной записи Tapo",
@@ -27,11 +482,6 @@
         "format": "password",
         "description": "Используется только для локальной аутентификации Tapo по KLAP, TPAP или AES."
       },
-      "hosts": {
-        "title": "Известные IP-адреса устройств",
-        "type": "string",
-        "description": "Необязательно. Укажите IP-адреса через запятую или с новой строки."
-      },
       "matterPollSeconds": {
         "title": "Интервал опроса Matter-розеток (секунды)",
         "type": "integer",
@@ -39,20 +489,6 @@
         "minimum": 10,
         "maximum": 600,
         "description": "Частота полной телеметрии и энергетических показаний розеток, опубликованных как Matter-аксессуары. По умолчанию 10 секунд, как в Tapo Hub."
-      },
-      "pollSeconds": {
-        "title": "Интервал опроса остальных устройств (секунды)",
-        "type": "integer",
-        "default": 30,
-        "minimum": 10,
-        "maximum": 600,
-        "description": "Частота полной телеметрии устройств, которые не опубликованы как Matter-розетки. По умолчанию 30 секунд, как в Tapo Hub. Состояние On/Off обновляется отдельно примерно каждые 3 секунды; поиск новых устройств выполняется раз в 2 минуты."
-      },
-      "matterFastLane": {
-        "title": "Включить Matter Fast Lane для S200D",
-        "type": "boolean",
-        "default": false,
-        "description": "Дополнительный Matter-клиент для прямой передачи вращения диска S200D через H100. Не заменяет обычный опрос событий и не влияет на счётчик энергии."
       },
       "matterFastLanePairingCode": {
         "title": "Одноразовый код сопряжения Matter Fast Lane",
@@ -66,17 +502,6 @@
         "default": 5560,
         "minimum": 1024,
         "maximum": 65535
-      },
-      "relayLog": {
-        "title": "Диагностика многоканальных устройств",
-        "type": "boolean",
-        "description": "Показывать в журнале обезличенные ответы и изменения реле S112 и многоканальных устройств. Имена, идентификаторы, MAC-адреса, IP-адреса и данные учётной записи скрываются. По умолчанию включено в beta."
-      },
-      "sweep": {
-        "title": "Сканировать локальную сеть /24",
-        "type": "boolean",
-        "default": false,
-        "description": "Поиск устройств Tapo в локальной подсети."
       },
       "matterEnergyMode": {
         "title": "Источник накопленной энергии в приложении «Дом»",
@@ -977,63 +1402,6 @@
           "Pacific/Wallis"
         ],
         "description": "Выберите часовой пояс IANA. Автоматический режим использует часовой пояс сервера Homebridge. Выбранная зона применяется к расчётам, таблице, графику и CSV."
-      },
-      "devices": {
-        "title": "Настройки отображения устройств Tapo",
-        "type": "array",
-        "default": [],
-        "description": "Индивидуальные настройки публикации устройств в Apple Home. Редактируются в разделе «Публикация устройств в Apple Home» интерфейса плагина.",
-        "items": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string"
-            },
-            "hidden": {
-              "type": "boolean",
-              "default": false
-            },
-            "keepHomeKit": {
-              "type": "boolean",
-              "default": false
-            },
-            "publishAlarmSwitch": {
-              "title": "Публиковать дополнительный выключатель сирены H100",
-              "type": "boolean",
-              "default": false,
-              "description": "Публикует отдельный аксессуар Switch для управления той же сиреной H100 и использования в автоматизациях Apple Home. Состояние синхронизируется с карточкой сигнализации. По умолчанию выключено."
-            },
-            "garageSensorId": {
-              "type": "string",
-              "default": "",
-              "maxLength": 256
-            },
-            "entity": {
-              "type": "string",
-              "enum": [
-                "auto",
-                "outlet",
-                "lightbulb",
-                "switch",
-                "fan",
-                "valve",
-                "motion",
-                "contact",
-                "leak",
-                "climate",
-                "presence",
-                "temperature",
-                "humidity",
-                "button",
-                "alarm"
-              ],
-              "default": "auto"
-            },
-            "name": {
-              "type": "string"
-            }
-          }
-        }
       }
     }
   }
