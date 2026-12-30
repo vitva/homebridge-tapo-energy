@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { TapoEnergyRuntime } = require('../platform.energy-base');
+const { RelayBox } = require('../lib/relays');
 
 function makeRuntime() {
   const events = new EventEmitter();
@@ -393,5 +394,60 @@ test('hidden P110M stays on the upstream scheduler and is accounted without a Ho
   assert.equal(runtime.store.counter(id).started, true, 'the real poll path updates the lifetime counter');
   assert.equal(runtime.store.rows.at(-1).id, id);
   assert.equal(runtime.store.rows.at(-1).watts, 18);
+  runtime.stop();
+});
+
+
+test('hidden S112 relay remains in the upstream RelayBox poll and Energy Edition ledger without a tile', async () => {
+  const runtime = makeRuntime();
+  const parentId = 'hidden-s112-parent';
+  const relayId = 'hidden-s112-relay';
+  runtime.overrides.set(parentId, { hidden: true });
+  runtime.devicePreferences = require('../lib/device-preferences').normalizeDevicePreferences([
+    { id: parentId, hidden: true, entity: 'none' },
+  ]);
+  const parent = {
+    id: parentId,
+    kind: 'switch',
+    name: 'Hidden S112',
+    rec: { id: parentId, model: 'S112', family: 'tapo', mac: 'AA:BB:CC:DD:EE:20' },
+    info: { device_id: parentId, nickname: 'Hidden S112', device_mode: 'switch' },
+    childCall: async (_id, requests) => requests.map(request => {
+      if (request.method === 'get_energy_usage') return {
+        method: request.method, error_code: 0,
+        result: { current_power: 9000, today_energy_mwh: 30000, month_energy_mwh: 120000 },
+      };
+      if (request.method === 'get_current_power') return {
+        method: request.method, error_code: 0, result: { current_power: 9000 },
+      };
+      if (request.method === 'get_emeter_data') return {
+        method: request.method, error_code: 0, result: { power_mw: 9000 },
+      };
+      return { method: request.method, error_code: 0, result: {} };
+    }),
+  };
+  runtime.devices.set(parentId, parent);
+  const box = new RelayBox(runtime, parent);
+  parent.relays = box;
+  const child = {
+    device_id: relayId,
+    nickname: 'Hidden relay',
+    category: 'plug.relaymodel.sub-plug',
+    device_on: true,
+    position: 1,
+  };
+  await box.build([child], JSON.stringify([[relayId, 'switch']]));
+
+  assert.equal(box.relays.has(relayId), true, 'hidden relay is retained as an energy-only channel');
+  assert.equal(runtime.handlers.has(relayId), false, 'no HomeKit handler is created');
+  assert.equal(runtime.cached.has(runtime.uuid(relayId)), false, 'no HomeKit tile is registered');
+
+  runtime.installRelayEnergyAdapter(parent);
+  assert.equal(runtime.relayDevices.has(relayId), true);
+  await box.readEnergy();
+
+  assert.equal(runtime.store.counter(relayId).started, true);
+  assert.equal(runtime.store.rows.at(-1).id, relayId);
+  assert.equal(runtime.store.rows.at(-1).watts, 9);
   runtime.stop();
 });
