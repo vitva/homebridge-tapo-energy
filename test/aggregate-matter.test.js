@@ -173,7 +173,7 @@ test('restores the account-scoped meter and unregisters legacy per-device meters
     const { platform, unregistered, updates } = ctx;
     platform.store.counter('plug-a').update({ todayWh: 1, monthWh: 10 });
     platform.configureMatterAccessory({ UUID: 'uuid:legacy-device-meter' });
-    platform.configureMatterAccessory({ UUID: `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter` });
+    platform.configureMatterAccessory({ UUID: `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`, context: { virtualMeter: true } });
     await platform.syncMatter();
     assert.equal(unregistered.length, 1);
     assert.equal(unregistered[0][2][0].UUID, 'uuid:legacy-device-meter');
@@ -348,6 +348,7 @@ test('late-discovered device contributes only consumption after its first baseli
     let monthWh = 5000;
     const dev = {
       id: 'plug-b', ip: '192.168.100.55', model: 'P110M',
+      rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:FF' },
       transport: {
         send: async ({ method }) => {
           if (method === 'get_device_info') return { error_code: 0, result: { nickname: 'Late plug' } };
@@ -359,13 +360,23 @@ test('late-discovered device contributes only consumption after its first baseli
         },
       },
     };
+    dev.request = async method => {
+      const response = await dev.transport.send({ method });
+      if (response.error_code !== 0) {
+        const error = new Error(`Tapo request failed: ${response.error_code}`);
+        error.code = response.error_code;
+        throw error;
+      }
+      return response.result;
+    };
     platform.devices.set('plug-b', dev);
-    await platform.readDevice(dev);
+    platform.attachEnergy(dev);
+    await dev.getEnergy();
     assert.equal(dev.counter.accountOffsetWh, 5000);
     const totalBefore = [...platform.store.counters.values()].reduce((sum, counter) =>
       sum + Math.max(0, counter.totalWh - counter.accountOffsetWh), 0);
     monthWh = 5010;
-    await platform.readDevice(dev);
+    await dev.getEnergy();
     const totalAfter = [...platform.store.counters.values()].reduce((sum, counter) =>
       sum + Math.max(0, counter.totalWh - counter.accountOffsetWh), 0);
     assert.equal(totalAfter - totalBefore, 10);
