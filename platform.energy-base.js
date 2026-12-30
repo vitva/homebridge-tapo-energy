@@ -1,6 +1,9 @@
 'use strict';
 
 const path = require('node:path');
+const fs = require('node:fs');
+const { METERED } = require('./lib/relays');
+const { kindOf } = require('./lib/device');
 const { TapoHubPlatform, PLUGIN, PLATFORM } = require('./platform.base');
 const { EnergyStore } = require('./lib/energy');
 const { resolveTimeZone } = require('./lib/time-zone');
@@ -40,7 +43,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
     // Keep the upstream MatterPlug cache separate from Energy Edition's
     // account-level ElectricalMeter and optional comparison ElectricalSensor.
-    this.matterRestored = new Map();
+    this.matterRestored = this.matterCached;
     this.matterRegistered = new Set();
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
@@ -55,8 +58,11 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.hubAlarmHandlers = new Map();
     this.hubAlarmSwitchHandlers = new Map();
     this.relayDevices = new Map();
+    this.homeDevices = this.devices;
+    this.hubChildren = new Map();
     this.energyWrapped = new WeakSet();
     this.historySaveTimer = null;
+    this.refreshEnergyDevices();
   }
 
   configureMatterAccessory(accessory) {
@@ -192,6 +198,514 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.store.save(true);
     super.stop();
   }
+  async updateMatterDeviceState(dev, info) {
+    // Existing Matter outlets should receive a fresh On/Off value as soon as
+    // get_device_info (or a relay inventory row) is available. Do not infer Off
+    // from a missing field, and leave the cache untouched on publication errors
+    // so the regular Matter sync can retry it.
+    if (!this.matterEnabled() || typeof info?.device_on !== 'boolean') return;
+    const preference = this.devicePreference(dev.id);
+    if (preference.hidden || !['auto', 'outlet'].includes(preference.entity) || dev.forceHomeKitFallback) return;
+    const uuid = this.matterOutletUuid(dev);
+    if (!this.matterRegistered.has(uuid)) return;
+    const on = info.device_on;
+    const previous = this.deviceMatterValues.get(uuid) || {};
+    if (previous.on === on) return;
+    try {
+      await this.api.matter.updateAccessoryState(uuid, 'onOff', { onOff: on });
+      this.deviceMatterValues.set(uuid, { ...previous, on });
+    } catch (error) {
+      this.log.debug((dev.name || dev.model || dev.id) + ': immediate Matter state update failed: ' + error.message);
+    }
+  }
+
+  matterOutletUuid(dev) {
+    const publishEnergy = this.config.publishEnergy !== false && this.config.matterEnergyMode === 'individual';
+    const mode = publishEnergy ? 'individual-energy' : 'power-only';
+    return this.api.hap.uuid.generate(`${PLUGIN}:${dev.id}:matter:OnOffOutlet:${mode}`);
+  }
+
+  async setMatterDevicePower(dev, on) {
+    await dev.setInfo({ device_on: Boolean(on) });
+    if (dev.info) dev.info.device_on = Boolean(on);
+    const uuid = this.matterOutletUuid(dev);
+    await this.api.matter.updateAccessoryState(uuid, 'onOff', { onOff: Boolean(on) });
+    const previous = this.deviceMatterValues.get(uuid) || {};
+    this.deviceMatterValues.set(uuid, { ...previous, on: Boolean(on) });
+    this.log.info(`${dev.name || dev.model || dev.id}: switched ${on ? 'on' : 'off'} through Matter.`);
+  }
+
+  async syncMatterDeviceAccessories(wanted) {
+    const matter = this.api.matter;
+    const outletType = matter?.deviceTypes?.OnOffOutlet;
+    if (!outletType) return;
+    for (const dev of [...this.devices.values(), ...this.relayDevices.values()]) {
+      if (dev.powerCapable !== true) continue;
+      const preference = this.devicePreference(dev.id);
+      if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
+      const uuid = this.matterOutletUuid(dev);
+      wanted.add(uuid);
+      const counter = this.store.counters.get(dev.id);
+      // Declare cumulative energy at commissioning, as Tapo Hub does.
+      // Matter's feature map is derived at registration; adding this attribute
+      // only after the first baseline would leave the outlet without energy.
+      const totalWh = Number.isFinite(dev.totalWh) ? dev.totalWh : counter?.totalWh;
+      const energyMwh = Math.round(Math.max(0, Number.isFinite(totalWh) ? totalWh : 0) * 1000);
+      const energy = { cumulativeEnergyImported: { energy: energyMwh } };
+      const publishOutletEnergy = this.config.publishEnergy !== false && this.config.matterEnergyMode === 'individual';
+      const on = Boolean(dev.info?.device_on);
+      const power = { activePower: Number.isFinite(dev.reading?.watts) ? Math.round(dev.reading.watts * 1000) : null };
+      const clusters = {
+        onOff: { onOff: on },
+        electricalPowerMeasurement: power,
+        ...(publishOutletEnergy ? { electricalEnergyMeasurement: energy } : {}),
+      };
+      const existing = this.matterRegistered.has(uuid);
+      const accessory = {
+        UUID: uuid,
+        displayName: preference.name || dev.name || dev.model || 'Tapo outlet',
+        deviceType: outletType,
+        manufacturer: 'TP-Link',
+        model: dev.model || 'Tapo plug',
+        serialNumber: String(dev.mac || dev.rec?.mac || dev.id).replace(/[^0-9A-Za-z]/g, '').slice(0, 32),
+        context: { deviceId: dev.id, ...(dev.parentId ? { parentId: dev.parentId } : {}), source: 'local-tapo-klap', entity: 'outlet' },
+        clusters,
+        handlers: { onOff: {
+          on: async () => this.setMatterDevicePower(dev, true),
+          off: async () => this.setMatterDevicePower(dev, false),
+        } },
+      };
+      try {
+        if (!existing) {
+          await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+          this.matterRegistered.add(uuid);
+          this.matterRestored.delete(uuid);
+          this.log.info(`Registered Tapo device in Apple Home as Matter outlet: ${accessory.displayName}`);
+        } else {
+          const previous = this.deviceMatterValues.get(uuid) || {};
+          if (previous.on !== on) await matter.updateAccessoryState(uuid, 'onOff', clusters.onOff);
+          if (previous.power !== power.activePower) await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
+          const now = Date.now();
+          // Match Tapo Hub: cumulative energy is sent at most once per minute.
+          // Keep the latest counter value pending until the next eligible update.
+          if (publishOutletEnergy && previous.energy !== energyMwh && now - (previous.energySentAt || 0) >= 60_000) {
+            await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', clusters.electricalEnergyMeasurement);
+            previous.energy = energyMwh;
+            previous.energySentAt = now;
+          }
+        }
+        if (!preference.keepHomeKit) {
+          this.unregisterHomeAccessory(dev.info?.device_id || dev.id);
+          this.homeHandlers.delete(dev.id);
+        }
+        const previous = this.deviceMatterValues.get(uuid) || {};
+        const values = { on, power: power.activePower };
+        if (publishOutletEnergy) {
+          values.energy = existing ? (previous.energy ?? energyMwh) : energyMwh;
+          values.energySentAt = existing ? (previous.energySentAt || 0) : 0;
+        }
+        this.deviceMatterValues.set(uuid, values);
+      } catch (e) {
+        this.log.warn(`${dev.name || dev.model || dev.id}: could not publish Matter outlet: ${e.message}`);
+        dev.forceHomeKitFallback = true;
+        if (dev.isRelay && dev.parent) {
+          try { await this.setupRelayBox(dev.parent, dev.parent.info, dev.parent.relayChildren); } catch (fallbackError) {
+            this.log.warn(`${dev.name || dev.model || dev.id}: HomeKit relay fallback failed: ${fallbackError.message}`);
+          }
+        } else {
+          dev.homeReady = false;
+          try { await this.setupDevice(dev, dev.info || {}); } catch (fallbackError) {
+            this.log.warn(`${dev.name || dev.model || dev.id}: HomeKit outlet fallback failed: ${fallbackError.message}`);
+          }
+        }
+      }
+    }
+  }
+
+  matterEnabled() {
+    const enabled = typeof this.api.isMatterEnabled === 'function'
+      ? this.api.isMatterEnabled()
+      : Boolean(this.api.matter);
+    return Boolean(enabled && this.api.matter);
+  }
+
+  writeDashboardSnapshot() {
+    try {
+      fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+      const devices = [...this.devices.values(), ...[...this.relayDevices.values()].filter(relay => METERED.has(relay.kind))].map(dev => ({
+        id: dev.id,
+        name: dev.name || dev.model || dev.id,
+        model: dev.model || null,
+        ip: dev.ip || null,
+        online: Boolean(dev.reading),
+        lastSeen: dev.lastSeen || null,
+        lastError: dev.lastError || null,
+        powerCapable: dev.powerCapable === true,
+        watts: Number.isFinite(dev.reading?.watts) ? dev.reading.watts : null,
+        voltage: Number.isFinite(dev.reading?.voltage) ? dev.reading.voltage : null,
+        current: Number.isFinite(dev.reading?.current) ? dev.reading.current : null,
+        todayWh: Number.isFinite(dev.reading?.todayWh) ? dev.reading.todayWh : null,
+        monthWh: Number.isFinite(dev.reading?.monthWh) ? dev.reading.monthWh : null,
+        totalWh: Number.isFinite(dev.totalWh) ? dev.totalWh : (this.store.counters.get(dev.id)?.totalWh ?? null),
+      }));
+      const counters = [...this.store.counters.values()];
+      const totalWh = counters.reduce((sum, counter) => sum + (counter.started && Number.isFinite(counter.totalWh)
+        ? Math.max(0, counter.totalWh - (Number.isFinite(counter.accountOffsetWh) ? counter.accountOffsetWh : 0)) : 0), 0);
+      const powerDevices = devices.filter(dev => dev.powerCapable);
+      const powerComplete = powerDevices.length > 0 && powerDevices.every(dev => dev.online && Number.isFinite(dev.watts));
+      const energyDevices = devices.filter(dev => this.store.counters.get(dev.id)?.started);
+      const todayComplete = energyDevices.length > 0 && energyDevices.every(dev => Number.isFinite(dev.todayWh));
+      const monthComplete = energyDevices.length > 0 && energyDevices.every(dev => Number.isFinite(dev.monthWh));
+      const todayWh = todayComplete ? energyDevices.reduce((sum, dev) => sum + dev.todayWh, 0) : null;
+      const monthWh = monthComplete ? energyDevices.reduce((sum, dev) => sum + dev.monthWh, 0) : null;
+      const snapshot = {
+        updatedAt: new Date().toISOString(),
+        timeZone: this.timeZone,
+        devices,
+        homeDevices: [...this.homeDevices.values()].filter(dev => !dev.relayBox?.size).map(dev => ({ id: dev.id, name: dev.name || dev.model || dev.id, model: dev.model || null, ip: dev.ip || null, online: Boolean(dev.lastSeen && !dev.lastError), lastError: dev.lastError || null, kind: dev.kind || kindOf(dev.rec || dev) })),
+        relayChildren: [...this.relayDevices.values()].filter(relay => METERED.has(relay.kind)).map(relay => ({ id: relay.id, name: relay.name || relay.model || relay.id, model: relay.model || null, ip: relay.ip || null, online: Boolean(relay.reading), lastError: relay.lastError || null, kind: relay.kind, powerCapable: relay.powerCapable === true, parentId: relay.parentId, parentName: relay.parent?.name || relay.parent?.model || relay.parentId, isRelayChild: true, watts: Number.isFinite(relay.reading?.watts) ? relay.reading.watts : null })),
+        hubs: [...this.hubs.values()].map(hub => ({ id: hub.id, name: hub.name || hub.model, model: hub.model, ip: hub.ip, online: !hub.lastChildrenError, lastError: hub.lastChildrenError || null })),
+        hubChildren: [...this.hubChildren.values()],
+        totals: {
+          deviceCount: devices.length,
+          onlineCount: devices.filter(dev => dev.online).length,
+          totalWh,
+          todayWh,
+          monthWh,
+          activePowerW: powerComplete ? powerDevices.reduce((sum, dev) => sum + dev.watts, 0) : null,
+          powerComplete,
+        },
+      };
+      const target = path.join(this.directory, 'dashboard.json');
+      const temporary = `${target}.tmp`;
+      fs.writeFileSync(temporary, JSON.stringify(snapshot), { mode: 0o600 });
+      fs.renameSync(temporary, target);
+    } catch (e) {
+      this.log.debug(`Could not save dashboard snapshot: ${e.message}`);
+    }
+  }
+
+  async requestMatterSync() {
+    if (this.matterSyncPromise) {
+      this.matterSyncPending = true;
+      return this.matterSyncPromise;
+    }
+    const run = async () => {
+      do {
+        this.matterSyncPending = false;
+        try {
+          await this.syncMatter();
+        } catch (error) {
+          this.log.warn(`Matter publishing: ${error.message}`);
+        }
+      } while (this.matterSyncPending && !this.stopped);
+    };
+    this.matterSyncPromise = run().finally(() => {
+      this.matterSyncPromise = null;
+      if (this.matterSyncPending && !this.stopped) void this.requestMatterSync();
+    });
+    return this.matterSyncPromise;
+  }
+
+  async syncMatter() {
+    const matter = this.api.matter;
+    if (!matter || !this.matterEnabled()) return;
+
+    const type = matter.deviceTypes?.ElectricalMeter;
+    if (!type) {
+      this.log.error('This Homebridge Matter API does not expose ElectricalMeter; the virtual energy-company meter cannot be registered.');
+      return;
+    }
+
+    // One virtual electricity account, following the same Matter model as Evergy.
+    // Individual Tapo counters remain separate in EnergyStore; only their totals
+    // are combined for the account-level meter shown in Apple Home.
+    // Match Evergy: each account owns a stable, account-scoped Matter meter identity.
+    const uuid = this.api.hap.uuid.generate(`${PLUGIN}:${this.utilityAccount.account.id}:matter:ElectricalMeter`);
+    const matterEnergyMode = this.config.matterEnergyMode === 'individual' ? 'individual' : 'account';
+    const publishEnergy = this.config.publishEnergy !== false;
+    const publishAccountEnergy = publishEnergy && matterEnergyMode === 'account';
+    const meterPublicationMode = publishAccountEnergy ? 'account-energy' : 'power-only';
+    const restoredMeter = this.matterRestored.get(uuid);
+    const previousMeterMode = this.lastMatterValues.get(uuid)?.publicationMode ||
+      restoredMeter?.context?.matterEnergyPublicationMode ||
+      (this.config.publishEnergy !== false && matterEnergyMode === 'account' ? 'account-energy' : 'legacy-unknown');
+    // Matter feature maps are fixed when an endpoint is commissioned. Recreate
+    // the same account endpoint when its cumulative-energy feature is toggled.
+    if ((this.matterRegistered.has(uuid) || restoredMeter) && previousMeterMode !== meterPublicationMode) {
+      await matter.unregisterPlatformAccessories(PLUGIN, PLATFORM, [restoredMeter || { UUID: uuid }]);
+      this.matterRestored.delete(uuid);
+      this.matterRegistered.delete(uuid);
+      this.lastMatterValues.delete(uuid);
+    }
+    const counters = [...this.store.counters.values()];
+    const hasEnergy = counters.some(counter => counter.started && Number.isFinite(counter.totalWh));
+    const totalWh = counters.reduce((sum, counter) =>
+      sum + (counter.started && Number.isFinite(counter.totalWh)
+        ? Math.max(0, counter.totalWh - (Number.isFinite(counter.accountOffsetWh) ? counter.accountOffsetWh : 0))
+        : 0), 0);
+    const observationTimes = counters
+      .filter(counter => counter.started && Number.isFinite(counter.totalWh))
+      .map(counter => Date.parse(counter.lastIntervalAt))
+      .filter(Number.isFinite);
+    // The aggregate value is only as current as its oldest contributing device.
+    const energyEndTimestamp = observationTimes.length
+      ? Math.floor(Math.min(...observationTimes) / 1000)
+      : Math.floor(Date.now() / 1000);
+    const powerDevices = [...this.devices.values(), ...this.relayDevices.values()].filter(dev => dev.powerCapable === true);
+    const liveReadings = powerDevices
+      .map(dev => dev.reading)
+      .filter(reading => reading && Number.isFinite(reading.watts) && reading.watts >= 0);
+    // Never publish a deceptively low whole-home total when a known meter is offline.
+    const powerComplete = powerDevices.length > 0 && liveReadings.length === powerDevices.length;
+    const activePowerW = liveReadings.reduce((sum, reading) => sum + reading.watts, 0);
+    const publishPower = this.config.publishPower !== false;
+    const canPublishPower = publishPower && powerComplete;
+    const canPublishAccountEnergy = publishAccountEnergy && hasEnergy;
+
+    const hasExistingMeter = this.matterRestored.has(uuid) || this.matterRegistered.has(uuid);
+    const keepPowerMeter = publishPower && (powerDevices.length > 0 || hasExistingMeter);
+    // Like Evergy, never create an energy meter with a null initial cumulative
+    // reading. Some Matter controllers do not discover the energy measurement
+    // when it is null at commissioning. If a previously registered meter loses
+    // its local baseline temporarily, preserve its last energy value instead.
+    // Do not commission a new ElectricalMeter before its cumulative-energy
+    // attribute exists. Evergy likewise waits for a real account read. A
+    // restored meter with no local baseline is retained untouched until data
+    // becomes available, rather than being re-registered with a partial shape.
+    const shouldPublishMeter = canPublishAccountEnergy || (!publishAccountEnergy && keepPowerMeter) ||
+      (this.matterRegistered.has(uuid) && (publishAccountEnergy || publishPower));
+    const preserveRestoredMeter = this.matterRestored.has(uuid) && hasExistingMeter &&
+      publishAccountEnergy && !canPublishAccountEnergy;
+    const wanted = new Set();
+    if (preserveRestoredMeter) wanted.add(uuid);
+    if (shouldPublishMeter) {
+      wanted.add(uuid);
+      const energy = {
+        cumulativeEnergyImported: {
+          energy: Math.round(totalWh * 1000),
+          endTimestamp: energyEndTimestamp,
+        },
+      };
+      // Match Evergy's ElectricalMeter feature declaration: only activePower
+      // is advertised. Voltage/current are per-circuit values and are not
+      // meaningful for this aggregate account meter.
+      const power = {
+        activePower: canPublishPower ? Math.round(activePowerW * 1000) : null,
+      };
+      const clusters = {
+        // ElectricalMeter requires both measurement clusters. When energy
+        // publication is disabled, keep the mandatory EEM cluster present
+        // but do not supply a cumulative reading or send energy updates.
+        electricalEnergyMeasurement: canPublishAccountEnergy ? energy : {},
+        electricalPowerMeasurement: power,
+      };
+
+      if (!this.matterRegistered.has(uuid)) {
+        const accessory = {
+          UUID: uuid,
+          displayName: this.meterIdentity.displayName,
+          deviceType: type,
+          manufacturer: this.meterIdentity.manufacturer,
+          model: this.meterIdentity.model,
+          serialNumber: this.meterIdentity.serialNumber,
+          context: {
+            virtualMeter: true,
+            source: 'local-tapo-klap',
+            utility: { id: this.utilityAccount.utility.id, name: this.utilityAccount.utility.name },
+            electricityAccount: {
+              id: this.utilityAccount.account.id,
+              number: this.utilityAccount.account.number,
+              label: this.utilityAccount.account.label,
+              type: this.utilityAccount.account.type,
+              status: this.utilityAccount.account.status,
+              createdAt: this.utilityAccount.account.createdAt,
+              authentication: this.utilityAccount.account.authentication,
+            },
+            matterEnergyPublicationMode: meterPublicationMode,
+            electricityMeter: {
+              id: this.utilityAccount.meter.id,
+              accountId: this.utilityAccount.meter.accountId,
+              type: this.utilityAccount.meter.type,
+              status: this.utilityAccount.meter.status,
+              serialNumber: this.utilityAccount.meter.serialNumber,
+            },
+          },
+          clusters,
+        };
+        await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+        this.matterRegistered.add(uuid);
+        if (this.matterRestored.has(uuid)) {
+          this.matterRestored.delete(uuid);
+          if (canPublishAccountEnergy) {
+            await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
+            this.lastMatterValues.set(uuid, { energy: energy.cumulativeEnergyImported.energy, endTimestamp: energy.cumulativeEnergyImported.endTimestamp, power: power.activePower, publicationMode: meterPublicationMode });
+          } else {
+            this.lastMatterValues.set(uuid, { energy: null, power: power.activePower, publicationMode: meterPublicationMode });
+          }
+          await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
+        } else {
+          this.lastMatterValues.set(uuid, {
+            energy: canPublishAccountEnergy ? energy.cumulativeEnergyImported.energy : null,
+            endTimestamp: canPublishAccountEnergy ? energy.cumulativeEnergyImported.endTimestamp : null,
+            power: power.activePower,
+            publicationMode: meterPublicationMode,
+          });
+          this.log.info(`Registered virtual Matter electricity account: ${accessory.displayName}`);
+        }
+      } else {
+        // Avoid emitting duplicate cumulative-energy events when the value is
+        // unchanged. Power updates are likewise sent only when their value changes.
+        const previous = this.lastMatterValues.get(uuid) || {};
+        // Evergy refreshes the full energy measurement on every successful read.
+        // Suppress duplicate reports only when BOTH the value and observation
+        // timestamp are unchanged. A newer endTimestamp is meaningful even if
+        // the cumulative total did not move during this polling interval.
+        if (canPublishAccountEnergy && (
+          previous.energy !== energy.cumulativeEnergyImported.energy ||
+          previous.endTimestamp !== energy.cumulativeEnergyImported.endTimestamp
+        )) {
+          await matter.updateAccessoryState(uuid, 'electricalEnergyMeasurement', energy);
+        }
+        if (previous.power !== power.activePower) {
+          await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
+        }
+        this.lastMatterValues.set(uuid, {
+          energy: canPublishAccountEnergy ? energy.cumulativeEnergyImported.energy : previous.energy ?? null,
+          endTimestamp: canPublishAccountEnergy ? energy.cumulativeEnergyImported.endTimestamp : previous.endTimestamp ?? null,
+          power: power.activePower,
+          publicationMode: meterPublicationMode,
+        });
+      }
+    }
+
+    // Optional side-by-side experiment: publish the same aggregate readings
+    // as an ElectricalSensor with its own stable UUID. This is deliberately
+    // separate from the production ElectricalMeter so Apple Home can compare
+    // the two Matter device types without changing the existing meter.
+    const sensorUuid = this.api.hap.uuid.generate(`${PLUGIN}:electric-account:matter:ElectricalSensor:test:${meterPublicationMode}`);
+    const sensorType = matter.deviceTypes?.ElectricalSensor;
+    const hasExistingSensor = this.matterRestored.has(sensorUuid) || this.matterRegistered.has(sensorUuid);
+    // This comparison accessory is enabled by default for the beta experiment.
+    // Explicit false disables it. Keep it registered while either energy or
+    // power publication is enabled, even if its first energy baseline is not
+    // ready yet; the power cluster can be commissioned independently.
+    const sensorTestEnabled = this.config.publishElectricalSensorTest === true;
+    const shouldPublishSensor = sensorTestEnabled &&
+      ((publishAccountEnergy && hasEnergy) || keepPowerMeter ||
+        (hasExistingSensor && (publishAccountEnergy || publishPower)));
+
+    if (sensorTestEnabled && !sensorType) {
+      this.log.warn('ElectricalSensor test is enabled, but this Homebridge Matter API does not expose ElectricalSensor.');
+    } else if (sensorTestEnabled && !shouldPublishSensor) {
+      this.log.info('ElectricalSensor test is enabled, but no energy or power publication is enabled; accessory registration is skipped.');
+    } else if (shouldPublishSensor) {
+      wanted.add(sensorUuid);
+      const energyValue = canPublishAccountEnergy ? Math.round(totalWh * 1000) : null;
+      const sensorEnergy = {
+        cumulativeEnergyImported: {
+          energy: energyValue,
+          endTimestamp: energyEndTimestamp,
+        },
+      };
+      const sensorPower = {
+        activePower: canPublishPower ? Math.round(activePowerW * 1000) : null,
+      };
+      const sensorClusters = {
+        electricalEnergyMeasurement: canPublishAccountEnergy ? sensorEnergy : {},
+        electricalPowerMeasurement: sensorPower,
+      };
+
+      if (!this.matterRegistered.has(sensorUuid)) {
+        const accessory = {
+          UUID: sensorUuid,
+          displayName: `${this.config.meterName || 'Electricity'} (ElectricalSensor test)`,
+          deviceType: sensorType,
+          manufacturer: this.config.companyName || 'Tapo Energy',
+          model: 'ElectricalSensor comparison test',
+          serialNumber: 'TAPO-ENERGY-SENSOR-TEST',
+          context: { virtualMeter: true, experimental: true, source: 'local-tapo-klap', matterEnergyPublicationMode: meterPublicationMode },
+          clusters: sensorClusters,
+        };
+        await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+        this.matterRegistered.add(sensorUuid);
+        if (this.matterRestored.has(sensorUuid)) {
+          this.matterRestored.delete(sensorUuid);
+          if (canPublishAccountEnergy) {
+            await matter.updateAccessoryState(sensorUuid, 'electricalEnergyMeasurement', sensorEnergy);
+          }
+          await matter.updateAccessoryState(sensorUuid, 'electricalPowerMeasurement', sensorPower);
+        } else {
+          this.log.info(`Registered experimental Matter ElectricalSensor comparison accessory: ${accessory.displayName}; energy baseline: ${canPublishAccountEnergy ? 'available' : 'waiting'}, power: ${canPublishPower ? 'available' : 'waiting'}`);
+        }
+      } else {
+        if (canPublishAccountEnergy) {
+          await matter.updateAccessoryState(sensorUuid, 'electricalEnergyMeasurement', sensorEnergy);
+        }
+        await matter.updateAccessoryState(sensorUuid, 'electricalPowerMeasurement', sensorPower);
+      }
+    }
+
+    // Individual Tapo outlets are separate Matter accessories. Their state and
+    // publication preferences never alter the account-level ElectricalMeter.
+    await this.syncMatterDeviceAccessories(wanted);
+
+    // Remove legacy per-device Matter meters from earlier versions. Their
+    // individual readings and historical counters remain stored locally.
+    for (const [restoredUuid, accessory] of this.matterRestored) {
+      if (!wanted.has(restoredUuid)) {
+        await matter.unregisterPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
+        this.matterRestored.delete(restoredUuid);
+      }
+    }
+    for (const registeredUuid of [...this.matterRegistered]) {
+      if (!wanted.has(registeredUuid)) {
+        await matter.unregisterPlatformAccessories(PLUGIN, PLATFORM, [{ UUID: registeredUuid }]);
+        this.matterRegistered.delete(registeredUuid);
+      }
+    }
+  }
+  refreshEnergyDevices() {
+    this.relayDevices.clear();
+    for (const parent of this.devices.values()) {
+      if (parent.kind === 'hub') this.hubs.set(parent.id, parent);
+      for (const relay of parent.relays?.relays?.values?.() || []) {
+        relay.parentId = parent.id;
+        relay.isRelay = true;
+        relay.model = relay.rec?.model || parent.rec?.model;
+        relay.mac = parent.rec?.mac;
+        relay.name = relay.info?.nickname || parent.info?.nickname || relay.model || relay.id;
+        this.attachEnergy(relay);
+        this.relayDevices.set(relay.id, relay);
+      }
+    }
+  }
+
+  unregisterHomeAccessory(deviceId) {
+    this.unregister(this.uuid(deviceId), 'is now in Apple Home through Matter: removed its HomeKit copy');
+  }
+
+  removeStaleMatter() {
+    // Energy Edition's Matter reconciler owns both restored and live outlets
+    // plus the account meter; do not let the upstream per-plug cleanup race it.
+  }
+
+  async setupMatterPlug() {
+    // The Energy Edition reconciler publishes its own OnOffOutlet endpoints
+    // with the configured power/energy feature map.
+    return false;
+  }
+
+  async poll(dev) {
+    await super.poll(dev);
+    if (dev.info) await this.updateMatterDeviceState(dev, dev.info);
+    for (const relay of dev.relays?.relays?.values?.() || []) {
+      await this.updateMatterDeviceState(relay, relay.info);
+    }
+    this.refreshEnergyDevices();
+    this.writeDashboardSnapshot();
+  }
+
 }
 
 module.exports = { TapoEnergyRuntime, PLUGIN, PLATFORM, configuredAccounts };
