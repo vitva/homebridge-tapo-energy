@@ -544,6 +544,38 @@ test('Fast Lane does not restore routes when a hub is decommissioned during setu
   assert.equal(reconnectListener, undefined);
 });
 
+test('Fast Lane clears a startup error after a hub reconnect is successfully reconciled', async t => {
+  const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-recover-error-'));
+  t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
+  const lane = new FastLane({ storageDir, log: { debug() {}, info() {}, warn() {} } });
+  let listener;
+  const hub = {
+    state: { commissioning: { peerAddress: { nodeId: 123 } } },
+    lifecycle: {
+      isConnected: true,
+      isSeeded: true,
+      connectionStateChanged: {
+        on: callback => { listener = callback; },
+        off() {},
+      },
+    },
+  };
+  lane.node = { peers: { commissioned: [hub] } };
+  lane.status.state = 'error';
+  lane.status.error = 'initial hub setup failed';
+  lane.setupHubInternal = async () => {};
+
+  lane.watchHub(hub);
+  listener();
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(lane.status.state, 'running');
+  assert.equal(lane.status.error, null);
+  assert.equal(lane.isBound('AABBCC'), false, 'no button is reported bound until reconciliation creates a route');
+  await lane.stop();
+});
+
+
 test('Fast Lane watches hub reconnects and coalesces concurrent reconciliation', async t => {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-fastlane-reconnect-'));
   t.after(() => fs.rmSync(storageDir, { recursive: true, force: true }));
