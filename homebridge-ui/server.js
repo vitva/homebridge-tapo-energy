@@ -104,8 +104,4 @@ class TapoEnergyUiServer extends TapoHubUiServer {
     }
   }
 
-  new TapoEnergyUiServer();
-})().catch(error => {
-  process.stderr.write('Tapo Energy UI server failed: ' + error.message + '\n');
-  process.exitCode = 1;
-});
+new TapoEnergyUiServer();
