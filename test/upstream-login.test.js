@@ -124,6 +124,32 @@ test('login method: a device found with a login we don\'t know becomes usable wh
   });
 });
 
+test('a rediscovered device at a new IP drops its old KLAP session and reconnects', async () => {
+  const first = await new TapoSim({ ...ME, nickname: 'Old address', host: '127.0.0.1' }).start();
+  const second = await new TapoSim({ ...ME, nickname: 'New address', host: '127.0.0.2' }).start();
+  try {
+    const dev = createDevice({
+      id: 'D1', ip: '127.0.0.1', port: first.port,
+      protocol: 'klap', model: 'P110', type: 'SMART.TAPOPLUG',
+    }, { accounts: [ME] });
+
+    assert.equal((await dev.getInfo()).nickname, 'Old address');
+    const transport = dev.transport;
+    const oldSession = transport.session;
+    assert.ok(oldSession);
+
+    dev.update({ ...dev.rec, ip: '127.0.0.2', port: second.port });
+
+    assert.strictEqual(dev.transport, transport, 'same login protocol reuses its transport');
+    assert.equal(transport.session, null, 'changing the host invalidates the session');
+    assert.equal((await dev.getInfo()).nickname, 'New address');
+    assert.notStrictEqual(transport.session, oldSession);
+  } finally {
+    await Promise.all([first.stop(), second.stop()]);
+  }
+});
+
+
 test('reasons: each device that can\'t be used gets the advice that helps', () => {
   const why = (r) => unsupportedReason(tapo(r));
   // as an H200 really answers (python-kasa issues 1410, 1647)
