@@ -919,19 +919,16 @@ class TapoEnergyPlatform {
       const kind = kindOf({ model: child.model, category: child.category, type: child.type });
       return ['contact', 'leak', 'climate', 'presence', 'motion'].includes(kind);
     });
+    // Tapo Hub keeps child accessories registered when a child is temporarily
+    // removed from the hub. Mark them unreachable and stop only their event stream;
+    // if the same child is paired again, reuse its HomeKit identity and handler.
+    for (const handler of hub.childHandlers || []) {
+      if (handler.childId && !present.has(handler.childId)) handler.setReachable(false);
+    }
     for (const childId of [...watcher.children.keys()]) {
-      if (present.has(childId)) continue;
-      if (children.complete === false) {
-        this.homeHandlers.get(childId)?.setReachable(false);
-        continue;
-      }
+      if (present.has(childId) || children.complete === false) continue;
       watcher.unwatch(childId);
-      for (const [serial, handler] of this.fastLaneHandlers) {
-        if (handler.childId === childId) this.fastLaneHandlers.delete(serial);
-      }
-      this.homeHandlers.get(childId)?.stop?.();
-      this.homeHandlers.delete(childId);
-      this.unregisterHomeAccessory(childId);
+      this.homeHandlers.get(childId)?.setReachable(false);
     }
     const Categories = this.api.hap.Categories;
     for (const child of children) {
@@ -956,9 +953,11 @@ class TapoEnergyPlatform {
       }
       const existing = this.homeHandlers.get(child.device_id);
       if (existing) {
-        // H100 children are buttons/sensors, not relay channels. Sensor adapters
-        // invalidate missing readings themselves; only an explicit offline
-        // status should mark the shared accessory unreachable here.
+        // Re-pairing a child with the same id reuses its accessory and resumes
+        // trigger-log delivery without replaying the old cursor.
+        if (['button', 'motion', 'contact', 'leak', 'presence'].includes(kind)) watcher.watch(child.device_id, kind);
+        // H100 child readings are refreshed from the inventory; missing values
+        // are invalidated by the adapter, while offline status marks it unreachable.
         existing.setReachable(child.status !== 'offline');
         existing.updateChild(child);
         continue;
@@ -990,9 +989,10 @@ class TapoEnergyPlatform {
       hub.childHandlers.push(handler);
       if (['button', 'motion', 'contact', 'leak', 'presence'].includes(kind)) watcher.watch(child.device_id, kind);
     }
-    hub.childHandlers = children.complete === false
-      ? [...new Set([...(hub.childHandlers || []), ...children.map(child => this.homeHandlers.get(child.device_id)).filter(Boolean)])]
-      : children.map(child => this.homeHandlers.get(child.device_id)).filter(Boolean);
+    hub.childHandlers = [...new Set([
+      ...(hub.childHandlers || []).filter(handler => !this.devicePreference(handler.childId).hidden),
+      ...children.map(child => this.homeHandlers.get(child.device_id)).filter(Boolean),
+    ])];
     hub.homeReady = true;
     if (watcher.children.size) {
       if (!this.hubWatchers.has(hub.id)) {
