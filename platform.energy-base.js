@@ -2,7 +2,6 @@
 
 const path = require('node:path');
 const fs = require('node:fs');
-const { METERED } = require('./lib/relays');
 const { kindOf } = require('./lib/device');
 const { HubAlarmAccessory, HubAlarmSwitchAccessory } = require('./accessories/hub-devices');
 const { TapoHubPlatform, PLUGIN, PLATFORM } = require('./platform.base');
@@ -99,7 +98,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     const hidden = this.devicePreference(dev.id).hidden ||
       (dev.parent && this.devicePreference(dev.parent.id).hidden);
     if (!hidden) return false;
-    return METERED.has(dev.kind) || ['plug', 'switch', 'kasa-plug'].includes(dev.kind);
+    return ['plug', 'switch', 'kasa-plug'].includes(dev.kind);
   }
 
   /** Individual outlet publication is an Energy Edition mode; account mode uses one aggregate meter. */
