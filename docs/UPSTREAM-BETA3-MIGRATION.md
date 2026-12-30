@@ -26,17 +26,17 @@ No energy-accounting algorithm or on-disk format is to be changed merely to make
 | Area | beta.3 reference | Energy Edition before migration | Status |
 |---|---|---|---|
 | UDP discovery, keyed probe, owner extraction, Kasa probe | `lib/discovery.js` | Reduced Tapo-only discovery | Ported; CI verification pending |
-| Device model, Kasa/Tapo/camera-hub dispatch, account ownership | `lib/device.js` | `lib/home-device.js` + `lib/hub-client.js` | Upstream module imported; platform integration pending |
-| Per-device lifecycle, schedule/retry/away/recovery, rediscovery | `platform.js` | Custom scheduler and monolithic poll path | Not yet at parity |
-| RelayBox discovery/layout/accessory lifecycle | `lib/relays.js` | Partial Relay class + custom platform relay path | Not yet at parity |
+| Device model, Kasa/Tapo/camera-hub dispatch, account ownership | `lib/device.js` | `lib/home-device.js` + `lib/hub-client.js` | Upstream model imported; Energy adapter now wraps its device reads; entrypoint switch pending |
+| Per-device lifecycle, schedule/retry/away/recovery, rediscovery | `platform.js` | Custom scheduler and monolithic poll path | Full beta.3 platform copied to `platform.base.js`; Energy adapter in `platform.energy-base.js`; not yet active through `index.js` |
+| RelayBox discovery/layout/accessory lifecycle | `lib/relays.js` | Partial Relay class + custom platform relay path | Full beta.3 RelayBox in `lib/relay-box.js`; Energy sampling and state-first hook attached |
 | H100 trigger-log watcher | `lib/hubwatch.js` | Similar watcher plus stop/unwatch/race fixes | Preserve fixes; complete source comparison pending |
 | KLAP authentication, retries, session handling | `lib/transport/klap.js` | Priority queue and login-candidate extensions | Merge upstream behavior with Energy Edition queue |
 | TPAP/AES/XOR transports | `lib/transport/{tpap,aes,xor}.js` | TPAP/AES, no XOR | XOR imported; remaining comparison pending |
-| Base, plug, bulb, fan, garage, sensor accessories | `accessories/*.js` | Modified versions | File-by-file reconciliation pending |
+| Base, plug, bulb, fan, garage, sensor accessories | `accessories/*.js` | Modified versions | Upstream common accessories retained; Energy Edition state/battery/sensor safety fixes preserved; bulb rollback restored |
 | Lock, vacuum, camera, status lights, extras, Matter accessories | upstream accessory modules | Not present | Upstream modules imported; platform/UI wiring pending |
 | HomeKit remote, rotation, Matter arbiter, protection/settings/migration | upstream `lib/*.js` | Not present | Upstream modules imported; integration pending |
-| Plugin UI and configuration schema | upstream `homebridge-ui/`, `config.schema.json` | Energy Edition UI/schema | Full settings merge pending |
-| Test coverage | upstream `test/*.test.js` | Energy Edition tests | Upstream baseline tests and simulator coverage pending |
+| Plugin UI and configuration schema | upstream `homebridge-ui/`, `config.schema.json` | Energy Edition UI/schema | Upstream settings UI/backend merged with separate Energy dashboard page; schema includes both config families |
+| Test coverage | upstream `test/*.test.js` | Energy Edition tests | Beta.3 logic/protocol/login/relay/settings/Matter/lights/extras/camera/status tests and simulators imported; CI reconciliation in progress |
 
 ## Migration rules
 
@@ -50,8 +50,8 @@ No energy-accounting algorithm or on-disk format is to be changed merely to make
 
 ## Current migration checkpoint
 
-The discovery implementation has been replaced with the pinned beta.3 implementation and the Energy Edition's `isTapoHub()` filter has been retained. The upstream XOR helper required by discovery has been imported.
+The discovery implementation now uses the pinned beta.3 source with the Energy Edition Tapo filter retained. The upstream device model, camera transports/managers, Matter helpers, settings/rotation/protection helpers, RelayBox and accessory modules are imported. The beta.3 platform is copied to `platform.base.js`; `platform.energy-base.js` is an adapter that attaches local KLAP energy sampling, accounting, dashboard and Matter ElectricalMeter behavior to the upstream per-device and relay polling hooks.
 
-The upstream device model, Matter helpers, settings/rotation/protection helpers, camera modules and accessory modules have been copied into this branch as source material. They are not yet all wired into the Energy Edition platform. Copying a module is not counted as feature parity until its runtime path and tests are integrated.
+The UI now contains the upstream settings/discovery/camera interface and a separate preserved Energy Edition history dashboard. The configuration schema combines both sets of settings. Upstream regression tests and simulators are being added alongside Energy Edition tests.
 
-The next major step is to make the upstream device model and lifecycle the actual runtime foundation, then attach the Energy Edition energy adapter to the upstream per-device and relay polling paths.
+**Important:** `index.js` still points at the previous Energy Edition platform. The new adapter is not yet the active plugin runtime. Do not call the migration complete until the adapter has been exercised against the complete upstream test suite, the entrypoint has been switched, Energy Edition tests pass, and CI is green.
