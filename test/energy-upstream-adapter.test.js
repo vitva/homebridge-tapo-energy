@@ -619,3 +619,71 @@ test('hidden metered relay is accounted through the complete upstream parent pol
     runtime.stop();
   }
 });
+
+
+test('hidden metered relay retries after a temporary child transport failure', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-s112-parent-retry';
+  let reads = 0;
+  const parent = {
+    id,
+    kind: 'plug',
+    model: 'S112',
+    rec: { id, model: 'S112', family: 'tapo', mac: 'AA:BB:CC:DD:EE:FF' },
+    info: { nickname: 'Hidden S112', device_on: true, device_mode: 'switch' },
+    ready: true,
+    away: false,
+    refused: false,
+    lastInfo: Date.now(),
+    getInfo: async () => ({ nickname: 'Hidden S112', device_on: true, device_mode: 'switch' }),
+    getChildren: async () => [{
+      device_id: 'hidden-s112-relay-retry',
+      category: 'plug.relaymodel.sub-plug',
+      device_on: true,
+      nickname: 'Hidden channel',
+      position: 1,
+    }],
+    childCall: async (_childId, requests) => {
+      reads += 1;
+      if (reads === 1) {
+        const error = new Error('temporary child LAN timeout');
+        error.code = 'ETIMEDOUT';
+        throw error;
+      }
+      return requests.map(request => {
+        if (request.method === 'get_energy_usage') {
+          return { method: request.method, error_code: 0, result: { current_power: 5100, today_energy_mwh: 7000, month_energy_mwh: 19000 } };
+        }
+        if (request.method === 'get_current_power') return { method: request.method, error_code: 0, result: { current_power: 5100 } };
+        if (request.method === 'get_emeter_data') return { method: request.method, error_code: 0, result: { power_mw: 5100 } };
+        return { method: request.method, error_code: -1002 };
+      });
+    },
+  };
+  runtime.overrides.set(id, { hidden: true });
+  runtime.devicePreference = deviceId => ({ hidden: deviceId === id });
+  runtime.schedule = () => {};
+  runtime.explain = () => {};
+  runtime.writeDashboardSnapshot = () => {};
+  parent.relays = new RelayBox(runtime, parent);
+  runtime.devices.set(id, parent);
+  runtime.installRelayEnergyAdapter(parent);
+
+  try {
+    await parent.relays.poll();
+    const relay = parent.relays.relays.get('hidden-s112-relay-retry');
+    assert.ok(relay);
+    assert.equal(relay.energyCapable, undefined,
+      'a temporary child transport error does not mark the relay as non-metering');
+    assert.equal(runtime.store.counter(relay.id).started, false);
+
+    relay.lastEnergy = 0;
+    await parent.relays.poll();
+    assert.equal(relay.energyCapable, true);
+    assert.equal(runtime.store.counter(relay.id).started, true,
+      'the next ordinary RelayBox poll records energy after recovery');
+    assert.equal(runtime.store.counter(relay.id).totalWh, 19);
+  } finally {
+    runtime.stop();
+  }
+});
