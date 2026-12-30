@@ -789,3 +789,35 @@ test('hidden non-metered relay is retained and accounted when its telemetry prov
     runtime.stop();
   }
 });
+
+
+test('hidden device stops its loop after a definitive no-energy response', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-non-metered-sensor';
+  runtime.overrides.set(id, { hidden: true });
+  runtime.devicePreferences = require('../lib/device-preferences').normalizeDevicePreferences([
+    { id, hidden: true, entity: 'none' },
+  ]);
+  const scheduled = [];
+  runtime.schedule = (dev, delay) => scheduled.push({ id: dev.id, delay });
+  const dev = {
+    id,
+    kind: 'bulb',
+    rec: { id, model: 'L930', family: 'tapo' },
+    ready: true,
+    getInfo: async () => ({ device_id: id, device_on: true }),
+    getEnergy: async () => ({ watts: null, todayWh: null, monthWh: null }),
+    request: async () => ({}),
+  };
+  runtime.devices.set(id, dev);
+  runtime.attachEnergy(dev);
+
+  try {
+    await runtime.poll(dev);
+    assert.equal(dev.energyCapable, false);
+    assert.deepEqual(scheduled, [],
+      'a hidden non-metered device is not left on a pointless state-poll loop');
+  } finally {
+    runtime.stop();
+  }
+});
