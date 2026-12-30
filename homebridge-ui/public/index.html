@@ -53,6 +53,19 @@
     </div>
     <div class="small text-muted mt-2">История и статистика собираются локально. Публикация Matter и сопряжение с Apple Дом на сбор данных не влияют.</div>
 
+    <hr class="my-4">
+    <h5>Публикация устройств в Apple Home</h5>
+    <p class="text-muted small">Выберите тип отображения и видимость устройств в Apple Home. Скрытие не останавливает опрос и не удаляет статистику.</p>
+    <div id="device-publication-status" class="small text-muted mb-2">Загрузка списка устройств…</div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Устройство</th><th>Сущность</th><th class="text-end">Показывать</th><th class="text-end">Выключатель сирены</th><th class="text-end">Оставить также HomeKit</th><th>Датчик двери для гаража</th></tr></thead>
+        <tbody id="device-publication-list"></tbody>
+      </table>
+    </div>
+    <button id="save-device-publication" class="btn btn-primary btn-sm" type="button" disabled>Сохранить отображение устройств</button>
+
+
   <hr class="my-4">
   <h5>Данные плагина</h5>
   <p class="text-muted small">Данные хранятся отдельно от кода плагина в каталоге Homebridge. История и кэш можно очистить, но накопленное значение Matter-счётчика сохраняется: сброс до нуля нарушил бы монотонность уже зарегистрированного счётчика.</p>
@@ -118,6 +131,33 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
+
+/* Compact device publication controls without reducing touch target size. */
+#device-publication-list td{padding:.35rem .5rem;vertical-align:middle}
+#device-publication-list td:first-child{min-width:0;width:58%}
+#device-publication-list td:first-child>div:first-child{font-weight:500;line-height:1.2}
+#device-publication-list td:first-child .small{font-size:.76rem;line-height:1.2;margin-top:.12rem}
+#device-publication-list .form-select{min-height:30px;padding:.2rem 1.8rem .2rem .5rem;font-size:.82rem}
+#device-publication-list .form-check-input{width:1.1rem;height:1.1rem;margin:0}
+#device-publication-list td:nth-child(4){width:1%;white-space:nowrap;padding-inline:.65rem}
+#device-publication-list td:nth-child(6){min-width:170px}
+#device-publication-list tr+tr{border-top-color:var(--bs-border-color-translucent,var(--bs-border-color))}
+#device-publication-status{margin-bottom:.35rem!important}
+#save-device-publication{margin-top:.15rem}
+#plugin-settings .pt-3{padding-top:.65rem!important}
+#plugin-settings hr{margin-block:.85rem!important}
+#plugin-settings h5{margin-bottom:.35rem}
+#plugin-settings p.text-muted{margin-bottom:.55rem}
+#plugin-settings .table-responsive{margin-bottom:.35rem}
+#plugin-settings .table>:not(caption)>*>*{padding:.3rem .45rem}
+@media(max-width:520px){
+  #device-publication-list td:first-child{width:auto}
+  #device-publication-list td:nth-child(2){width:42%}
+  #device-publication-list .form-select{min-width:0!important;max-width:145px}
+  #device-publication-list td:nth-child(4){padding-inline:.4rem}
+  #device-publication-list td:nth-child(6){min-width:135px}
+}
+
 </style>
 
 <script src="csv-download.js"></script>
@@ -158,13 +198,26 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   });
 
 
+  UI_TEXT.en['Оставить также HomeKit'] = 'Also keep HomeKit accessory';
+  UI_TEXT.de['Оставить также HomeKit'] = 'HomeKit-Zubehör zusätzlich behalten';
+  UI_TEXT.en['реле'] = 'relay';
+  UI_TEXT.de['реле'] = 'Relais';
+  UI_TEXT.en['Датчик двери для гаража'] = 'Garage door sensor';
+  UI_TEXT.de['Датчик двери для гаража'] = 'Garagentürsensor';
+  UI_TEXT.en['Не использовать'] = 'Not used';
+  UI_TEXT.de['Не использовать'] = 'Nicht verwenden';
+  UI_TEXT.en['Сохранённый датчик'] = 'Saved sensor';
+  UI_TEXT.de['Сохранённый датчик'] = 'Gespeicherter Sensor';
+
   Object.assign(UI_TEXT.en, {
+    'Переключатель сирены':'Siren switch','Охранная система':'Security system','Сирена H100':'H100 siren',
     '24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 6 месяцев — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.':'24 hours and 7 days show hourly usage; 30, 60 and 90 days show daily usage; 6 months show weekly usage; 1 year shows monthly usage. On phones, scroll the chart horizontally.',
-    'Название платформы':'Platform name','Электронная почта учётной записи Tapo':'Tapo account email','Адрес электронной почты, используемый в приложении Tapo.':'Email address used in the Tapo app.','Пароль учётной записи Tapo':'Tapo account password','Используется только для локальной аутентификации KLAP.':'Used only for local KLAP authentication.','Известные IP-адреса устройств':'Known device IP addresses','Необязательно. Укажите IP-адреса через запятую или с новой строки.':'Optional. Enter IP addresses separated by commas or new lines.','Интервал опроса (секунды)':'Polling interval (seconds)','Частота получения показаний от устройств Tapo.':'How often readings are collected from Tapo devices.','Сканировать локальную сеть /24':'Scan local /24 network','Поиск устройств Tapo в локальной подсети.':'Search for Tapo devices on the local subnet.','Публиковать текущую мощность в приложении «Дом»':'Publish current power to Apple Home','Публиковать сумму текущих показаний мощности совместимых устройств Tapo.':'Publish the sum of current power readings from compatible Tapo devices.','Публиковать накопленную энергию в приложении «Дом»':'Publish accumulated energy to Apple Home','Экспериментально: публиковать дополнительный датчик ElectricalSensor':'Experimental: publish an additional ElectricalSensor','Название виртуальной энергокомпании':'Virtual energy company name','Название виртуального электросчётчика':'Virtual electricity meter name','Название учётной записи электроэнергии':'Electricity account name','Часовой пояс учёта и графика':'Accounting and chart time zone','Автоматически · часовой пояс сервера Homebridge':'Automatic · Homebridge server time zone'
+    'Название платформы':'Platform name','Электронная почта учётной записи Tapo':'Tapo account email','Адрес электронной почты, используемый в приложении Tapo.':'Email address used in the Tapo app.','Пароль учётной записи Tapo':'Tapo account password','Используется только для локальной аутентификации KLAP.':'Used only for local KLAP, TPAP or AES authentication.','Известные IP-адреса устройств':'Known device IP addresses','Необязательно. Укажите IP-адреса через запятую или с новой строки.':'Optional. Enter IP addresses separated by commas or new lines.','Интервал опроса (секунды)':'Polling interval (seconds)','Частота получения показаний от устройств Tapo.':'How often readings are collected from Tapo devices.','Сканировать локальную сеть /24':'Scan local /24 network','Поиск устройств Tapo в локальной подсети.':'Search for Tapo devices on the local subnet.','Публиковать текущую мощность в приложении «Дом»':'Publish current power to Apple Home','Публиковать сумму текущих показаний мощности совместимых устройств Tapo.':'Publish the sum of current power readings from compatible Tapo devices.','Публиковать накопленную энергию в приложении «Дом»':'Publish accumulated energy to Apple Home','Экспериментально: публиковать дополнительный датчик ElectricalSensor':'Experimental: publish an additional ElectricalSensor','Название виртуальной энергокомпании':'Virtual energy company name','Название виртуального электросчётчика':'Virtual electricity meter name','Название учётной записи электроэнергии':'Electricity account name','Часовой пояс учёта и графика':'Accounting and chart time zone','Автоматически · часовой пояс сервера Homebridge':'Automatic · Homebridge server time zone'
   });
   Object.assign(UI_TEXT.de, {
+    'Переключатель сирены':'Sirenen-Schalter','Охранная система':'Sicherheitsanlage','Сирена H100':'H100-Sirene',
     '24 часа и 7 дней — почасовое потребление; 30, 60 и 90 дней — по дням; 6 месяцев — по неделям; 1 год — по месяцам. На телефоне график можно прокручивать по горизонтали.':'24 Stunden und 7 Tage zeigen den stündlichen Verbrauch; 30, 60 und 90 Tage den täglichen Verbrauch; 6 Monate den wöchentlichen Verbrauch; 1 Jahr den monatlichen Verbrauch. Auf dem Smartphone kann das Diagramm horizontal gescrollt werden.',
-    'Название платформы':'Plattformname','Электронная почта учётной записи Tapo':'E-Mail des Tapo-Kontos','Адрес электронной почты, используемый в приложении Tapo.':'E-Mail-Adresse, die in der Tapo-App verwendet wird.','Пароль учётной записи Tapo':'Passwort des Tapo-Kontos','Используется только для локальной аутентификации KLAP.':'Wird nur für die lokale KLAP-Authentifizierung verwendet.','Известные IP-адреса устройств':'Bekannte Geräte-IP-Adressen','Необязательно. Укажите IP-адреса через запятую или с новой строки.':'Optional. IP-Adressen durch Kommas oder Zeilenumbrüche trennen.','Интервал опроса (секунды)':'Abfrageintervall (Sekunden)','Частота получения показаний от устройств Tapo.':'Wie oft Messwerte von Tapo-Geräten abgerufen werden.','Сканировать локальную сеть /24':'Lokales /24-Netzwerk scannen','Поиск устройств Tapo в локальной подсети.':'Tapo-Geräte im lokalen Subnetz suchen.','Публиковать текущую мощность в приложении «Дом»':'Aktuelle Leistung in Apple Home veröffentlichen','Публиковать накопленную энергию в приложении «Дом»':'Gesammelte Energie in Apple Home veröffentlichen','Название виртуальной энергокомпании':'Name des virtuellen Energieversorgers','Название виртуального электросчётчика':'Name des virtuellen Stromzählers','Название учётной записи электроэнергии':'Name des Stromkontos','Часовой пояс учёта и графика':'Zeitzone für Erfassung und Diagramm','Автоматически · часовой пояс сервера Homebridge':'Automatisch · Zeitzone des Homebridge-Servers'
+    'Название платформы':'Plattformname','Электронная почта учётной записи Tapo':'E-Mail des Tapo-Kontos','Адрес электронной почты, используемый в приложении Tapo.':'E-Mail-Adresse, die in der Tapo-App verwendet wird.','Пароль учётной записи Tapo':'Passwort des Tapo-Kontos','Используется только для локальной аутентификации KLAP.':'Wird nur für die lokale KLAP-, TPAP- oder AES-Authentifizierung verwendet.','Известные IP-адреса устройств':'Bekannte Geräte-IP-Adressen','Необязательно. Укажите IP-адреса через запятую или с новой строки.':'Optional. IP-Adressen durch Kommas oder Zeilenumbrüche trennen.','Интервал опроса (секунды)':'Abfrageintervall (Sekunden)','Частота получения показаний от устройств Tapo.':'Wie oft Messwerte von Tapo-Geräten abgerufen werden.','Сканировать локальную сеть /24':'Lokales /24-Netzwerk scannen','Поиск устройств Tapo в локальной подсети.':'Tapo-Geräte im lokalen Subnetz suchen.','Публиковать текущую мощность в приложении «Дом»':'Aktuelle Leistung in Apple Home veröffentlichen','Публиковать накопленную энергию в приложении «Дом»':'Gesammelte Energie in Apple Home veröffentlichen','Название виртуальной энергокомпании':'Name des virtuellen Energieversorgers','Название виртуального электросчётчика':'Name des virtuellen Stromzählers','Название учётной записи электроэнергии':'Name des Stromkontos','Часовой пояс учёта и графика':'Zeitzone für Erfassung und Diagramm','Автоматически · часовой пояс сервера Homebridge':'Automatisch · Zeitzone des Homebridge-Servers'
   });
 
 
@@ -545,10 +598,204 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       (atLatest ? ' · ' + tr('последние данные') : ' · ' + tr('прокрутите для продолжения'));
   }
 
+  let devicePublicationConfig = null;
+  let latestDashboardDevices = [];
+
+  async function loadDevicePublicationConfig() {
+    const blocks = await homebridge.getPluginConfig();
+    const schema = await homebridge.getPluginConfigSchema();
+    const alias = schema?.pluginAlias || 'TapoEnergy';
+    let index = blocks.findIndex(block => block && block.platform === alias);
+    if (index < 0 && blocks.length) index = 0;
+    const original = index >= 0 ? { ...blocks[index] } : { platform: alias };
+    return { blocks, index, original, alias };
+  }
+
+  function renderDevicePublication(devices, hubChildren = [], relayChildren = [], hubs = []) {
+    latestDashboardDevices = [...(Array.isArray(devices) ? devices : []), ...(Array.isArray(hubChildren) ? hubChildren.map(child => ({ ...child, isHubChild: true })) : []), ...(Array.isArray(relayChildren) ? relayChildren.map(child => ({ ...child, isRelayChild: true })) : []), ...(Array.isArray(hubs) ? hubs.map(hub => ({ ...hub, kind: 'hub', isHub: true })) : [])];
+    const host = $('device-publication-list');
+    const status = $('device-publication-status');
+    const save = $('save-device-publication');
+    host.replaceChildren();
+    if (!devicePublicationConfig) {
+      status.textContent = 'Не удалось загрузить конфигурацию устройств.';
+      save.disabled = true;
+      return;
+    }
+    const preferences = new Map((devicePublicationConfig.original.devices || [])
+      .filter(item => item && typeof item.id === 'string')
+      .map(item => [item.id, item]));
+    if (!latestDashboardDevices.length) {
+      status.textContent = 'Устройства ещё не обнаружены. Список появится после первого успешного поиска.';
+      save.disabled = true;
+      return;
+    }
+    let publishable = 0;
+    for (const dev of latestDashboardDevices) {
+      const pref = preferences.get(dev.id) || {};
+      const row = document.createElement('tr');
+      const name = document.createElement('td');
+      const title = document.createElement('div');
+      title.textContent = dev.name || dev.model || dev.id;
+      const sub = document.createElement('div');
+      sub.className = 'small text-muted';
+      sub.textContent = (dev.model || 'Tapo') + (dev.isHub ? ' · сирена H100' : (dev.isHubChild ? ' · устройство H100' : (dev.isRelayChild ? ' · ' + tr('реле') + ' ' + (dev.parentName || '') : (dev.online ? ' · в сети' : ' · нет связи'))));
+      name.append(title, sub);
+      const entityCell = document.createElement('td');
+      const entity = document.createElement('select');
+      entity.className = 'form-select form-select-sm';
+      entity.style.minWidth = '130px';
+      const entityOptions = {
+        plug: [['outlet', 'Розетка'], ['switch', 'Переключатель'], ['fan', 'Вентилятор'], ['valve', 'Кран']],
+        bulb: [['lightbulb', 'Лампочка'], ['switch', 'Переключатель'], ['fan', 'Вентилятор'], ['valve', 'Кран']],
+        switch: [['outlet', 'Розетка'], ['switch', 'Переключатель'], ['fan', 'Вентилятор'], ['valve', 'Кран']],
+        button: [['button', 'Кнопка']],
+        motion: [['motion', 'Датчик движения']],
+        contact: [['contact', 'Датчик открытия']],
+        leak: [['leak', 'Датчик протечки']],
+        climate: [['climate', 'Температура и влажность']],
+        presence: [['presence', 'Датчик присутствия']],
+        hub: [['switch', 'Переключатель сирены'], ['alarm', 'Охранная система']],
+      };
+      const supported = dev.powerCapable === true || Boolean(entityOptions[dev.kind]);
+      const options = [['auto', 'Автоматически'], ...(entityOptions[dev.kind] || (dev.powerCapable ? entityOptions.plug : []))];
+      const selectedEntity = options.some(([value]) => value === pref.entity) ? pref.entity : 'auto';
+      for (const [value, label] of options) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = tr(label);
+        entity.append(option);
+      }
+      entity.value = selectedEntity;
+      entity.disabled = !supported;
+      entityCell.append(entity);
+      const visibleCell = document.createElement('td');
+      visibleCell.className = 'text-end';
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.className = 'form-check-input';
+      toggle.checked = pref.hidden !== true;
+      toggle.disabled = false;
+      toggle.setAttribute('aria-label', 'Показывать ' + (dev.name || dev.model || dev.id) + ' в Apple Home');
+      visibleCell.append(toggle);
+      if (supported) publishable++;
+      else {
+        const note = document.createElement('span');
+        note.className = 'small text-muted';
+        note.textContent = 'Для этой модели пока нет адаптера Apple Home';
+        visibleCell.append(note);
+      }
+      const sirenSwitchCell = document.createElement('td');
+      sirenSwitchCell.className = 'text-end';
+      let publishAlarmSwitch = null;
+      if (dev.isHub) {
+        publishAlarmSwitch = document.createElement('input');
+        publishAlarmSwitch.type = 'checkbox';
+        publishAlarmSwitch.className = 'form-check-input';
+        publishAlarmSwitch.checked = pref.publishAlarmSwitch === true;
+        publishAlarmSwitch.disabled = selectedEntity !== 'alarm';
+        publishAlarmSwitch.setAttribute('aria-label', 'Публиковать дополнительный выключатель сирены для ' + (dev.name || dev.id));
+        sirenSwitchCell.append(publishAlarmSwitch);
+      } else {
+        sirenSwitchCell.textContent = '—';
+        sirenSwitchCell.className += ' text-muted';
+      }
+      entity.addEventListener('change', () => {
+        if (publishAlarmSwitch) publishAlarmSwitch.disabled = entity.value !== 'alarm';
+      });
+      const keepCell = document.createElement('td');
+      keepCell.className = 'text-end';
+      let keepHomeKit = null;
+      if (dev.powerCapable === true) {
+        keepHomeKit = document.createElement('input');
+        keepHomeKit.type = 'checkbox';
+        keepHomeKit.className = 'form-check-input';
+        keepHomeKit.checked = pref.keepHomeKit === true;
+        keepHomeKit.setAttribute('aria-label', tr('Оставить также HomeKit') + ': ' + (dev.name || dev.id));
+        keepCell.append(keepHomeKit);
+      } else {
+        keepCell.textContent = '—';
+        keepCell.className += ' text-muted';
+      }
+      const garageCell = document.createElement('td');
+      let garageSensor = null;
+      if (/^S110E/i.test(dev.model || '')) {
+        garageSensor = document.createElement('select');
+        garageSensor.className = 'form-select form-select-sm';
+        garageSensor.style.minWidth = '160px';
+        const sensors = latestDashboardDevices.filter(item => item.isHubChild && item.kind === 'contact');
+        const choices = [['', 'Не использовать']];
+        for (const sensor of sensors) choices.push([sensor.id, (sensor.name || sensor.id) + ' · ' + (sensor.hubName || 'H100')]);
+        if (pref.garageSensorId && !choices.some(choice => choice[0] === pref.garageSensorId)) {
+          choices.push([pref.garageSensorId, 'Сохранённый датчик (' + pref.garageSensorId + ')']);
+        }
+        for (const [value, label] of choices) {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = label;
+          garageSensor.append(option);
+        }
+        garageSensor.value = pref.garageSensorId || '';
+        garageSensor.disabled = sensors.length === 0 && !pref.garageSensorId;
+      } else {
+        garageCell.textContent = '—';
+        garageCell.className = 'text-muted';
+      }
+      if (garageSensor) garageCell.append(garageSensor);
+      row.append(name, entityCell, visibleCell, sirenSwitchCell, keepCell, garageCell);
+      row.dataset.deviceId = dev.id;
+      row._tapoControls = { entity, toggle, keepHomeKit, garageSensor, publishAlarmSwitch, supported };
+      host.append(row);
+    }
+    status.textContent = 'Совместимых устройств для публикации: ' + publishable + '. Скрытые устройства продолжают участвовать в учёте энергии.';
+    save.disabled = latestDashboardDevices.length === 0;
+  }
+
+  async function saveDevicePublication() {
+    const button = $('save-device-publication');
+    button.disabled = true;
+    try {
+      const current = await loadDevicePublicationConfig();
+      const existing = new Map((current.original.devices || [])
+        .filter(item => item && typeof item.id === 'string')
+        .map(item => [item.id, { ...item }]));
+      for (const row of $('device-publication-list').querySelectorAll('tr[data-device-id]')) {
+        const id = row.dataset.deviceId;
+        const controls = row._tapoControls;
+        if (!controls) continue;
+        const item = existing.get(id) || { id };
+        item.hidden = !controls.toggle.checked;
+        if (controls.supported) item.entity = controls.entity.value;
+        if (controls.keepHomeKit) item.keepHomeKit = controls.keepHomeKit.checked;
+        if (controls.publishAlarmSwitch) item.publishAlarmSwitch = controls.publishAlarmSwitch.checked;
+        if (controls.garageSensor) item.garageSensorId = controls.garageSensor.value;
+        existing.set(id, item);
+      }
+      const updated = { ...current.original, platform: current.original.platform || current.alias, devices: [...existing.values()] };
+      const nextBlocks = [...current.blocks];
+      if (current.index >= 0) nextBlocks[current.index] = updated;
+      else nextBlocks.push(updated);
+      await homebridge.updatePluginConfig(nextBlocks);
+      await homebridge.savePluginConfig();
+      devicePublicationConfig = { ...current, original: updated, blocks: nextBlocks };
+      homebridge.toast.success('Настройки отображения устройств сохранены. Для применения может потребоваться перезапуск Homebridge.');
+      statusText('Настройки сохранены. Перезапустите Homebridge, чтобы применить изменения.');
+    } catch (error) {
+      homebridge.toast.error('Не удалось сохранить отображение устройств: ' + error.message);
+    } finally {
+      button.disabled = false;
+    }
+    function statusText(value) { $('device-publication-status').textContent = value; }
+  }
+
   async function refreshDashboard(loadHistory = false) {
     try {
       const data = await homebridge.request('/dashboard');
       renderDashboard(data);
+      if (!devicePublicationConfig) {
+        try { devicePublicationConfig = await loadDevicePublicationConfig(); } catch {}
+      }
+      renderDevicePublication(data.homeDevices || data.devices || [], data.hubChildren || [], data.relayChildren || [], data.hubs || []);
       if (loadHistory) await refreshHistory(true);
     } catch (error) {
       message('Не удалось получить статистику: ' + error.message, 'danger');
@@ -729,7 +976,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       form.className = 'vstack gap-3';
 
       for (const [key, definition] of Object.entries(properties)) {
-        if (key === '_bridge') continue;
+        if (key === '_bridge' || key === 'devices') continue;
         const group = document.createElement('div');
         group.className = definition.type === 'boolean' ? 'form-check' : 'mb-1';
         const label = document.createElement('label');
@@ -831,6 +1078,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   $('clear-history').addEventListener('click', clearHistory);
   $('delete-all-data').addEventListener('click', deleteAllData);
   $('keep-data').addEventListener('click', keepData);
+  $('save-device-publication').addEventListener('click', saveDevicePublication);
 
 
   homebridge.addEventListener('ready', async () => {

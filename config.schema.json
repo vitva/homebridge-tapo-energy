@@ -3,7 +3,7 @@
   "pluginType": "platform",
   "singular": true,
   "customUi": true,
-  "headerDisplay": "Models Tapo Energy as a virtual electricity utility with a persistent electricity account, local KLAP authentication, and a Matter ElectricalMeter. No Tapo cloud required.",
+  "headerDisplay": "Models Tapo Energy as a virtual electricity utility with a persistent electricity account, local KLAP, TPAP and AES authentication, and a Matter ElectricalMeter. No Tapo cloud required.",
   "schema": {
     "type": "object",
     "required": [
@@ -25,26 +25,72 @@
         "title": "Пароль учётной записи Tapo",
         "type": "string",
         "format": "password",
-        "description": "Используется только для локальной аутентификации KLAP."
+        "description": "Используется только для локальной аутентификации Tapo по KLAP, TPAP или AES."
       },
       "hosts": {
         "title": "Известные IP-адреса устройств",
         "type": "string",
         "description": "Необязательно. Укажите IP-адреса через запятую или с новой строки."
       },
+      "matterPollSeconds": {
+        "title": "Интервал опроса Matter-розеток (секунды)",
+        "type": "integer",
+        "default": 10,
+        "minimum": 10,
+        "maximum": 600,
+        "description": "Частота полной телеметрии и энергетических показаний розеток, опубликованных как Matter-аксессуары. По умолчанию 10 секунд, как в Tapo Hub."
+      },
       "pollSeconds": {
-        "title": "Интервал опроса (секунды)",
+        "title": "Интервал опроса остальных устройств (секунды)",
         "type": "integer",
         "default": 30,
         "minimum": 10,
         "maximum": 600,
-        "description": "Частота получения показаний от устройств Tapo."
+        "description": "Частота полной телеметрии устройств, которые не опубликованы как Matter-розетки. По умолчанию 30 секунд, как в Tapo Hub. Состояние On/Off обновляется отдельно примерно каждые 3 секунды; поиск новых устройств выполняется раз в 2 минуты."
+      },
+      "matterFastLane": {
+        "title": "Включить Matter Fast Lane для S200D",
+        "type": "boolean",
+        "default": false,
+        "description": "Дополнительный Matter-клиент для прямой передачи вращения диска S200D через H100. Не заменяет обычный опрос событий и не влияет на счётчик энергии."
+      },
+      "matterFastLanePairingCode": {
+        "title": "Одноразовый код сопряжения Matter Fast Lane",
+        "type": "string",
+        "format": "password",
+        "description": "Необязательно. Код H100, созданный в режиме сопряжения Matter. Используется один раз при запуске; после успешного сопряжения удалите его из настройки."
+      },
+      "matterFastLanePort": {
+        "title": "UDP-порт Matter Fast Lane",
+        "type": "integer",
+        "default": 5560,
+        "minimum": 1024,
+        "maximum": 65535
+      },
+      "relayLog": {
+        "title": "Диагностика многоканальных устройств",
+        "type": "boolean",
+        "description": "Показывать в журнале обезличенные ответы и изменения реле S112 и многоканальных устройств. Имена, идентификаторы, MAC-адреса, IP-адреса и данные учётной записи скрываются. По умолчанию включено в beta."
       },
       "sweep": {
         "title": "Сканировать локальную сеть /24",
         "type": "boolean",
         "default": false,
         "description": "Поиск устройств Tapo в локальной подсети."
+      },
+      "matterEnergyMode": {
+        "title": "Источник накопленной энергии в приложении «Дом»",
+        "type": "string",
+        "enum": [
+          "account",
+          "individual"
+        ],
+        "enumNames": [
+          "Общий Electrical Meter",
+          "Индивидуальные розетки"
+        ],
+        "default": "account",
+        "description": "Выберите единственное место публикации накопленной энергии. В режиме общего счётчика показания публикует только ElectricalMeter; в режиме индивидуальных розеток — только соответствующие Matter-розетки. Текущая мощность и управление розетками доступны в обоих режимах. Изменение режима требует перезапуска Homebridge."
       },
       "publishPower": {
         "title": "Публиковать текущую мощность в приложении «Дом»",
@@ -56,7 +102,7 @@
         "title": "Публиковать накопленную энергию в приложении «Дом»",
         "type": "boolean",
         "default": true,
-        "description": "Публиковать сумму сохранённых накопительных счётчиков всех устройств Tapo. Если параметр отключён, обязательный кластер измерения энергии Matter ElectricalMeter сохраняется, но плагин не передаёт и не обновляет накопительные показания."
+        "description": "Главный выключатель публикации накопленной энергии в выбранном выше режиме. Если отключён, накопленные показания не публикуются ни общим счётчиком, ни индивидуальными розетками."
       },
       "publishElectricalSensorTest": {
         "title": "Экспериментально: публиковать дополнительный датчик ElectricalSensor",
@@ -68,7 +114,7 @@
         "title": "Название виртуальной энергокомпании",
         "type": "string",
         "default": "Tapo Energy",
-        "description": "Название виртуальной энергокомпании Tapo Energy, отображаемое в приложении «Дом». Это только название; показания поступают исключительно от локальных устройств Tapo по KLAP."
+        "description": "Название виртуальной энергокомпании Tapo Energy, отображаемое в приложении «Дом». Это только название; показания поступают исключительно от локальных устройств Tapo по KLAP, TPAP или AES."
       },
       "meterName": {
         "title": "Название виртуального электросчётчика",
@@ -931,6 +977,63 @@
           "Pacific/Wallis"
         ],
         "description": "Выберите часовой пояс IANA. Автоматический режим использует часовой пояс сервера Homebridge. Выбранная зона применяется к расчётам, таблице, графику и CSV."
+      },
+      "devices": {
+        "title": "Настройки отображения устройств Tapo",
+        "type": "array",
+        "default": [],
+        "description": "Индивидуальные настройки публикации устройств в Apple Home. Редактируются в разделе «Публикация устройств в Apple Home» интерфейса плагина.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "hidden": {
+              "type": "boolean",
+              "default": false
+            },
+            "keepHomeKit": {
+              "type": "boolean",
+              "default": false
+            },
+            "publishAlarmSwitch": {
+              "title": "Публиковать дополнительный выключатель сирены H100",
+              "type": "boolean",
+              "default": false,
+              "description": "Публикует отдельный аксессуар Switch для управления той же сиреной H100 и использования в автоматизациях Apple Home. Состояние синхронизируется с карточкой сигнализации. По умолчанию выключено."
+            },
+            "garageSensorId": {
+              "type": "string",
+              "default": "",
+              "maxLength": 256
+            },
+            "entity": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "outlet",
+                "lightbulb",
+                "switch",
+                "fan",
+                "valve",
+                "motion",
+                "contact",
+                "leak",
+                "climate",
+                "presence",
+                "temperature",
+                "humidity",
+                "button",
+                "alarm"
+              ],
+              "default": "auto"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   }

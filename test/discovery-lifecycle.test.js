@@ -13,7 +13,8 @@ function makePlatform() {
   const api = { user: { storagePath: () => directory }, on: events.on.bind(events) };
   const log = { error(){}, warn(){}, info(){}, debug(){} };
   const platform = new TapoEnergyPlatform(log, { email: 'test@example.invalid', password: 'test' }, api);
-  platform.readDevice = async dev => {
+  platform.readDevice = async (dev, options = {}) => {
+    if (options.stateOnly) return;
     dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
     dev.counter = platform.store.counter(dev.id);
     dev.totalWh = dev.counter.update(dev.reading);
@@ -59,11 +60,13 @@ test('rediscovery updates a device IP without creating a duplicate; temporary ab
   original.transport.setHost = host => { hostUpdate = host; };
 
   discovered = [];
+  platform.lastDiscoveryAt = 0; // force a discovery round; normal telemetry cycles do not rescan the LAN
   await platform.poll();
   assert.equal(platform.devices.size, 1);
   assert.equal(platform.store.counter('device-001').totalWh, 20);
 
   discovered = [device('192.168.1.35')];
+  platform.lastDiscoveryAt = 0;
   await platform.poll();
   assert.equal(platform.devices.size, 1);
   assert.equal(platform.devices.get('device-001'), original);
@@ -89,7 +92,8 @@ test('excludes Tapo hubs from discovery, cached devices and polling', async t =>
   const plug = device('192.168.1.20');
   platform.discover = async () => [hub, plug];
   const polled = [];
-  platform.readDevice = async dev => {
+  platform.readDevice = async (dev, options = {}) => {
+    if (options.stateOnly) return;
     polled.push(dev.id);
     dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
     dev.counter = platform.store.counter(dev.id);

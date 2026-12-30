@@ -1,6 +1,14 @@
 # Tapo Energy — Local Edition
 
-A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.**
+A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP, TPAP or legacy AES securePassthrough and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.** KLAP is used when Third-Party Compatibility is enabled; newer TPAP or legacy AES securePassthrough authentication is supported on compatible firmware when it is disabled.
+
+## Individual Matter outlet parity with Tapo Hub
+
+Power-capable Tapo plugs published individually use Matter `OnOffOutlet` with `onOff` and `electricalPowerMeasurement.activePower` (mW). The `matterEnergyMode` setting selects the only Matter source of cumulative energy: `account` (default) publishes it on the aggregate `ElectricalMeter`, while `individual` publishes each plug's `electricalEnergyMeasurement.cumulativeEnergyImported` (mWh) and leaves the aggregate meter's cumulative value unpublished. The existing `publishEnergy` option is a master switch for the selected source. Individual outlet energy features are declared at commissioning, using the saved per-device counter (zero until a first baseline is available); reports are limited to one per minute, matching Tapo Hub. Switching modes retires and re-registers the individual Matter outlet endpoint so its feature map matches the selected mode. This changes only Matter publication; local counters, account offsets, interval ledger, CSV archive, charts and exports remain unchanged.
+
+## Beta 0.1.10-beta.102 — selectable Matter energy source
+
+Adds the `matterEnergyMode` setting: `account` (default) publishes cumulative energy only on the aggregate ElectricalMeter, while `individual` publishes it only on individual Matter outlets. The existing `publishEnergy` option is the master switch. Live power and on/off control remain available in both modes. Matter endpoints are re-commissioned when the selected feature set changes; local counters, offsets, archive, charts and exports are not reset.
 
 ## Beta 0.1.10-beta.100 — account-scoped Matter identity
 
@@ -22,22 +30,35 @@ Fixes a JavaScript variable collision that prevented the dashboard statistics re
 
 Tapo H100/H200 hubs and devices identified by Tapo as hubs are excluded during UDP discovery. Previously cached hubs are removed from the device registry before polling, so the plugin no longer attempts energy requests against devices that do not provide energy telemetry. Supported plugs, cumulative counters, Matter meter identity, history and chart behavior are unchanged.
 
+## Polling cadence
+
+- HomeKit on/off and accessory state refresh: every 3 seconds.
+- Matter outlet full telemetry and energy sampling: every 10 seconds by default (configurable with `matterPollSeconds`).
+- Other device telemetry: every 30 seconds by default (configurable with `pollSeconds`).
+- The scheduler ticks at the faster configured cadence; each device is sampled only when its own deadline is due.
+- UDP device discovery: every 2 minutes, independently of telemetry sampling.
+- H100 child-device reconciliation: every 60 seconds.
+- Cumulative Matter energy reports remain rate-limited to at most once per minute; the local energy counters and hourly archive continue to be maintained independently of Matter publication.
+
 ## What it does
 
 - Discovers supported Tapo energy devices on the LAN using UDP discovery (or probes configured IP addresses). Tapo H100/H200 hubs and other devices identified as hubs are filtered out before KLAP polling because they do not provide energy measurements.
-- Repeats UDP broadcast discovery on every polling cycle and probes configured plus previously known IP addresses. Newly found KLAP devices are added by stable Tapo device ID to the shared device registry and persisted in `devices.json`; rediscovery updates a changed IP instead of creating a duplicate. Temporary absence does not delete the device's cumulative energy counter.
+- Repeats UDP discovery every two minutes and probes configured plus previously known IP addresses. Telemetry polling continues every 10 seconds by default between discovery rounds. Newly found KLAP devices are added by stable Tapo device ID to the shared device registry and persisted in `devices.json`; rediscovery updates a changed IP instead of creating a duplicate. Temporary absence does not delete the device's cumulative energy counter.
 - Newly discovered devices with valid energy telemetry are added to the local ledger. Once the account meter has been initialized, a newly added device's historical month-to-date baseline is excluded from the aggregate Matter total; only consumption measured after its first successful sample contributes. This prevents a false upward jump when adding devices.
 - Authenticates locally using the configured Tapo account credentials; there is no cloud login or cloud API.
+- Publishes supported Tapo devices separately from the virtual energy meter. Direct plugs/outlets, switches, and bulbs use HomeKit accessories; H100 child S200 buttons and T100 motion sensors are exposed through the hub's local child-control and trigger-log API. Supported power-capable plugs can instead use an individual Matter outlet with on/off and electrical measurements, while the installation-wide ElectricalMeter remains separate.
+- The custom UI lists discovered devices and H100 children and stores per-device visibility and entity choice. Available representations depend on the detected model: outlet, switch, fan, valve, lightbulb, button, or motion sensor. Unsupported devices can be hidden, but are not given fabricated controls. Configuration changes require a Homebridge restart to take effect.
+- HomeKit state refresh is independent of energy sampling. Device visibility and entity choices do not stop local polling or delete per-device counters, hourly intervals, CSV history, or aggregate energy totals. H100 children are reconciled as the hub's child list changes.
 - Calls `get_device_info` and `get_energy_usage`, validating the KLAP response envelope and reading its `result`. It separately attempts `get_emeter_data` for live voltage/current; devices that do not support this method continue using the existing energy path.
 - Models the installation as a virtual utility → residential electricity account → electricity meter, then publishes one aggregate Matter `ElectricalMeter` for that account. The experimental `ElectricalSensor` comparison is disabled by default and can only be enabled explicitly with `publishElectricalSensorTest: true`.
-- Aggregates instantaneous active power and persistent cumulative energy across Tapo devices. Individual per-device readings and counters remain stored locally; separate Matter accessories are not published by default.
+- Aggregates instantaneous active power and persistent cumulative energy across Tapo devices. Individual per-device readings and counters remain stored locally; individual Matter outlet publication follows the selected `matterEnergyMode`; cumulative energy is published in only one selected location.
 - Live account power is published only when every previously power-capable device is currently responding. If a known meter is offline, active power is reported as unavailable rather than presenting an incomplete sum. The stored cumulative energy remains available.
 - Live power and cumulative energy measurements are published to Matter only when their values change, avoiding duplicate cumulative-energy events on every polling cycle. The cumulative energy value remains monotonic; its `endTimestamp` is derived from the oldest latest observation among contributing devices, so it does not claim the aggregate is newer than its stalest input. Per-device deltas are also retained in a 400-day hourly interval ledger in `energy.json`; individual KLAP polls within an hour are merged into one interval bucket. The Matter stack handles subscription reporting.
 - Does not sum voltage or current into the account meter because those are per-circuit values, not additive quantities.
 - Matches the Evergy meter's published measurement shape: `electricalPowerMeasurement.activePower` and `electricalEnergyMeasurement.cumulativeEnergyImported`. Aggregate active power is converted to Matter mW and cumulative energy from Wh to Matter mWh. Voltage/current remain in per-device local readings and history; they are not declared on the aggregate Matter meter because they are not additive.
 - Stores per-sample power, voltage, current, Tapo daily/monthly counters and cumulative Wh in an append-only CSV archive; the JSON state file preserves per-device monotonic counters and the latest 5,000 samples. If CSV writing is interrupted, the interval ledger can reconstruct missing hourly cumulative checkpoints for the full annual chart window. Existing seven-column CSV files are upgraded in place with an empty `current_a` field for older rows.
 - Saves persistent cumulative counters and CSV reading history in Homebridge's `persist/tapo-energy/` directory. The virtual account and meter registry is stored separately in `persist/tapo-energy/utility-account.json` with restrictive file permissions; it contains only generated identifiers, utility ID and creation time, never Tapo credentials.
-- `publishPower` and `publishEnergy` affect the virtual account meter in Apple Home only; collection and per-device history continue.
+- `publishPower` controls account-level live power. `publishEnergy` is the master switch for cumulative energy, and `matterEnergyMode` selects whether that value is published by the account-level ElectricalMeter or by individual Matter outlets; local collection and per-device history continue in either mode.
 - Legacy per-device Matter meters from earlier plugin builds are unregistered when the aggregate account meter is synchronized; stored device counters and CSV history are preserved.
 
 
@@ -77,12 +98,12 @@ This is the **Local Edition** of Tapo Energy. It is a separate package from the 
 npm install -g homebridge-tapo-energy
 ```
 
-**Latest beta:** [Tapo Energy Local Edition 0.1.10-beta.100](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
+**Latest published beta:** [Tapo Energy Local Edition 0.1.10-beta.103](https://www.npmjs.com/package/homebridge-tapo-energy?activeTab=versions).
 
 For a locally transferred npm tarball:
 
 ```sh
-npm install -g ./homebridge-tapo-energy-0.1.10-beta.100.tgz
+npm install -g ./homebridge-tapo-energy-0.1.10-beta.102.tgz
 ```
 
 Requires Homebridge 2.5+ with Matter enabled on the bridge.
