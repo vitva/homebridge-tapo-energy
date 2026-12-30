@@ -18,7 +18,15 @@ const { BaseAccessory } = require('./accessories/base');
 const { PlugAccessory } = require('./accessories/plug');
 const { BulbAccessory } = require('./accessories/bulb');
 const { ButtonAccessory, MotionAccessory } = require('./accessories/sensors');
-const { HUB_DEVICES, HubAlarmAccessory } = require('./accessories/hub-devices-base');
+const { HUB_DEVICES: UPSTREAM_HUB_DEVICES, HubAlarmAccessory } = require('./accessories/hub-devices-base');
+const { ContactAccessory, LeakAccessory, ClimateAccessory, PresenceAccessory } = require('./accessories/hub-devices');
+const HUB_DEVICES = {
+  ...UPSTREAM_HUB_DEVICES,
+  contact: [ContactAccessory, 'SENSOR'],
+  leak: [LeakAccessory, 'SENSOR'],
+  climate: [ClimateAccessory, 'SENSOR'],
+  presence: [PresenceAccessory, 'SENSOR'],
+};
 const { LockAccessory } = require('./accessories/lock');
 const { VacuumAccessory, ChimeAccessory } = require('./accessories/vacuum');
 const { StatusLights } = require('./accessories/status-lights');
