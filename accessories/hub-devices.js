@@ -172,7 +172,7 @@ class PresenceAccessory extends HubSensorAccessory {
 
 /** H100 siren: expose either a two-way Switch or a HomeKit SecuritySystem. */
 class HubAlarmAccessory extends BaseAccessory {
-  constructor(platform, accessory, hub, mode = 'alarm') {
+  constructor(platform, accessory, hub, mode = 'alarm', initialInfo = null) {
     super(platform, accessory, hub);
     this.mode = mode;
     this.stopped = false;
@@ -209,9 +209,15 @@ class HubAlarmAccessory extends BaseAccessory {
         });
       target.updateValue(Characteristic.SecuritySystemTargetState.DISARM);
     }
+    // Reuse the fresh getInfo() snapshot supplied by readHubChildren().
+    // Only fall back to an immediate network poll when it lacks a valid siren
+    // state; this avoids a duplicate request and prevents an older response
+    // from racing the initial inventory update.
+    const hasInitialAlarmState = typeof initialInfo?.in_alarm === 'boolean';
+    if (hasInitialAlarmState) this.update(initialInfo);
     this.pollTimer = setInterval(() => void this.pollAlarmState(), 1000);
     this.pollTimer.unref?.();
-    void this.pollAlarmState();
+    if (!hasInitialAlarmState) void this.pollAlarmState();
   }
 
   setAutomationSwitch(handler) {
