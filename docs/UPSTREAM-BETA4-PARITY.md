@@ -41,6 +41,8 @@ Every upstream `config.schema.json` field path in beta.4 is present in the Energ
 
 The upstream UI server class is retained as `homebridge-ui/server.upstream.mjs`; `homebridge-ui/server.js` subclasses it and adds only Energy Edition dashboard/history/maintenance routes.
 
+The upstream and Energy Edition package dependencies, test/lint scripts, and supported Node/Homebridge engine ranges also match. Package identity/version and the additional Energy Edition runtime files remain intentionally different.
+
 ## Runtime/API shape checks completed
 
 - Upstream platform methods: 53; all method names were found across `platform.base.js` and `platform.energy-base.js`.
