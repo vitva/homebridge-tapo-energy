@@ -413,7 +413,7 @@ class TapoHubPlatform {
         dev.lastEnergy = Date.now();
         try {
           const e = await dev.getEnergy();
-          const hasEnergy = [e?.watts, e?.todayWh, e?.monthWh].some(Number.isFinite);
+          const hasEnergy = [e?.watts, e?.todayWh, e?.monthWh, e?.cumulativeWh].some(Number.isFinite);
           if (hasEnergy) {
             if (h && h.updateEnergy) {h.updateEnergy(e);}
             if (mp) {mp.updateEnergy(e);}
