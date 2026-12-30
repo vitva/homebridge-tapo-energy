@@ -46,6 +46,11 @@ const { version } = require('./package.json');
 const PLUGIN = 'homebridge-tapo-energy';
 const PLATFORM = 'TapoEnergy';
 const INTERNAL_ERROR = -100001; // comes and goes on some firmware (L530 without internet)
+// Only the protocol's explicit unsupported-method response is definitive.
+// Session, busy, rate-limit and transport errors must leave capability unknown so polling retries.
+function unsupportedEnergyError(err) {
+  return err?.code === -1;
+}
 // extra switches of a device: setting → [end of its accessory's id, its name in Home]
 const EXTRAS = { effects: 'Effects', vacuum: 'Extras' };
 const MAX_ACCESSORIES = 149; // plus the bridge itself: HomeKit's limit
@@ -419,7 +424,7 @@ class TapoHubPlatform {
           }
         } catch (err) {
           // only a clear no: after a network problem, or a hiccup inside the device, it is asked again
-          if (dev.energyCapable === undefined && typeof err.code === 'number' && err.code !== INTERNAL_ERROR) {dev.energyCapable = false;}
+          if (dev.energyCapable === undefined && unsupportedEnergyError(err)) {dev.energyCapable = false;}
         }
       }
       // doors, leaks, temperatures…: their state is in the list; otherwise it only has the batteries
@@ -683,7 +688,7 @@ class TapoHubPlatform {
       const e = await dev.getEnergy();
       return e.watts !== null || e.todayWh !== null;
     } catch (err) {
-      if (typeof err.code === 'number') {return false;}
+      if (unsupportedEnergyError(err)) {return false;}
       dev.ready = false;
       throw err;
     }
@@ -1013,4 +1018,4 @@ class TapoHubPlatform {
   }
 }
 
-module.exports = { TapoHubPlatform, PLUGIN, PLATFORM };
+module.exports = { TapoHubPlatform, PLUGIN, PLATFORM, unsupportedEnergyError };
