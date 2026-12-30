@@ -18,7 +18,7 @@ class BulbAccessory extends BaseAccessory {
     super(platform, accessory, device);
     const { Service, Characteristic } = this.hap;
     const kasa = device.rec.family === 'kasa';
-    this.hasColor = kasa ? Boolean(info.is_color) : info.hue !== undefined;
+    this.hasColor = kasa ? Boolean(info.is_color) : info.hue !== undefined && !/_cct$/.test(info.category || '');
     this.hasBrightness = info.brightness !== undefined;
     const range = Array.isArray(info.color_temp_range) && info.color_temp_range[0] ? info.color_temp_range : (kasa ? [2500, 9000] : [2500, 6500]);
     this.kRange = range;
@@ -88,6 +88,7 @@ class BulbAccessory extends BaseAccessory {
     const has = this.state.white && Math.abs(miredToKelvin(this.state.mired) - this.wantK) <= OFF_BY;
     if (this.adapting && params.device_on && this.wantK && !has && params.color_temp === undefined && params.hue === undefined) {params.color_temp = this.wantK;}
     if (this.device.rec.family === 'kasa' && params.color_temp === 0 && params.hue === undefined) {delete params.color_temp;}
+    const before = { ...this.state };
     this.writing = (this.writing || 0) + 1;
     const t0 = Date.now();
     const sent = this.device.setInfo(params, { priority: 'control' }).finally(() => {this.writing--;}).then(() => {
@@ -105,7 +106,8 @@ class BulbAccessory extends BaseAccessory {
         this.merge(params);
         sent.catch((err) => {
           failed(err);
-          this.platform.devicePolled(this.device, 'soon'); // shows the real state again
+          this.putBack(before);
+          this.platform.devicePolled(this.device, 'soon'); // and what the device really reports
         });
       }
     } catch (err) {
@@ -114,6 +116,13 @@ class BulbAccessory extends BaseAccessory {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /** Home was told "done" but the device rejected it: restore the previous state. */
+  putBack(before) {
+    if (this.writing) return;
+    this.state = before;
+    this.update(before.white && before.mired ? { color_temp: miredToKelvin(before.mired) } : {});
   }
 
   merge(p) {
