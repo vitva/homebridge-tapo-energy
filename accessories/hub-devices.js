@@ -288,7 +288,7 @@ class HubAlarmAccessory extends BaseAccessory {
   }
 
   update(info) {
-    if (typeof info?.in_alarm !== 'boolean') return;
+    if (this.stopped || typeof info?.in_alarm !== 'boolean') return;
     const active = info.in_alarm;
     if (active === false) {
       this.staleActiveReads = 0;
