@@ -31,6 +31,8 @@ test('device polling settings retain Tapo Hub beta defaults and the runtime uses
   const { EventEmitter } = require('node:events');
   const { TapoHubPlatform } = require('../platform.base');
   const schema = require('../config.schema.json').schema.properties;
+  assert.equal(schema.hosts.type, 'array');
+  assert.deepEqual(schema.hosts.items, { type: 'string' });
   assert.deepEqual(
     { type: schema.pollSeconds.type, default: schema.pollSeconds.default, minimum: schema.pollSeconds.minimum, maximum: schema.pollSeconds.maximum },
     { type: 'number', default: 3, minimum: 1, maximum: 60 },
