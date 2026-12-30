@@ -15,6 +15,7 @@ class HubSensorAccessory extends BaseAccessory {
     super(platform, accessory, sourceHub);
     this.hub = sourceHub;
     this.childId = child.device_id;
+    this.fromList = true; // its state comes from the hub inventory; if that list is unavailable, it is No Response
     this.lastChild = { ...child };
     this.changes = [];
     this.changeTimer = null;
