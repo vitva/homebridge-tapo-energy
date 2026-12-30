@@ -490,6 +490,8 @@ test('H100 child accessories become unreachable when hub polling fails and recov
   const handler = platform.homeHandlers.get('t110-child');
   assert.ok(handler);
   assert.equal(handler.reachable, true);
+  // Isolate the per-device inventory loop from the independent trigger-log watcher.
+  platform.hubWatchers.get(hub.id)?.stop();
 
   hub.getInfo = async () => { throw new Error('hub unavailable'); };
   await platform.deviceScheduler.run(hub);
