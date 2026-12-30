@@ -295,7 +295,7 @@ class TapoHubPlatform {
       this.purgeHidden(dev);
       // Tapo Hub normally stops here. Energy Edition keeps a hidden metered
       // device on the same upstream scheduler so its lifetime usage is counted.
-      if (this.collectHiddenEnergy?.(dev)) this.schedule(dev, 0);
+      if (dev.supported && this.collectHiddenEnergy?.(dev)) this.schedule(dev, 0);
       return dev;
     }
     if (!dev.supported) {
