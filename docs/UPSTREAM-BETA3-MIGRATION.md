@@ -1,6 +1,6 @@
 # Tapo Hub beta.3 parity migration
 
-Reference: `pirates-killer/homebridge-tapo-hub` commit `14cd32440d1c4c6e32ad5f5a57c4f7513fc02e27` (tag `v1.0.0-beta.3`).
+Initial import baseline: `pirates-killer/homebridge-tapo-hub` commit `14cd32440d1c4c6e32ad5f5a57c4f7513fc02e27` (tag `v1.0.0-beta.3`). Current parity target: upstream `main` commit `01eff38c17afd15e5e1d281fd36905d86ccde183` (version 0.3.8, 2026-12-29).
 
 This branch is a migration workspace. It is not a release branch. Do not publish beta.104 or change the stable `0.1.10` line as part of this work.
 
@@ -40,7 +40,7 @@ No energy-accounting algorithm or on-disk format is to be changed merely to make
 
 ## Migration rules
 
-1. Compare behavior and dependencies against the pinned beta.3 source, not against a newer upstream branch or an old stable Energy Edition release.
+1. Use beta.3 as the historical import baseline only. Compare behavior and dependencies against the current upstream main target recorded at the top of this document, not against an old stable Energy Edition release.
 2. Port common behavior from upstream first. Keep Energy Edition-specific behavior behind adapters or narrow extensions.
 3. When a file differs, do not overwrite it blindly if it contains an Energy Edition extension or a tested safety fix. Merge the upstream baseline and preserve the extension explicitly.
 4. Keep local-only operation: do not introduce a cloud login requirement. Camera account support, where upstream requires it, remains an optional separate feature.
@@ -55,3 +55,33 @@ The discovery implementation now uses the pinned beta.3 source with the Energy E
 The UI now contains the upstream settings/discovery/camera interface and a separate preserved Energy Edition history dashboard. The configuration schema combines both sets of settings. Upstream regression tests and simulators are being added alongside Energy Edition tests.
 
 **Current status (2026-12-30):** `index.js` now registers `TapoEnergyRuntime` from `platform.energy-base.js`; the previous Energy Edition platform is retained only for regression coverage. The current migration commit passes all five GitHub Actions checks: Node.js 20.18, 22.20, 24 and 26, plus `archive-stress`. This is automated CI evidence, not physical-device verification. Full behavioral parity review and real-device validation remain open; do not describe the migration as physically verified or release-ready until those checks are completed.
+
+## Current upstream-main catch-up audit (2026-12-30)
+
+The current upstream main target is 0.3.8. The 0.3.7 and 0.3.8 release changes were checked against this branch:
+
+| Upstream change | Current migration branch | Evidence / status |
+|---|---|---|
+| 0.3.7: persist Matter energy periodically to survive power loss | Present | platform.base.js saves its upstream Matter store every 5 minutes; the Energy Edition store is saved every 60 seconds by platform.energy-base.js. Existing counter-store and Matter runtime tests pass. |
+| 0.3.7: removing a hub child must not starve remaining buttons | Present with an additional lifecycle fix | lib/hubwatch.js supports unwatch; removed H100 children are detached, in-flight responses are ignored, and reappearing children are re-watched. Regression tests pass. |
+| 0.3.7: a recording ffmpeg failure must not stop the bridge | Present | lib/camera/recorder.js matches current upstream main; camera and recording tests pass. |
+| 0.3.7: Kasa migration must not report a false failure after success | Present | lib/migrate.js matches current upstream main; migration regression tests pass. |
+| 0.3.8: Adaptive Lighting must not turn a lamp back on while an off command is settling | Present with Energy Edition guard | accessories/bulb.js and the platform/rotation integration notify the handler that an off command is in flight; test/bulb.test.js covers the race. |
+
+The current CI and independent Matter-controller run both pass on commit 746133faa1c2b8f6f55cea63bfe12ba0d5b5e09d. The Matter test starts a real Homebridge Matter server, commissions a separate controller, and reads CumulativeEnergyImported=1235500 mWh and ActivePower=42000 mW.
+
+### Security and package-boundary review
+
+- Production device discovery and telemetry use local LAN transports. The optional cloud diagnostic helper is not referenced by the runtime and is excluded from the npm package files list; it is not a cloud fallback.
+- Camera passwords are not placed on ffmpeg's command line. ffmpeg receives a one-use localhost RTSP relay URL; the relay handles the camera's RTSP authentication and accepts one connection.
+- Camera ffmpeg execution uses spawn/execFile with argument arrays, not a shell command. Passwords are redacted from stream errors.
+- Camera state persisted for the UI excludes account passwords; credentials remain in Homebridge's platform config and are masked as password fields in the settings schema.
+- Local camera HTTPS accepts device self-signed certificates. The login protocol then verifies cryptographic proof of the account secret; this is not certificate-based server identity verification and remains a LAN trust assumption.
+- No analytics or telemetry endpoint was found in the reviewed production paths. The review covered camera discovery, ONVIF subscription routing, RTSP relay, ffmpeg invocation, local KLAP/TPAP/AES transports, UI routes, and npm package contents. This is a scoped code audit, not a formal security certification.
+
+### Still open
+
+- Finish the file-by-file comparison of the common runtime and UI against upstream 0.3.8; current parity is not inferred from passing tests alone.
+- Validate the confirmed physical devices (S112, P110M, S110E, S200D and H100) and camera models on real hardware. Automated fixtures cannot prove firmware-specific behavior.
+- Validate Apple's Energy UI and HomeKit presentation on the actual Homebridge/iOS stack.
+- Perform a clean installation/restart smoke test while preserving the existing tapo-energy data directory. No production installation has been changed by this migration work.
