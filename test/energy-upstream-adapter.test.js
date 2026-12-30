@@ -991,3 +991,57 @@ test('a relay work-mode/type change keeps its lifetime counter by stable child i
   }
 });
 
+test('hidden non-outlet relay kinds are capability-probed and included in energy accounting', async () => {
+  const cases = [
+    { kind: 'blind', category: 'motor.sub-motor' },
+    { kind: 'light', category: 'light.sub-bulb' },
+    { kind: 'fan', category: 'fan.sub-fan' },
+  ];
+  for (const [index, item] of cases.entries()) {
+    const runtime = makeRuntime();
+    const parentId = `hidden-multitype-parent-${index}`;
+    const relayId = `hidden-multitype-relay-${index}`;
+    runtime.overrides.set(parentId, { hidden: true });
+    runtime.devicePreferences = require('../lib/device-preferences').normalizeDevicePreferences([
+      { id: parentId, hidden: true, entity: 'none' },
+    ]);
+    runtime.requestMatterSync = async () => {};
+    const parent = {
+      id: parentId,
+      name: 'Hidden relay box',
+      rec: { id: parentId, model: 'P300', family: 'tapo' },
+      info: { device_id: parentId },
+      _energySetupReady: true,
+      childCall: async (_childId, requests) => requests.map(request => ({
+        method: request.method,
+        error_code: 0,
+        result: request.method === 'get_energy_usage'
+          ? { today_energy_mwh: 1000, month_energy_mwh: 9000, current_power: 5000 }
+          : request.method === 'get_current_power'
+            ? { current_power: 5000 }
+            : { power_mw: 5100, total_wh: 9000 },
+      })),
+    };
+    const box = new RelayBox(runtime, parent);
+    parent.relays = box;
+    await box.build([{
+      device_id: relayId, nickname: 'Hidden energy relay',
+      category: item.category, device_on: true, position: 1,
+    }], JSON.stringify([[relayId, item.kind]]));
+    runtime.installRelayEnergyAdapter(parent);
+
+    try {
+      assert.ok(box.relays.has(relayId), `${item.kind} is retained as a hidden energy candidate`);
+      assert.equal(runtime.handlers.has(relayId), false);
+      assert.equal(runtime.collectHiddenEnergy(box.relays.get(relayId)), true);
+      await box.readEnergy();
+      assert.equal(runtime.store.counter(relayId).started, true,
+        `${item.kind} relay with valid telemetry is accounted`);
+      assert.equal(runtime.store.rows.at(-1).id, relayId);
+      assert.equal(runtime.store.rows.at(-1).watts, 5.1);
+    } finally {
+      runtime.stop();
+    }
+  }
+});
+
