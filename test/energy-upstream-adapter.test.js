@@ -476,10 +476,10 @@ test('restored Matter outlet keeps its cached On state while power and energy re
     model: 'P110M',
     name: 'Restored plug',
     rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:22' },
-    powerCapable: true,
+    powerCapable: undefined,
     totalWh: 5,
     info: { device_id: id },
-    reading: { watts: 8 },
+    reading: null,
   };
   runtime.config = { publishEnergy: true, matterEnergyMode: 'individual' };
   runtime.devices = new Map([[id, dev]]);
@@ -501,6 +501,15 @@ test('restored Matter outlet keeps its cached On state while power and energy re
 
   try {
     const wanted = new Set();
+    await runtime.syncMatterDeviceAccessories(wanted);
+    assert.equal(wanted.has(uuid), true,
+      'a restored endpoint remains wanted before the first post-restart power sample');
+    assert.equal(registered.length, 0,
+      'do not unregister or re-register a restored endpoint while capability is rediscovered');
+    assert.equal(updates.length, 0, 'no fabricated telemetry is published before the first sample');
+
+    dev.powerCapable = true;
+    dev.reading = { watts: 8 };
     await runtime.syncMatterDeviceAccessories(wanted);
     assert.equal(wanted.has(uuid), true, 'the restored endpoint remains wanted');
     assert.equal(registered.length, 0,
