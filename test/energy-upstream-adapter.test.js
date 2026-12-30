@@ -459,6 +459,34 @@ test('Matter outlet does not invent Off when device_on is unknown and retains la
   runtime.stop();
 });
 
+test('restored Matter device endpoints survive the initial sync before discovery', async () => {
+  for (const matterEnergyMode of ['individual', 'account']) {
+    const runtime = makeRuntime();
+    const id = 'restored-before-discovery-' + matterEnergyMode;
+    const uuid = 'uuid:' + id;
+    const accessory = {
+      UUID: uuid,
+      displayName: 'Previously commissioned plug',
+      context: { deviceId: id, source: 'local-tapo-klap', entity: 'outlet' },
+    };
+    runtime.config = { publishEnergy: true, matterEnergyMode };
+    runtime.deviceDiscoveryReady = false;
+    runtime.matterRestored = new Map([[uuid, accessory]]);
+    runtime.devices = new Map();
+    runtime.relayDevices = new Map();
+    try {
+      const wanted = new Set();
+      await runtime.syncMatterDeviceAccessories(wanted);
+      assert.equal(wanted.has(uuid), true,
+        `restored endpoint is protected during pre-discovery sync in ${matterEnergyMode} mode`);
+      assert.equal(runtime.matterRestored.has(uuid), true,
+        'the endpoint remains restored until discovery confirms the live inventory');
+    } finally {
+      runtime.stop();
+    }
+  }
+});
+
 test('restored Matter outlet keeps its cached On state while power and energy recover', async () => {
   const runtime = makeRuntime();
   const registered = [];
