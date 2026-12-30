@@ -250,6 +250,10 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   }
 
   async start() {
+    // Publish the persisted account meter immediately on Homebridge launch.
+    // Do not wait for a physical device poll: the lifetime counter is already
+    // available from EnergyStore and must survive an offline device or empty LAN.
+    await this.requestMatterSync();
     await super.start();
     if (!this.stopped && !this.historySaveTimer) {
       this.historySaveTimer = setInterval(() => this.store.save(), 60_000);
