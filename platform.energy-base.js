@@ -102,10 +102,12 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
   upsertDevice(rec) {
     const dev = super.upsertDevice(rec);
-    if (dev) {
-      if (dev.kind === 'hub') this.hubs.set(dev.id, dev);
-      this.attachEnergy(dev);
-    }
+    if (dev) this.attachEnergy(dev);
+    // The upstream runtime may retire a duplicate Kasa identity while inserting
+    // its replacement. Rebuild the child registry from the live parent devices
+    // so relays belonging to a retired parent cannot remain in energy totals or
+    // Matter publication after that identity transition.
+    this.refreshEnergyDevices();
     return dev;
   }
 
