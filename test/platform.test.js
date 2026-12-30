@@ -631,3 +631,24 @@ test('does not start timers or Fast Lane when shutdown interrupts the initial po
   assert.equal(platform.saveTimer, undefined);
   assert.equal(platform.fastLane, null);
 });
+
+test('does not set up H100 accessories when shutdown interrupts the hub info request', async () => {
+  const { platform } = makePlatform();
+  let resolveInfo;
+  let alarmSetups = 0;
+  platform.setupHubAlarm = () => { alarmSetups++; };
+  const hub = {
+    id: 'hub-shutdown', model: 'H100', name: 'Hall hub',
+    getInfo: () => new Promise(resolve => { resolveInfo = resolve; }),
+    getChildren: async () => [],
+  };
+
+  const reading = platform.readHubChildren(hub);
+  await new Promise(resolve => setImmediate(resolve));
+  platform.stop();
+  resolveInfo({ nickname: 'Hall hub', in_alarm: true });
+  await reading;
+
+  assert.equal(alarmSetups, 0, 'shutdown must prevent late accessory registration');
+  assert.equal(platform.hubChildren.size, 0);
+});
