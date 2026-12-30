@@ -88,6 +88,39 @@ test('reads actual KLAP energy and live electrical telemetry without changing th
   assert.equal(dev.totalWh, 4321.456);
 });
 
+test('publishes an existing Matter outlet On/Off state before waiting for energy telemetry', async () => {
+  const { platform, calls } = makePlatform();
+  const order = [];
+  let resolveEnergy;
+  const energyPending = new Promise(resolve => { resolveEnergy = resolve; });
+  const dev = {
+    id: 'dev-matter-state-first', ip: '192.0.2.13', protocol: 'klap', model: 'P110',
+    transport: { send: async request => {
+      order.push(request.method);
+      if (request.method === 'get_device_info') return { error_code: 0, result: { device_on: true, nickname: 'Matter plug' } };
+      if (request.method === 'get_energy_usage') return energyPending;
+      return { error_code: 0, result: {} };
+    } },
+  };
+  const uuid = platform.matterOutletUuid(dev);
+  platform.matterRegistered.add(uuid);
+  platform.api.matter.updateAccessoryState = async (...args) => {
+    order.push('matter-onOff');
+    calls.updated.push(args);
+  };
+
+  const reading = platform.readDevice(dev);
+  while (!order.includes('get_energy_usage')) await new Promise(resolve => setImmediate(resolve));
+
+  assert.deepEqual(order, ['get_device_info', 'matter-onOff', 'get_energy_usage'],
+    'the existing Matter outlet must receive On/Off before the energy endpoint is awaited');
+  assert.deepEqual(calls.updated, [[uuid, 'onOff', { onOff: true }]]);
+  assert.equal(platform.deviceMatterValues.get(uuid).on, true);
+
+  resolveEnergy({ error_code: 0, result: { current_power: 12000, today_energy: 1, month_energy: 1 } });
+  await reading;
+});
+
 test('publishes the plug HomeKit state before waiting for energy telemetry', async () => {
   const { platform } = makePlatform();
   let resolveEnergy;
