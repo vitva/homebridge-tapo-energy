@@ -24,7 +24,7 @@ test('timezone setting is a complete IANA dropdown with automatic host mode', ()
 });
 
 test('custom Homebridge settings form renders enum fields as select dropdowns', () => {
-  const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../homebridge-ui/public/energy.html'), 'utf8');
   assert.ok(html.includes("const hasEnum = Array.isArray(definition.enum) && definition.enum.length > 0;"));
   assert.ok(html.includes("document.createElement(hasEnum ? 'select' : 'input')"));
   assert.ok(html.includes("input.className = definition.type === 'boolean' ? 'form-check-input' : (hasEnum ? 'form-select' : 'form-control');"));
