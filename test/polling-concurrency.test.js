@@ -230,6 +230,54 @@ test('honours an explicitly configured non-Matter telemetry interval', t => {
 });
 
 
+test('publishes all due plug states before any plug energy request can block the poll queue', async t => {
+  const { platform } = makePlatform(t);
+  platform.discover = async () => [];
+  platform.lastDiscoveryAt = Date.now();
+  const order = [];
+  const energyResolvers = [];
+  let energyStartedResolve;
+  const energyStarted = new Promise(resolve => { energyStartedResolve = resolve; });
+  let energyCalls = 0;
+
+  for (const id of ['plug-state-a', 'plug-state-b']) {
+    const dev = {
+      id, ip: '192.0.2.101', mac: 'AA:BB:CC:DD:EE:' + (id.endsWith('a') ? 'A1' : 'B1'),
+      model: 'P110', kind: 'plug', rec: { id, model: 'P110', type: 'SMART.TAPOPLUG' },
+      transport: { send: async request => {
+        if (request.method === 'get_device_info') {
+          order.push('info:' + id);
+          return { error_code: 0, result: { device_on: true, nickname: id } };
+        }
+        if (request.method === 'get_energy_usage') {
+          order.push('energy:' + id);
+          energyCalls++;
+          if (energyCalls === 2) energyStartedResolve();
+          return new Promise(resolve => energyResolvers.push(resolve));
+        }
+        return { error_code: 0, result: { power_mw: 1000 } };
+      } },
+    };
+    platform.devices.set(id, dev);
+    platform.homeHandlers.set(id, {
+      setReachable() {},
+      update(info) { assert.equal(info.device_on, true); order.push('state:' + id); },
+    });
+  }
+
+  const polling = platform.poll();
+  await energyStarted;
+  const firstEnergy = order.findIndex(item => item.startsWith('energy:'));
+  const lastState = Math.max(order.indexOf('state:plug-state-a'), order.indexOf('state:plug-state-b'));
+  assert.ok(lastState >= 0 && lastState < firstEnergy,
+    'both device states must publish before energy polling starts; got ' + order.join(', '));
+
+  for (const resolve of energyResolvers) {
+    resolve({ error_code: 0, result: { current_power: 1000, today_energy: 1, month_energy: 1 } });
+  }
+  await polling;
+  assert.equal(energyCalls, 2);
+});
 test('initial state synchronization reads hubs and ordinary HomeKit devices before energy telemetry', async t => {
   const { platform } = makePlatform(t);
   platform.discover = async () => [];
