@@ -590,3 +590,32 @@ test('hidden metered devices with unsupported login are not put on the upstream 
   assert.deepEqual(scheduled, [], 'unsupported protocol must not create a futile retry loop');
   runtime.stop();
 });
+
+
+
+test('hidden metered relay accepts a valid month-only energy counter', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-month-only-relay';
+  runtime.devicePreferences = require('../lib/device-preferences').normalizeDevicePreferences([
+    { id, hidden: true, entity: 'none' },
+  ]);
+  const relay = {
+    id,
+    kind: 'plug',
+    parentId: 'month-only-parent',
+    parent: { id: 'month-only-parent', childCall: async () => [] },
+    rec: { id, model: 'S112' },
+    lastEnergy: 0,
+    getEnergy: async () => ({ watts: null, todayWh: null, monthWh: 42 }),
+  };
+  runtime.attachEnergy(relay);
+  const box = new RelayBox(runtime, { id: 'month-only-parent', rec: { model: 'S112' } });
+  box.relays.set(id, relay);
+
+  await box.readEnergy();
+
+  assert.equal(relay.energyCapable, true);
+  assert.equal(runtime.store.counter(id).started, true);
+  assert.equal(runtime.store.rows.at(-1).monthWh, 42);
+  runtime.stop();
+});
