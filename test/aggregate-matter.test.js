@@ -348,6 +348,7 @@ test('late-discovered device contributes only consumption after its first baseli
     let monthWh = 5000;
     const dev = {
       id: 'plug-b', ip: '192.168.100.55', model: 'P110M',
+      getEnergy: async () => ({}),
       rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:FF' },
       transport: {
         send: async ({ method }) => {
