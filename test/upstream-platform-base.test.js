@@ -37,3 +37,40 @@ test('plugin entrypoint registers the Energy Edition adapter, not the legacy run
   assert.deepEqual(registered.slice(0, 2), ['homebridge-tapo-energy', 'TapoEnergy']);
   assert.strictEqual(registered[2], TapoEnergyRuntime);
 });
+
+
+
+test('plugin entrypoint adopts KasaPython cached accessories before registering Energy Edition', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const storage = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-entrypoint-'));
+  const configPath = path.join(storage, 'config.json');
+  const accessoriesDir = path.join(storage, 'accessories');
+  fs.mkdirSync(accessoriesDir);
+  const username = '0E:11:22:33:44:55';
+  const config = {
+    platforms: [{
+      platform: 'TapoEnergy',
+      _bridge: { username, port: 50000 },
+    }],
+  };
+  fs.writeFileSync(configPath, JSON.stringify(config));
+  const cachePath = path.join(accessoriesDir, 'cachedAccessories.0E1122334455');
+  fs.writeFileSync(cachePath, JSON.stringify([
+    { plugin: 'homebridge-kasa-python', platform: 'KasaPython', UUID: 'keep-this-uuid' },
+  ]));
+  let registered;
+  require('../index')({
+    user: { configPath: () => configPath, storagePath: () => storage },
+    registerPlatform: (...args) => { registered = args; },
+  });
+  assert.deepEqual(registered.slice(0, 2), ['homebridge-tapo-energy', 'TapoEnergy']);
+  const adopted = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+  assert.deepEqual(adopted, [{
+    plugin: 'homebridge-tapo-energy',
+    platform: 'TapoEnergy',
+    UUID: 'keep-this-uuid',
+  }]);
+  assert.ok(fs.existsSync(`${cachePath}.before-tapo-energy`));
+});
