@@ -27,8 +27,8 @@ No energy-accounting algorithm or on-disk format is to be changed merely to make
 |---|---|---|---|
 | UDP discovery, keyed probe, owner extraction, Kasa probe | `lib/discovery.js` | Reduced Tapo-only discovery | Ported; CI verification pending |
 | Device model, Kasa/Tapo/camera-hub dispatch, account ownership | `lib/device.js` | `lib/home-device.js` + `lib/hub-client.js` | Upstream model imported; Energy adapter now wraps its device reads; entrypoint switch pending |
-| Per-device lifecycle, schedule/retry/away/recovery, rediscovery | `platform.js` | Custom scheduler and monolithic poll path | Full beta.3 platform copied to `platform.base.js`; Energy adapter in `platform.energy-base.js` extends it; not yet active through `index.js` |
-| RelayBox discovery/layout/accessory lifecycle | `lib/relays.js` | Custom Energy RelayBox in `lib/relay-box.js` | Upstream beta.3 implementation is in `lib/relays.js` for the new base; legacy Energy runtime deliberately remains on `lib/relay-box.js` until entrypoint cutover. Adapter integration and parity tests pending |
+| Per-device lifecycle, schedule/retry/away/recovery, rediscovery | `platform.js` | Custom scheduler and monolithic poll path | Full beta.3 platform copied to `platform.base.js`; Energy adapter in `platform.energy-base.js` extends it and is active through `index.js`; legacy `platform.js` remains only for the existing Energy regression tests pending cleanup |
+| RelayBox discovery/layout/accessory lifecycle | `lib/relays.js` | Custom Energy RelayBox in `lib/relay-box.js` | Upstream beta.3 RelayBox in `lib/relays.js` is active in the new runtime; Energy-specific legacy RelayBox in `lib/relay-box.js` remains for regression coverage while adapter parity tests are expanded |
 | H100 trigger-log watcher | `lib/hubwatch.js` | Similar watcher plus stop/unwatch/race fixes | Preserve fixes; complete source comparison pending |
 | KLAP authentication, retries, session handling | `lib/transport/klap.js` | Priority queue and login-candidate extensions | Merge upstream behavior with Energy Edition queue |
 | TPAP/AES/XOR transports | `lib/transport/{tpap,aes,xor}.js` | TPAP/AES, no XOR | XOR imported; remaining comparison pending |
@@ -36,7 +36,7 @@ No energy-accounting algorithm or on-disk format is to be changed merely to make
 | Lock, vacuum, camera, status lights, extras, Matter accessories | upstream accessory modules | Not present | Upstream modules imported; platform/UI wiring pending |
 | HomeKit remote, rotation, Matter arbiter, protection/settings/migration | upstream `lib/*.js` | Not present | Upstream modules imported; integration pending |
 | Plugin UI and configuration schema | upstream `homebridge-ui/`, `config.schema.json` | Energy Edition UI/schema | Upstream settings UI/backend merged with separate Energy dashboard page; schema includes both config families |
-| Test coverage | upstream `test/*.test.js` | Energy Edition tests | Beta.3 logic/protocol/login/relay/settings/Matter/lights/extras/camera/status tests and simulators imported; recent fixes cover ESM HAP loading, solar power sign, strict relay unknown states, and legacy relay module isolation; CI reconciliation in progress |
+| Test coverage | upstream `test/*.test.js` | Energy Edition tests | Beta.3 logic/protocol/login/relay/settings/Matter/lights/extras/camera/status tests and simulators imported; current migration CI passes on Node 20.18, 22.20, 24 and 26, including lint, Homebridge ESM smoke, packaging and archive stress. Physical device verification remains pending |
 
 ## Migration rules
 
