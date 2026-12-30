@@ -91,7 +91,9 @@ class BulbAccessory extends BaseAccessory {
     const before = { ...this.state };
     this.writing = (this.writing || 0) + 1;
     const t0 = Date.now();
-    const sent = this.device.setInfo(params, { priority: 'control' }).finally(() => {this.writing--;}).then(() => {
+    const write = this.device.setInfo(params, { priority: 'control' });
+    if (params.device_on === false) {this.turningOff(write);}
+    const sent = write.finally(() => {this.writing--;}).then(() => {
       this.log.debug(`${this.name}: ${JSON.stringify(params)} confirmed in ${Date.now() - t0} ms`);
       this.merge(params);
       if (this.device.info) {Object.assign(this.device.info, params);}
