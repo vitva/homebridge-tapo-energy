@@ -1265,6 +1265,18 @@ class TapoEnergyPlatform {
       dev.lastSeen = new Date().toISOString();
       dev.lastError = null;
       dev.kind = kindOf(dev.rec || dev);
+
+      // Match Tapo Hub's per-device sequence: publish the fresh On/Off state
+      // immediately after get_device_info, before asking the slower energy
+      // endpoints. This keeps HomeKit responsive without changing energy
+      // sampling, counter updates, or archive writes.
+      await this.setupHomeAccessory(dev, info);
+      const stateHandler = this.homeHandlers.get(dev.id);
+      if (stateHandler) {
+        stateHandler.setReachable(true);
+        stateHandler.update(info);
+      }
+
       if (!['plug', 'unknown'].includes(dev.kind)) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
         return;
@@ -1273,9 +1285,6 @@ class TapoEnergyPlatform {
       try { energy = await request('get_energy_usage'); }
       catch (energyError) {
         dev.lastSeen = new Date().toISOString(); dev.lastError = null; dev.reading = null;
-        await this.setupHomeAccessory(dev, info);
-        const fallbackHandler = this.homeHandlers.get(dev.id);
-        if (fallbackHandler) { fallbackHandler.setReachable(true); fallbackHandler.update(info); }
         this.log.debug(`${dev.name}: energy endpoint unavailable; retaining its regular HomeKit accessory: ${energyError.message}`);
         return;
       }
@@ -1322,20 +1331,12 @@ class TapoEnergyPlatform {
       dev.lastError = null;
       if (watts === null && todayWh === null && monthWh === null && voltage === null) {
         dev.reading = null;
-        await this.setupHomeAccessory(dev, info);
-        const fallbackHandler = this.homeHandlers.get(dev.id);
-        if (fallbackHandler) { fallbackHandler.setReachable(true); fallbackHandler.update(info); }
         this.log.warn(`${dev.name} (${dev.ip}): KLAP connected, but get_energy_usage returned no recognized numeric telemetry fields. Keys: ${Object.keys(energy).join(', ') || '(empty)'}`);
         return;
       }
       if (Number.isFinite(watts) && watts >= 0) dev.powerCapable = true;
-      await this.setupHomeAccessory(dev, info);
       const handler = this.homeHandlers.get(dev.id);
-      if (handler) {
-        handler.setReachable(true);
-        handler.update(info);
-        if (handler.updateEnergy) handler.updateEnergy({ watts });
-      }
+      if (handler?.updateEnergy) handler.updateEnergy({ watts });
       dev.reading = { watts, voltage, current, todayWh, monthWh };
       dev.counter = this.store.counter(dev.id);
       const wasStarted = dev.counter.started;
