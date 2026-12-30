@@ -957,3 +957,37 @@ test('Tapo endpoints with emeter-only cumulative telemetry are included in lifet
   }
 });
 
+test('a relay work-mode/type change keeps its lifetime counter by stable child id', async () => {
+  const runtime = makeRuntime();
+  runtime.refreshEnergyDevices = () => {};
+  runtime.requestMatterSync = async () => {};
+  const parent = {
+    id: 's112-mode-parent',
+    childCall: async () => [],
+    relays: {
+      relays: new Map(),
+      async apply(next) { this.relays = next; },
+    },
+  };
+  const makeRelay = (kind, monthWh) => ({
+    id: 's112-same-child-id', kind, parent,
+    rec: { id: 's112-same-child-id', model: 'S112' },
+    async getEnergy() { return { watts: 5, todayWh: 5, monthWh }; },
+  });
+  const switchRelay = makeRelay('switch', 40);
+  parent.relays.relays.set(switchRelay.id, switchRelay);
+  runtime.installRelayEnergyAdapter(parent);
+  try {
+    await switchRelay.getEnergy();
+    assert.equal(runtime.store.counter(switchRelay.id).totalWh, 40);
+    const blindRelay = makeRelay('blind', 45);
+    await parent.relays.apply(new Map([[blindRelay.id, blindRelay]]));
+    assert.strictEqual(runtime.relayDevices.get(blindRelay.id), blindRelay);
+    await blindRelay.getEnergy();
+    assert.equal(runtime.store.counter(blindRelay.id).totalWh, 45,
+      'changing S112 relay mode must continue, not recreate, the energy counter');
+  } finally {
+    runtime.stop();
+  }
+});
+
