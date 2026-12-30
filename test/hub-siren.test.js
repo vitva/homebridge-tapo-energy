@@ -332,3 +332,35 @@ test('stopped H100 alarm handler rejects a pending new siren command', async () 
   await assert.rejects(pending, error => error.status === 'SERVICE_COMMUNICATION_FAILURE');
   assert.equal(handler.state.alarmActive, stateAfterStop);
 });
+
+
+test('H100 siren serializes overlapping on/off commands in request order', async () => {
+  const calls = [];
+  const pending = [];
+  const { handler, services } = makeHarness('switch', {
+    soundAlarm: on => {
+      calls.push(on);
+      return new Promise(resolve => pending.push(resolve));
+    },
+  });
+  try {
+    await handler.pollAlarmState();
+    const on = services.get('Switch').getCharacteristic('On');
+    const turnOn = on.setHandler(true);
+    const turnOff = on.setHandler(false);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, [true], 'the second command waits for the first');
+
+    pending[0]({});
+    await turnOn;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, [true, false]);
+
+    pending[1]({});
+    await turnOff;
+    assert.equal(on.value, false);
+    assert.equal(handler.state.alarmActive, false);
+  } finally {
+    handler.stop();
+  }
+});
