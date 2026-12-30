@@ -1,7 +1,6 @@
 'use strict';
 
 const path = require('node:path');
-const { METERED } = require('./lib/relays');
 const fs = require('node:fs');
 const { kindOf } = require('./lib/device');
 const { HubAlarmAccessory, HubAlarmSwitchAccessory } = require('./accessories/hub-devices');
@@ -517,7 +516,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   writeDashboardSnapshot() {
     try {
       fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-      const devices = [...this.devices.values(), ...[...this.relayDevices.values()].filter(relay => METERED.has(relay.kind))].map(dev => ({
+      const devices = [...this.devices.values(), ...this.relayDevices.values()].map(dev => ({
         id: dev.id,
         name: dev.name || dev.model || dev.id,
         model: dev.model || null,
@@ -548,7 +547,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         timeZone: this.timeZone,
         devices,
         homeDevices: [...this.homeDevices.values()].filter(dev => !dev.relayBox?.size).map(dev => ({ id: dev.id, name: dev.name || dev.model || dev.id, model: dev.model || null, ip: dev.ip || null, online: Boolean(dev.lastSeen && !dev.lastError), lastError: dev.lastError || null, kind: dev.kind || kindOf(dev.rec || dev) })),
-        relayChildren: [...this.relayDevices.values()].filter(relay => METERED.has(relay.kind)).map(relay => ({ id: relay.id, name: relay.name || relay.model || relay.id, model: relay.model || null, ip: relay.ip || null, online: Boolean(relay.reading), lastError: relay.lastError || null, kind: relay.kind, powerCapable: relay.powerCapable === true, parentId: relay.parentId, parentName: relay.parent?.name || relay.parent?.model || relay.parentId, isRelayChild: true, watts: Number.isFinite(relay.reading?.watts) ? relay.reading.watts : null })),
+        relayChildren: [...this.relayDevices.values()].map(relay => ({ id: relay.id, name: relay.name || relay.model || relay.id, model: relay.model || null, ip: relay.ip || null, online: Boolean(relay.reading), lastError: relay.lastError || null, kind: relay.kind, powerCapable: relay.powerCapable === true, parentId: relay.parentId, parentName: relay.parent?.name || relay.parent?.model || relay.parentId, isRelayChild: true, watts: Number.isFinite(relay.reading?.watts) ? relay.reading.watts : null })),
         hubs: [...this.hubs.values()].map(hub => ({ id: hub.id, name: hub.name || hub.model, model: hub.model, ip: hub.ip, online: !hub.lastChildrenError, lastError: hub.lastChildrenError || null })),
         hubChildren: [...this.hubChildren.values()],
         totals: {
