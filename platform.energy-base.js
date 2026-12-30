@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const { METERED } = require('./lib/relays');
 const fs = require('node:fs');
 const { kindOf } = require('./lib/device');
 const { HubAlarmAccessory, HubAlarmSwitchAccessory } = require('./accessories/hub-devices');
@@ -435,7 +436,8 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     const outletType = matter?.deviceTypes?.OnOffOutlet;
     if (!outletType) return;
     for (const dev of [...this.devices.values(), ...this.relayDevices.values()]) {
-      if (dev.rec?.family === 'kasa' || dev.powerCapable !== true) continue;
+      const outletEndpoint = dev.parent?.childCall ? METERED.has(dev.kind) : ['plug', 'switch'].includes(dev.kind);
+      if (!outletEndpoint || dev.rec?.family === 'kasa' || dev.powerCapable !== true) continue;
       const preference = this.devicePreference(dev.id);
       if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
       const uuid = this.matterOutletUuid(dev);
