@@ -13,6 +13,7 @@ module.exports = (api) => {
       this.config = config || {};
       this.busy = false;
       this.attempts = 0;
+      this.log.info(`Matter verifier diagnostics: isMatterEnabled=${typeof api.isMatterEnabled === 'function' ? api.isMatterEnabled() : 'missing'}, matterApi=${Boolean(api.matter)}, storagePath=${api.user.storagePath()}`);
       this.timer = setInterval(() => void this.verify(api), 500);
       api.on('shutdown', () => clearInterval(this.timer));
     }
