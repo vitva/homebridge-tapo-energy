@@ -26,7 +26,7 @@ const gone = (code = 'ETIMEDOUT') => Object.assign(new Error('no answer'), { cod
 function platform(extra = {}) {
   const lines = [];
   const say = (m) => lines.push(m);
-  return Object.assign(Object.create(TapoHubPlatform.prototype), {
+  const p = Object.assign(Object.create(TapoHubPlatform.prototype), {
     lines, log: { debug() {}, info: say, warn: say, error: say }, config: {}, accounts: [], pollMs: 3000,
     ...Object.fromEntries(['cached', 'handlers', 'devices', 'garages', 'matterPlugs', 'matterTwins', 'matterCached', 'failures', 'overrides', 'buttonCfg', 'watchers', 'childBySerial', 'loops'].map((k) => [k, new Map()])),
     schedule() {}, requestRediscovery() {}, statusLights: { add() {}, remove() {} },
@@ -35,6 +35,10 @@ function platform(extra = {}) {
       platformAccessory: function make(name, uuid) {return Object.assign(new hap.Accessory(name, uuid), { context: {} });},
     }, ...extra,
   });
+  // Energy Edition separates HomeKit accessory handlers from device/runtime handlers.
+  // The upstream fixture has one map; alias both names to preserve its test semantics.
+  p.homeHandlers = p.handlers;
+  return p;
 }
 const char = (h, service, c) => (h.accessory || h).getService(service).getCharacteristic(c);
 const answer = (p) => p.catch((status) => {
