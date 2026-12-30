@@ -40,7 +40,7 @@ function fnv1a(value) {
 }
 
 test('maintenance controls remain present and chart auto-positioning is wired', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'energy.html'), 'utf8');
   assert.match(html, /id="reset-accumulation"/);
   assert.match(html, /id="clear-history"/);
   assert.match(html, /id="keep-data"/);
@@ -74,7 +74,7 @@ test('server history endpoint reads the release CSV archive and export uses form
 });
 
 test('export UI delegates the actual save to the platform-compatible downloader', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'energy.html'), 'utf8');
   assert.ok(html.includes('<script src="csv-download.js"></script>'));
   assert.ok(html.includes('await window.TapoCsvDownload.createLink('));
   assert.match(extractFunction(html, 'exportCsv'), /while \(!done\)/);
@@ -144,7 +144,7 @@ test('CSV downloader prepares a Blob URL on desktop and revokes it on cleanup', 
 
 
 test('chart caption spacing, axis title removal, and all-devices label are applied', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'energy.html'), 'utf8');
   assert.match(html, /class="small text-muted mt-3" id="chart-caption"/);
   assert.doesNotMatch(html, /axisTitle|Время · часы/);
   assert.match(html, /<option value="">Все устройства<\/option>/);
