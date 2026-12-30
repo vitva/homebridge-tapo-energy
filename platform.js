@@ -20,7 +20,7 @@ const { GarageAccessory } = require('./accessories/garage');
 const { RelayAccessory, BlindAccessory } = require('./accessories/relay');
 const { FanAccessory } = require('./accessories/fan');
 const { DeviceScheduler } = require('./lib/device-scheduler');
-const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays, METERED } = require('./lib/relays');
+const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays, METERED } = require('./lib/relay-box');
 const { sanitize: sanitizeRelayLog, changes: relayChanges } = require('./lib/relay-log');
 const { FastLane, normSerial } = require('./lib/matter/fastlane');
 const PLUGIN = 'homebridge-tapo-energy', PLATFORM = 'TapoEnergy';
