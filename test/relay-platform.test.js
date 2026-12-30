@@ -575,7 +575,8 @@ test('H100 child removal keeps its HomeKit identity and re-pairing resumes event
   assert.equal(platform.homeHandlers.get(child.device_id), handler,
     'a complete inventory without the child must retain the accessory handler');
   assert.equal(handler.reachable, false);
-  assert.equal(platform.hubWatchers.get(hub.id)?.children.has(child.device_id), false);
+  assert.ok(!platform.hubWatchers.get(hub.id)?.children.has(child.device_id),
+    'the removed child must not remain in an active trigger-log watcher');
   assert.equal(unregistered.some(item => item.context.deviceId === child.device_id), false,
     'removing a child from the hub must not unregister its HomeKit identity');
 
