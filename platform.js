@@ -82,8 +82,15 @@ class TapoEnergyPlatform {
     this.deviceScheduler = new DeviceScheduler({
       poll: dev => this.pollScheduledDevice(dev),
       intervalFor: dev => this.hubs.has(dev.id) ? (dev.hasStates ? 1500 : 60000) : 3000,
-      retryFor: (_dev, failures) => Math.min(30000, 3000 * (2 ** Math.min(failures, 3))),
-      onError: (error, dev, failures) => this.log.debug((dev.name || dev.model || dev.id) + ': device loop failed (' + failures + '): ' + error.message),
+      retryFor: (dev, failures) => {
+        if (['NO_ACCOUNT', 'WRONG_LOGIN', 'BRIDGE_FULL'].includes(dev.lastErrorCode)) return 10 * 60 * 1000;
+        if (dev.lastErrorCode === 'LOGIN_CHANGED') return 5000;
+        return Math.min(30000, 3000 * (2 ** Math.min(failures, 4)));
+      },
+      onError: (error, dev, failures) => {
+        if (dev.lastErrorCode === 'LOGIN_CHANGED' || dev.lastErrorCode === 'REFUSED' || failures >= 2) this.lastDiscoveryAt = 0;
+        this.log.debug((dev.name || dev.model || dev.id) + ': device loop failed (' + failures + '): ' + error.message);
+      },
       isStopped: () => this.stopped,
     });
     // Kept injectable so discovery lifecycle can be tested without LAN hardware.
