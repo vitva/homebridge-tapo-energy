@@ -78,14 +78,23 @@ The Energy Edition adapter now has an explicit hidden-energy hook:
 - hidden channels do not create HomeKit handlers or individual Matter outlets;
 - visible siblings of a hidden child can still be published normally.
 
-Lifecycle tests were added for a hidden P110M and a hidden S112 relay. These changes have been committed but **have not yet been confirmed by a completed CI run or physical-device testing**.
+Lifecycle tests were added for a hidden P110M and a hidden S112 relay. The CI matrix passed on Node 20.18, 22.20, 24, and 26; physical-device testing is still pending.
+
+## CI verification
+
+Verified on code commit `f287342d069382a7ea07e616fc03cceb491f7c8f`:
+
+- CI run `52751502235`: success on Node 20.18, 22.20, 24, and 26.
+- Each runtime ran 525 tests: 524 passed, 0 failed, 1 skipped.
+- ESLint, upstream runtime/UI syntax checks, Homebridge compatibility smoke test, Homebridge 2 ESM loading, and Python checks passed.
+- The append-only history archive stress test (>1.5 million rows) passed.
+- Matter runtime run `52751502064`: success. An independent Matter controller read cumulative imported energy `1235500 mWh` and active power `42000 mW`; unavailable voltage/current remained null.
 
 ## Remaining work — do not call this release-ready
 
-1. Run the full unit/lint matrix and Matter runtime verifier on the current branch head.
-2. Run the upstream end-to-end coverage relevant to startup-while-away, relays, hub children, cameras, and device recovery against the Energy Edition adapter.
-3. Finish semantic diffs for the 30 shared paths whose blobs differ, especially device/discovery/hubwatch, transports, Matter fast lane, relay handling, UI settings, and configuration schema.
-4. Verify hidden S112/S110E relay behavior and energy collection on real hardware, including mode changes and removal/reappearance.
-5. Only after these checks, decide whether any remaining differences are intentional Energy Edition extensions or missing Tapo Hub behavior.
+1. Run the upstream end-to-end coverage relevant to startup-while-away, relays, hub children, cameras, and device recovery against the Energy Edition adapter.
+2. Finish semantic diffs for the 30 shared paths whose blobs differ, especially device/discovery/hubwatch, transports, Matter fast lane, relay handling, and UI settings.
+3. Verify hidden S112/S110E relay behavior and energy collection on real hardware, including mode changes and removal/reappearance.
+4. Only after these checks, decide whether any remaining differences are intentional Energy Edition extensions or missing Tapo Hub behavior.
 
 **Current conclusion:** the Energy Edition runtime has broad structural parity with the beta.4 development baseline, and several specific parity gaps have been fixed. Full behavioral parity is not yet proven; no beta release is approved by this audit.
