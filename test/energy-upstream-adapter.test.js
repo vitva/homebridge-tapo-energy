@@ -684,6 +684,59 @@ test('hidden metered relay is read by RelayBox polling without HomeKit or Matter
 });
 
 
+test('energy-capable relay child is retained for accounting before its first confirmed On/Off state', async () => {
+  const runtime = makeRuntime();
+  const parentId = 's112-energy-only-parent';
+  const relayId = 's112-energy-only-child';
+  const parent = {
+    id: parentId,
+    kind: 'plug',
+    rec: { id: parentId, model: 'S112', family: 'tapo', mac: 'AA:BB:CC:DD:EE:FF' },
+    info: { nickname: 'S112 energy-only' },
+    childCall: async (_childId, requests) => requests.map(request => ({
+      method: request.method,
+      error_code: 0,
+      result: request.method === 'get_energy_usage'
+        ? { current_power: 9200, today_energy_mwh: 12500, month_energy_mwh: 68000 }
+        : request.method === 'get_current_power'
+          ? { current_power: 9200 }
+          : { power_mw: 9200 },
+    })),
+  };
+  runtime.overrides.set(parentId, { hidden: true });
+  runtime.devicePreference = id => ({ hidden: id === parentId });
+  const box = new RelayBox(runtime, parent);
+  parent.relays = box;
+  runtime.devices.set(parentId, parent);
+  runtime.installRelayEnergyAdapter(parent);
+
+  try {
+    await box.apply(Object.assign([{
+      device_id: relayId,
+      category: 'plug.relaymodel.sub-plug',
+      nickname: 'Energy-only channel',
+      position: 1,
+      // device_on is intentionally absent: no HomeKit state may be fabricated.
+    }], { complete: true }));
+
+    const relay = box.relays.get(relayId);
+    assert.ok(relay, 'the child remains in the RelayBox inventory');
+    assert.equal(relay.kind, null, 'the child has no confirmed controllable state');
+    assert.equal(runtime.relayDevices.has(relayId), true,
+      'the Energy Edition registry tracks the energy-only child');
+    assert.equal(runtime.handlers.has(relayId), false);
+    assert.equal(runtime.matterPlugs.has(relayId), false);
+
+    await box.readEnergy();
+    assert.equal(runtime.store.counter(relayId).started, true,
+      'the existing RelayBox poller records its cumulative energy');
+    assert.equal(runtime.store.counter(relayId).totalWh, 68);
+    assert.equal(relay.reading.watts, 9.2);
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('hidden metered relay is accounted through the complete upstream parent poll lifecycle', async () => {
   const runtime = makeRuntime();
   const id = 'hidden-s112-parent-full-poll';
