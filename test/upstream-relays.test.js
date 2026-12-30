@@ -94,6 +94,34 @@ for (const form of ['both', 'multiple', 'single']) {
   });
 }
 
+
+test('S110E: its single child relay is discovered, controlled and metered like Tapo Hub beta.4', async () => {
+  const sim = await new TapoSim({
+    ...ME,
+    model: 'S110E',
+    type: 'SMART.TAPOSWITCH',
+    relays: [{ category: SW, nickname: 'Wall switch', watts: 18.6, today: 42, month: 310 }],
+  }).start();
+  try {
+    const d = dev(sim);
+    assert.strictEqual(d.kind, 'switch');
+    assert.strictEqual(mayHaveRelays(d.rec, { device_on: false }), true);
+    const children = await d.getChildren();
+    assert.strictEqual(children.length, 1);
+    assert.strictEqual(children.complete, true);
+    const child = usedRelays(children)[0];
+    assert.strictEqual(child.nickname, 'Wall switch');
+    const relay = new Relay(d, child, 'switch');
+    await relay.setInfo({ device_on: true });
+    assert.strictEqual(sim.relays[0].device_on, true);
+    assert.deepStrictEqual(await relay.getEnergy(), { watts: 19, todayWh: 42, monthWh: 310 });
+    assert.ok(sim.requests.some(request => request.method === 'control_child'),
+      'the child command must use the upstream control_child transport');
+  } finally {
+    await sim.stop();
+  }
+});
+
 test('relays: the message is the one the Tapo app sends', async () => {
   const sim = await new TapoSim({ ...ME, model: 'S112', relays: [{ category: MOTOR }] }).start();
   try {
