@@ -125,6 +125,27 @@ test('S112 publishes two independent HomeKit switches and records per-relay ener
   assert.deepEqual(snapshot.relayChildren.map(d => d.id).sort(), ['s112-relay-a', 's112-relay-b']);
 });
 
+test('a complete empty relay inventory removes stale child accessories', async t => {
+  const { platform, unregistered } = makePlatform(t);
+  const { parent } = s112Parent();
+  parent.transport = {};
+  await platform.setupRelayBox(parent, parent.info);
+  assert.deepEqual([...parent.relayBox.keys()], ['s112-relay-a', 's112-relay-b']);
+  assert.equal(platform.homeHandlers.has('s112-relay-a'), true);
+  assert.equal(platform.homeHandlers.has('s112-relay-b'), true);
+
+  parent.getChildren = async () => Object.assign([], { complete: true });
+  assert.equal(await platform.pollRelayChildren(parent), true);
+
+  assert.equal(parent.relayBox.size, 0);
+  assert.equal(platform.homeHandlers.has('s112-relay-a'), false);
+  assert.equal(platform.homeHandlers.has('s112-relay-b'), false);
+  assert.equal(platform.relayDevices.has('s112-relay-a'), false);
+  assert.equal(platform.relayDevices.has('s112-relay-b'), false);
+  assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-a'));
+  assert.ok(unregistered.some(a => a.UUID === 'uuid:s112-relay-b'));
+});
+
 test('relay parent loop publishes child state before sampling each relay energy channel', async t => {
   const { platform } = makePlatform(t);
   const { parent } = s112Parent();
