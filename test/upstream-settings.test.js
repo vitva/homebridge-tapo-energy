@@ -22,3 +22,33 @@ test('settings that can\'t be used are left out and named, the rest stays', () =
   assert.deepEqual(config, { buttons: [{ id: 'b', rotate: undefined }, { id: 'c', rotate: { mode: 'level', targets: [{ type: 'tapo', id: 'l' }], target: undefined } }], hosts: ['192.0.2.1'], buttonPollMs: 500, sweep: false });
   assert.deepEqual(ignored, ['accounts', 'devices', 'buttons (1 of 3)', 'cameras', 'hosts (3 of 4)', 'pollSeconds', 'ffmpegPath', 'matterFastLane', 'buttons[0].rotate', 'buttons[1].rotate.target', 'buttons[1].rotate.targets']);
 });
+
+
+test('device polling settings retain Tapo Hub beta defaults and the runtime uses a three-second base cycle', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { EventEmitter } = require('node:events');
+  const { TapoHubPlatform } = require('../platform.base');
+  const schema = require('../config.schema.json').schema.properties;
+  assert.deepEqual(
+    { type: schema.pollSeconds.type, default: schema.pollSeconds.default, minimum: schema.pollSeconds.minimum, maximum: schema.pollSeconds.maximum },
+    { type: 'number', default: 3, minimum: 1, maximum: 60 },
+  );
+  assert.equal(Object.hasOwn(schema, 'matterPollSeconds'), false,
+    'an unused Matter-specific interval must not be presented as a working setting');
+
+  const storage = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-hub-poll-default-'));
+  const events = new EventEmitter();
+  const platform = new TapoHubPlatform(
+    { debug() {}, info() {}, warn() {}, error() {} },
+    { email: 'owner@example.com', password: 'local-pass' },
+    { user: { storagePath: () => storage }, on: events.on.bind(events) },
+  );
+  try {
+    assert.equal(platform.pollMs, 3000);
+  } finally {
+    platform.stop();
+    fs.rmSync(storage, { recursive: true, force: true });
+  }
+});
