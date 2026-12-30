@@ -81,6 +81,53 @@ test('upstream RelayBox child energy reads feed the same Energy Edition counter'
 });
 
 
+test('live upstream RelayBox changes stay in the Energy Edition relay registry', async () => {
+  const runtime = makeRuntime();
+  runtime.refreshEnergyDevices = () => {};
+  runtime.requestMatterSync = async () => {};
+  const parent = {
+    id: 's112-parent-live',
+    childCall: async () => [],
+    relays: {
+      relays: new Map(),
+      async apply(next) {
+        this.relays = next;
+        return 'applied';
+      },
+    },
+  };
+  const makeRelay = id => ({
+    id,
+    kind: 'plug',
+    parent,
+    rec: { id, model: 'S112' },
+    getEnergy: async () => ({ watts: 8, todayWh: 40, monthWh: 200 }),
+  });
+  const first = makeRelay('s112-relay-first');
+  parent.relays.relays.set(first.id, first);
+
+  runtime.installRelayEnergyAdapter(parent);
+  assert.strictEqual(runtime.relayDevices.get(first.id), first);
+  assert.equal(first.isRelay, true);
+  assert.equal(first.parentId, parent.id);
+  await first.getEnergy();
+  assert.equal(runtime.store.counter(first.id).started, true);
+
+  const second = makeRelay('s112-relay-second');
+  const result = await parent.relays.apply(new Map([[second.id, second]]));
+  assert.equal(result, 'applied');
+  assert.equal(runtime.relayDevices.has(first.id), false,
+    'a relay removed by a Tapo work-mode change is removed from energy totals');
+  assert.strictEqual(runtime.relayDevices.get(second.id), second,
+    'a newly-created relay is added without a second polling loop');
+  assert.equal(second.isRelay, true);
+  assert.equal(second.parentId, parent.id);
+  await second.getEnergy();
+  assert.equal(runtime.store.counter(second.id).started, true);
+  runtime.stop();
+});
+
+
 test('new runtime wires H100 SecuritySystem and optional automation Switch from per-hub preferences', () => {
   const runtime = makeRuntime();
   const servicesByAccessory = new Map();
