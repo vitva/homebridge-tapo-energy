@@ -91,6 +91,18 @@ The upstream development branch still points to `e022f72471a9f1f0df47d82b2fd5faa
 
 These differences are explicitly classified as integration, storage-namespace, or lifecycle-safety additions. They are not evidence of missing upstream beta.4 methods. Their regression tests remain part of the CI suite.
 
+### Upstream regression suite restored
+
+The beta.4 regression scenarios that had no equivalent Energy Edition coverage are now included verbatim (with only the Homebridge platform fixture redirected to the pinned upstream base runtime and the HAP ESM import made Node 20-compatible):
+
+- `test/shown-states.test.js` → `test/upstream-shown-states.test.js` (13 tests)
+- `test/regressions.test.js` → `test/upstream-regressions.test.js` (21 tests)
+- `test/tpap.test.js` → `test/upstream-tpap-compat.test.js` (11 tests)
+
+The upstream garage accessory expects a single handler map; Energy Edition separates runtime and HomeKit handlers. The garage sensor lookup now supports the Energy Edition map and the upstream map, while the regression fixture aliases them to reproduce upstream semantics.
+
+Latest CI for commit `89b9cce6e597c91f51e713643a6e14ac8453c34b`: 595 tests passed, 0 failed on Node 20.18, 22.20, 24 and 26; lint, syntax checks, Python checks, and Homebridge 2 ESM loading all passed. Matter runtime integration and the archive stress job were still running when this note was written.
+
 ### Accessory behavior checks
 
 - The upstream accessory method sets are present in Energy Edition. The H100 implementation is intentionally split between `hub-devices-base.js` and `hub-devices.js`; the upstream `send` behavior is inherited from the base class.
