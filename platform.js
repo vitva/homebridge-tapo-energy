@@ -838,9 +838,10 @@ class TapoEnergyPlatform {
       parent.relaySetupBusy = false;
     }
   }
-  async pollRelayTelemetry() {
+  async pollRelayTelemetry(onlyParent = null) {
     const groups = new Map();
     for (const relay of this.relayDevices.values()) {
+      if (onlyParent && relay.parent !== onlyParent) continue;
       if (!METERED.has(relay.kind) || relay.energyCapable === false) continue;
       const preference = this.devicePreference(relay.id);
       if (preference.hidden) continue;
@@ -854,6 +855,7 @@ class TapoEnergyPlatform {
     }
     await mapWithConcurrency([...groups.entries()], this.pollConcurrency, async ([parent, relays]) => {
       await this.withDeviceRead(parent, async () => {
+        let sampled = false;
         for (const relay of relays) {
           try {
             const reading = await relay.getEnergy();
@@ -888,8 +890,13 @@ class TapoEnergyPlatform {
             relay.lastError = error.message;
             this.log.debug((relay.name || relay.id) + ': relay energy read failed: ' + error.message);
           } finally {
+            sampled = true;
             this.relayTelemetryAt.set(relay.id, Date.now());
           }
+        }
+        if (sampled) {
+          this.writeDashboardSnapshot();
+          await this.requestMatterSync();
         }
       });
     });
@@ -1047,7 +1054,6 @@ class TapoEnergyPlatform {
       // beta.3. Hubs, ordinary accessories and metered plugs no longer wait in
       // a shared global state/energy queue.
       this.ensureDeviceLoops();
-      await this.pollRelayTelemetry();
       if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
         this.store.accountInitialized = true;
         this.store.dirty = true;
@@ -1149,7 +1155,21 @@ class TapoEnergyPlatform {
   }
   async pollScheduledDevice(dev) {
     if (this.stopped) return false;
-    if (this.devices.has(dev.id)) return this.pollScheduledEnergyDevice(dev);
+    if (dev.relayBox?.size) {
+      let stateOk = false;
+      const acquired = await this.withDeviceRead(dev, async () => {
+        stateOk = await this.pollRelayChildren(dev) !== false;
+      });
+      if (acquired && stateOk) await this.pollRelayTelemetry(dev);
+      const success = acquired && stateOk;
+      this.noteDeviceRecovery(dev, success);
+      return success;
+    }
+    if (this.devices.has(dev.id)) {
+      const ok = await this.pollScheduledEnergyDevice(dev);
+      this.noteDeviceRecovery(dev, ok);
+      return ok;
+    }
     let ok = false;
     const acquired = await this.withDeviceRead(dev, async () => {
       if (this.hubs.has(dev.id)) {
@@ -1169,7 +1189,7 @@ class TapoEnergyPlatform {
       // Ported Tapo Hub beta.3 sequence: read the live device state first,
       // publish HomeKit/Matter On-Off, then sample energy only when due.
       stateOk = await this.readDevice(dev, { stateOnly: true }) !== false;
-      if (!stateOk) return;
+      if (!stateOk || dev.relayBox?.size) return;
       const preference = this.devicePreference(dev.id);
       const uuid = dev.powerCapable === true ? this.matterOutletUuid(dev) : null;
       const matterOutlet = Boolean(uuid && this.matterEnabled() && !preference.hidden &&
