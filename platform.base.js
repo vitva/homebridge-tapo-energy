@@ -379,6 +379,9 @@ class TapoHubPlatform {
         mp.setReachable(true);
         mp.update(info);
       }
+      // Energy Edition can publish its own Matter On/Off endpoint here,
+      // before a slower telemetry read begins.
+      if (typeof this.energyStateChanged === 'function') await this.energyStateChanged(dev, info);
       if (dev.alarm) {dev.alarm.update(info);}
       if (['plug', 'switch', 'kasa-plug'].includes(dev.kind)) {this.explain(dev, info);}
       for (const x of dev.extras || []) {await this.refreshExtra(dev, x, info);}
