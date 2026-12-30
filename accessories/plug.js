@@ -48,7 +48,7 @@ class PlugAccessory extends BaseAccessory {
   }
 
   /**
-   * Match Tapo Hub beta.3: off is never in use. On, a metered plug waits for
+   * Energy Edition: off is never in use. On, a metered plug waits for
    * the next power sample; invalidate the previous sample so it is polled now.
    */
   switched() {
