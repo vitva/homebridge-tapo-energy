@@ -23,6 +23,8 @@ test('removed H100 children stop log polling and resume when paired again', asyn
     setReachable(value) { reachable.push(value); },
     updateChild() {},
   };
+  // refreshChildren updates existing handlers from the fresh inventory snapshot.
+  platform.handlers.set('contact-1', handler);
   const hub = {
     id: 'hub-1',
     childHandlers: [handler],
