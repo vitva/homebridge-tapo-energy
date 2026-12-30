@@ -1,7 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Relay, relayKind, usedRelays, relayNames, mayHaveRelays } = require('../lib/relay-box');
+const { relayKind, usedRelays, relayNames, mayHaveRelays } = require('../lib/relay-box');
+const { Relay } = require('../lib/relays');
 
 test('relay model detection follows Tapo Hub beta 1.0.0-beta.3', () => {
   assert.equal(mayHaveRelays({ model: 'S112' }, { device_on: false }), true);
