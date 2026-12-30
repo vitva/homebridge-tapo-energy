@@ -437,13 +437,14 @@ class TapoEnergyPlatform {
         const stale = accessory.getService(Service.Switch);
         if (stale) accessory.removeService(stale);
       }
-      handler = new HubAlarmAccessory(this, accessory, hub, mode);
+      handler = new HubAlarmAccessory(this, accessory, hub, mode, info);
       handler.setInfo({ model: hub.model, serial: hub.mac, firmware: info.fw_ver });
       this.hubAlarmHandlers.set(hub.id, handler);
       this.homeHandlers.set(hub.id, handler);
+    } else {
+      handler.update(info);
     }
     handler.setReachable(true);
-    handler.update(info);
     if (shouldPublishSwitch) {
       if (switchHandler && switchHandler.alarmHandler !== handler) removeAutomationSwitch();
       if (!switchHandler) {
@@ -1006,12 +1007,14 @@ class TapoEnergyPlatform {
         const last = this.deviceTelemetryAt.get(dev.id) || 0;
         return now - last >= interval;
       };
-      await mapWithConcurrency([...this.devices.values()].filter(telemetryDue), this.pollConcurrency, async dev => {
-        await this.withDeviceRead(dev, async () => {
-          try { await this.readDevice(dev); }
-          finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
-        });
-      });
+      // Publish hub and ordinary HomeKit states before the slower energy
+      // telemetry pass. H100 getChildren() already contains the child snapshot,
+      // so its accessories can be updated without per-child network requests.
+      await mapWithConcurrency(
+        [...this.hubs.values()].filter(hub => !hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000),
+        2,
+        hub => this.readHubChildren(hub),
+      );
       await mapWithConcurrency(
         [...this.homeDevices.values()].filter(dev => !['plug', 'unknown'].includes(dev.kind) && telemetryDue(dev)),
         this.pollConcurrency,
@@ -1020,11 +1023,15 @@ class TapoEnergyPlatform {
           finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
         }),
       );
-      await mapWithConcurrency(
-        [...this.hubs.values()].filter(hub => !hub.childrenCheckedAt || Date.now() - hub.childrenCheckedAt >= 60000),
-        2,
-        hub => this.readHubChildren(hub),
-      );
+      // Energy-capable plugs keep their existing combined info/energy read and
+      // accounting path; they simply no longer delay the initial state of hubs
+      // and non-metered HomeKit accessories.
+      await mapWithConcurrency([...this.devices.values()].filter(telemetryDue), this.pollConcurrency, async dev => {
+        await this.withDeviceRead(dev, async () => {
+          try { await this.readDevice(dev); }
+          finally { this.deviceTelemetryAt.set(dev.id, Date.now()); }
+        });
+      });
       await this.pollRelayTelemetry();
       if (!this.store.accountInitialized && [...this.store.counters.values()].some(counter => counter.started)) {
         this.store.accountInitialized = true;
