@@ -172,7 +172,7 @@ test('restores the account-scoped meter and unregisters legacy per-device meters
   try {
     const { platform, unregistered, updates } = ctx;
     platform.store.counter('plug-a').update({ todayWh: 1, monthWh: 10 });
-    platform.configureMatterAccessory({ UUID: 'uuid:legacy-device-meter' });
+    platform.configureMatterAccessory({ UUID: 'uuid:legacy-device-meter', context: { source: 'local-tapo-klap', deviceId: 'plug-a' } });
     platform.configureMatterAccessory({ UUID: `uuid:homebridge-tapo-energy:${platform.utilityAccount.account.id}:matter:ElectricalMeter`, context: { virtualMeter: true } });
     await platform.syncMatter();
     assert.equal(unregistered.length, 1);
