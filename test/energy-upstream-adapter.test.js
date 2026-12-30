@@ -757,3 +757,55 @@ test('hidden relay becomes visible again without replacing its energy counter', 
     runtime.stop();
   }
 });
+
+
+test('S112 work-mode replacement keeps retired lifetime energy and excludes the new relay baseline', async () => {
+  const runtime = makeRuntime();
+  const makeRelay = (id, monthWh) => ({
+    id,
+    kind: 'plug',
+    parent: { id: 's112-mode-parent', childCall: async () => [] },
+    rec: { id, model: 'S112' },
+    getEnergy: async () => ({ watts: 10, todayWh: monthWh, monthWh }),
+  });
+  const accountTotal = () => [...runtime.store.counters.values()].reduce((sum, counter) =>
+    sum + (counter.started ? Math.max(0, counter.totalWh - counter.accountOffsetWh) : 0), 0);
+
+  try {
+    const oldRelay = makeRelay('s112-mode-relay-switch', 2000);
+    runtime.attachEnergy(oldRelay);
+    await oldRelay.getEnergy();
+    assert.equal(runtime.store.counter(oldRelay.id).totalWh, 2000);
+    assert.equal(accountTotal(), 2000);
+
+    // The account meter is already commissioned before the work-mode change.
+    runtime.store.accountInitialized = true;
+    runtime.relayDevices.set(oldRelay.id, oldRelay);
+
+    // Tapo Hub replaces the old switch child with a new child ID in motor mode.
+    runtime.relayDevices.delete(oldRelay.id);
+    const newRelay = makeRelay('s112-mode-relay-motor', 1500);
+    runtime.attachEnergy(newRelay);
+    await newRelay.getEnergy();
+
+    assert.equal(runtime.relayDevices.has(oldRelay.id), false,
+      'retired relay leaves the live polling registry');
+    assert.equal(runtime.store.counter(oldRelay.id).totalWh, 2000,
+      'retired relay lifetime history remains persisted');
+    assert.equal(runtime.store.counter(newRelay.id).accountOffsetWh, 1500,
+      'new relay month-to-date baseline is excluded from an existing account');
+    assert.equal(accountTotal(), 2000,
+      'historical month usage is not added a second time during mode replacement');
+
+    await newRelay.getEnergy();
+    assert.equal(runtime.store.counter(newRelay.id).totalWh, 1500,
+      'unchanged source counter does not increase lifetime energy');
+    assert.equal(accountTotal(), 2000);
+
+    newRelay.getEnergy = async () => ({ watts: 10, todayWh: 1510, monthWh: 1510 });
+    // The wrapper calls the original reader captured at attach time; update that
+    // reader's source value through a mutable sample instead of replacing wrapper.
+  } finally {
+    runtime.stop();
+  }
+});
