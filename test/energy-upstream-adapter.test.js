@@ -173,3 +173,60 @@ test('new runtime wires H100 SecuritySystem and optional automation Switch from 
   alarm.stop();
   runtime.stop();
 });
+
+
+test('active runtime registers Matter outlets with cumulative energy and throttles energy updates', async () => {
+  const runtime = makeRuntime();
+  const registered = [];
+  const updates = [];
+  const dev = {
+    id: 'matter-energy-plug',
+    kind: 'plug',
+    model: 'P110M',
+    name: 'Kitchen plug',
+    rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:FF' },
+    powerCapable: true,
+    totalWh: 12.345,
+    info: { device_id: 'matter-energy-plug', device_on: true },
+    reading: { watts: 20 },
+  };
+  runtime.config = { publishEnergy: true, matterEnergyMode: 'individual' };
+  runtime.devices = new Map([[dev.id, dev]]);
+  runtime.relayDevices = new Map();
+  runtime.store.counters.set(dev.id, { totalWh: 12.345 });
+  runtime.matterRegistered = new Set();
+  runtime.matterCached = new Map();
+  runtime.matterRestored = new Set();
+  runtime.deviceMatterValues = new Map();
+  runtime.devicePreference = () => ({ hidden: false, entity: 'outlet', keepHomeKit: true, name: 'Kitchen plug' });
+  runtime.matterOutletUuid = item => `uuid:${item.id}`;
+  runtime.unregisterHomeAccessory = () => {};
+  runtime.homeHandlers = new Map();
+  runtime.api.matter = {
+    deviceTypes: { OnOffOutlet: 'OnOffOutlet' },
+    registerPlatformAccessories: async (_plugin, _platform, items) => registered.push(...items),
+    updateAccessoryState: async (uuid, cluster, value) => updates.push({ uuid, cluster, value }),
+  };
+
+  const wanted = new Set();
+  await runtime.syncMatterDeviceAccessories(wanted);
+  assert.deepEqual([...wanted], ['uuid:matter-energy-plug']);
+  assert.equal(registered.length, 1);
+  assert.deepEqual(registered[0].clusters.onOff, { onOff: true });
+  assert.deepEqual(registered[0].clusters.electricalPowerMeasurement, { activePower: 20000 });
+  assert.deepEqual(registered[0].clusters.electricalEnergyMeasurement, {
+    cumulativeEnergyImported: { energy: 12345 },
+  });
+
+  dev.totalWh = 13;
+  await runtime.syncMatterDeviceAccessories(wanted);
+  assert.ok(updates.some(item => item.cluster === 'electricalEnergyMeasurement' &&
+    item.value.cumulativeEnergyImported.energy === 13000));
+
+  dev.totalWh = 14;
+  const before = updates.filter(item => item.cluster === 'electricalEnergyMeasurement').length;
+  await runtime.syncMatterDeviceAccessories(wanted);
+  assert.equal(updates.filter(item => item.cluster === 'electricalEnergyMeasurement').length, before,
+    'cumulative energy is not resent more than once per minute');
+  runtime.stop();
+});
