@@ -547,14 +547,20 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     if (!outletType) return;
     for (const dev of [...this.devices.values(), ...this.relayDevices.values()]) {
       const outletEndpoint = dev.parent?.childCall ? METERED.has(dev.kind) : ['plug', 'switch'].includes(dev.kind);
-      if (!outletEndpoint || dev.rec?.family === 'kasa' || dev.powerCapable !== true) continue;
+      if (!outletEndpoint || dev.rec?.family === 'kasa') continue;
       const preference = this.devicePreference(dev.id);
       if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
       const uuid = this.matterOutletUuid(dev);
-      wanted.add(uuid);
       const existing = this.matterRegistered.has(uuid);
       const restored = this.matterRestored.has(uuid);
       const knownEndpoint = existing || restored;
+      // Keep a previously commissioned outlet in the wanted set while the
+      // first post-restart telemetry sample is still pending. Otherwise the
+      // generic stale-endpoint cleanup would unregister it before powerCapable
+      // can be rediscovered by Tapo Hub's normal poll.
+      if (knownEndpoint) wanted.add(uuid);
+      if (dev.powerCapable !== true && !knownEndpoint) continue;
+      wanted.add(uuid);
       const previous = this.deviceMatterValues.get(uuid) || {};
       const hasConfirmedOn = typeof dev.info?.device_on === 'boolean';
       // A new outlet needs a confirmed On/Off value before commissioning.
