@@ -209,3 +209,18 @@ Disposition: no accessory code was changed in this pass. The nine exact matches 
 - Updated BulbAccessory.update() to invalidate On only for a full device snapshot (device_id present) with no boolean device_on. Partial updates from the rotation engine remain unaffected.
 - Added a regression test verifying that On becomes unavailable on the malformed full snapshot, independent valid brightness remains readable, and a later valid On reading restores the characteristic.
 - This is a deliberate Energy Edition unavailable-state safeguard; the upstream beta.4 accessory defaults are not used to fabricate an On state.
+### Verification after accessory state correction
+
+Code commit 00d28f8e6c537a0439da8dccb2879692bf247553:
+- CI run 52796993010: success. Node 22.20, 24, and 26 each passed 614 tests with 0 failures; Node 20.18 passed 613 with 1 skipped and 0 failures. The append-only archive stress job also passed.
+- Matter runtime run 52796992995: success. Independent controller commissioning completed; it read cumulative imported energy 1,235,500 mWh and active power 42,000 mW from the Matter ElectricalMeter endpoint.
+- ESLint completed with 0 errors (766 existing warnings).
+
+Semantic notes from the accessory review:
+- Fan: initial Active is unavailable until a boolean device_on reading; a full snapshot identified by device_id but missing device_on invalidates Active. A partial control update without device_id does not clear it. Tests cover initial unavailability, recovery, and failed writes preserving the last confirmed state.
+- Hub sensors and battery: missing temperature, humidity, leak, contact, and battery fields remain unavailable rather than becoming 0 °C, no leak, or a fabricated 100% battery. Tests cover omitted readings and cache invalidation on later incomplete snapshots.
+- Garage: the sensor lookup supports both HomeKit handler maps and both open/contact state representations used by the Energy Edition H100 child adapter; command coalescing, sensor loss, and travel timeout are covered.
+- Relays/blinds: HomeKit reads require confirmed switch/position/calibration/motion data; partial relay command/event objects are not mistaken for full inventory snapshots. The retained upstream relay suite plus Energy Edition tests cover S110E child relay discovery, per-channel energy, control errors, calibrated and uncalibrated roller operation, stuck motor, and restart behavior.
+- Bulb: full snapshots with absent or non-boolean device_on invalidate only the On state; other valid fields continue to update. The new regression test covers missing and null values and subsequent recovery.
+
+These results verify automated behavior on the simulator/runtime. They do not replace testing against the user's physical H100/S112/S110E and live HomeKit installation.
