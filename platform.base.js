@@ -293,6 +293,9 @@ class TapoHubPlatform {
     }
     if (this.overrides.get(rec.id)?.hidden) {
       this.purgeHidden(dev);
+      // Tapo Hub normally stops here. Energy Edition keeps a hidden metered
+      // device on the same upstream scheduler so its lifetime usage is counted.
+      if (this.collectHiddenEnergy?.(dev)) this.schedule(dev, 0);
       return dev;
     }
     if (!dev.supported) {
@@ -376,7 +379,7 @@ class TapoHubPlatform {
           dev.ready = false; // all of it again at the next poll
           throw err;
         }
-        this.setupExtras(dev, info);
+        if (!this.overrides.get(dev.id)?.hidden) this.setupExtras(dev, info);
       } else if (dev.relays) {
         await dev.relays.poll();
       }
@@ -400,7 +403,8 @@ class TapoHubPlatform {
       for (const x of dev.extras || []) {await this.refreshExtra(dev, x, info);}
       // energy: every 30 s for HomeKit "In Use", every 10 s when Apple Home shows the watts (Matter)
       const every = mp ? 10_000 : 30_000;
-      if (!dev.relays && (h && h.updateEnergy || mp) && dev.energyCapable !== false && (!dev.lastEnergy || Date.now() - dev.lastEnergy > every - 500)) {
+      const collectHiddenEnergy = this.collectHiddenEnergy?.(dev) === true;
+      if (!dev.relays && (h && h.updateEnergy || mp || collectHiddenEnergy) && dev.energyCapable !== false && (!dev.lastEnergy || Date.now() - dev.lastEnergy > every - 500)) {
         dev.lastEnergy = Date.now();
         try {
           const e = await dev.getEnergy();
@@ -571,6 +575,18 @@ class TapoHubPlatform {
   async setupDevice(dev, info) {
     dev.ready = true;
     const o = this.overrides.get(dev.id) || {};
+    // Hidden metered devices have no HomeKit accessory, but their relay inventory
+    // still belongs to Tapo Hub and must be discovered/polled by its RelayBox.
+    if (o.hidden && this.collectHiddenEnergy?.(dev)) {
+      dev.ready = false;
+      if (['plug', 'switch', 'bulb', 'kasa-plug'].includes(dev.kind) && mayHaveRelays(dev.rec, info)) {
+        dev.relayBox = dev.relayBox || new RelayBox(this, dev);
+        const isBox = await dev.relayBox.setup(info);
+        if (isBox) dev.relays = dev.relayBox;
+      }
+      dev.ready = true;
+      return;
+    }
     const name = o.name || info.nickname || `${dev.rec.model}`;
     const { Categories } = this.api.hap;
     const hkId = info.device_id || dev.id;
