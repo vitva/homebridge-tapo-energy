@@ -537,3 +537,35 @@ test('hidden S112 is discovered and its relay energy is collected through the re
     'the same upstream scheduler continues to own retries and future polls');
   runtime.stop();
 });
+
+
+
+test('hidden metered devices with unsupported login are not put on the upstream poll scheduler', () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-p110-unsupported-login';
+  runtime.overrides.set(id, { hidden: true });
+  runtime.devicePreferences = require('../lib/device-preferences').normalizeDevicePreferences([
+    { id, hidden: true, entity: 'none' },
+  ]);
+  runtime.purgeHidden = () => {};
+  const scheduled = [];
+  runtime.schedule = (dev, delay) => scheduled.push({ id: dev.id, delay });
+
+  const dev = runtime.upsertDevice({
+    id,
+    ip: '127.0.0.1',
+    port: 80,
+    mac: 'AA:BB:CC:DD:EE:40',
+    protocol: 'dlklap',
+    family: 'tapo',
+    model: 'P110M',
+    type: 'SMART.TAPOPLUG',
+  });
+
+  assert.ok(dev);
+  assert.equal(dev.kind, 'plug');
+  assert.equal(dev.supported, false);
+  assert.equal(runtime.collectHiddenEnergy(dev), true);
+  assert.deepEqual(scheduled, [], 'unsupported protocol must not create a futile retry loop');
+  runtime.stop();
+});
