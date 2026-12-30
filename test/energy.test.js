@@ -521,3 +521,26 @@ test('history clearing suppresses legacy initial-baseline reconstruction after r
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('daily fallback survives restart and reconciles a returning monthly counter without double-counting', () => {
+  const first = new EnergyCounter();
+  first.update({ todayWh: 300, monthWh: 5300 }, new Date(2026, 0, 10));
+  assert.equal(first.update({ todayWh: 350, monthWh: null }, new Date(2026, 0, 10)), 5350);
+
+  const restored = new EnergyCounter(JSON.parse(JSON.stringify(first.toJSON())));
+  assert.equal(restored.dailyFallbackActive, true);
+  assert.equal(restored.update({ todayWh: 20, monthWh: null }, new Date(2026, 0, 11)), 5370);
+  assert.equal(restored.update({ todayWh: 30, monthWh: null }, new Date(2026, 0, 11)), 5380);
+  assert.equal(restored.update({ todayWh: 35, monthWh: 5385 }, new Date(2026, 0, 11)), 5385);
+  assert.equal(restored.update({ todayWh: 36, monthWh: 5386 }, new Date(2026, 0, 11)), 5386);
+});
+
+test('daily fallback reconciles correctly when the month rolls over before monthly data returns', () => {
+  const counter = new EnergyCounter();
+  counter.update({ todayWh: 500, monthWh: 9500 }, new Date(2026, 0, 31));
+  assert.equal(counter.update({ todayWh: 510, monthWh: null }, new Date(2026, 0, 31)), 9510);
+  assert.equal(counter.update({ todayWh: 30, monthWh: null }, new Date(2026, 1, 1)), 9540);
+  assert.equal(counter.update({ todayWh: 40, monthWh: null }, new Date(2026, 1, 2)), 9550);
+  assert.equal(counter.update({ todayWh: 45, monthWh: 45 }, new Date(2026, 1, 2)), 9555);
+  assert.equal(counter.update({ todayWh: 46, monthWh: 46 }, new Date(2026, 1, 2)), 9556);
+});
