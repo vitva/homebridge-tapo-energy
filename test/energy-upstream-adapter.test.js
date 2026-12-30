@@ -560,3 +560,60 @@ test('hidden metered relay is read by RelayBox polling without HomeKit or Matter
     runtime.stop();
   }
 });
+
+
+test('hidden metered relay is accounted through the complete upstream parent poll lifecycle', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-s112-parent-full-poll';
+  const parent = {
+    id,
+    kind: 'plug',
+    name: 'Hidden S112',
+    model: 'S112',
+    rec: { id, model: 'S112', family: 'tapo', mac: 'AA:BB:CC:DD:EE:FF' },
+    info: { nickname: 'Hidden S112', device_on: true, device_mode: 'switch' },
+    ready: true,
+    away: false,
+    refused: false,
+    lastInfo: Date.now(),
+    getInfo: async () => ({ nickname: 'Hidden S112', device_on: true, device_mode: 'switch' }),
+    getChildren: async () => [{
+      device_id: 'hidden-s112-relay-full-poll',
+      category: 'plug.relaymodel.sub-plug',
+      device_on: true,
+      nickname: 'Hidden channel',
+      position: 1,
+    }],
+    childCall: async (_childId, requests) => requests.map(request => {
+      if (request.method === 'get_energy_usage') {
+        return { method: request.method, error_code: 0, result: { current_power: 9200, today_energy_mwh: 12500, month_energy_mwh: 68000 } };
+      }
+      if (request.method === 'get_current_power') return { method: request.method, error_code: 0, result: { current_power: 9200 } };
+      if (request.method === 'get_emeter_data') return { method: request.method, error_code: 0, result: { power_mw: 9200 } };
+      return { method: request.method, error_code: -1002 };
+    }),
+  };
+  runtime.overrides.set(id, { hidden: true });
+  runtime.schedule = () => {};
+  runtime.explain = () => {};
+  runtime.writeDashboardSnapshot = () => {};
+  parent.relays = new RelayBox(runtime, parent);
+  runtime.devices.set(id, parent);
+  runtime.installRelayEnergyAdapter(parent);
+
+  try {
+    await runtime.poll(parent);
+    const relayId = 'hidden-s112-relay-full-poll';
+    assert.equal(parent.relays.relays.has(relayId), true,
+      'hidden metered relay remains in the RelayBox inventory');
+    assert.equal(runtime.relayDevices.has(relayId), true,
+      'the Energy Edition registry tracks the live child relay');
+    assert.equal(runtime.store.counter(relayId).started, true,
+      'the upstream parent poll invokes RelayBox polling and records its child energy');
+    assert.equal(runtime.store.counter(relayId).totalWh, 68);
+    assert.equal(runtime.handlers.has(relayId), false);
+    assert.equal(runtime.matterPlugs.has(relayId), false);
+  } finally {
+    runtime.stop();
+  }
+});
