@@ -362,22 +362,22 @@ test('account Matter meter sums each live energy counter once, including hidden 
   }
 });
 
-test('hidden energy-capable Tapo device is polled by the upstream scheduler and included without a HomeKit accessory', async () => {
+test('hidden energy-capable Tapo model outside the known model list is polled and accounted without HomeKit', async () => {
   const runtime = makeRuntime();
-  const id = 'hidden-p110-energy';
+  const id = 'hidden-unknown-model-energy';
   let energyReads = 0;
   const dev = {
     id,
     kind: 'plug',
-    model: 'P110M',
-    name: 'Hidden P110M',
-    rec: { id, model: 'P110M', family: 'tapo' },
+    model: 'TapoEnergySwitch-UnknownModel',
+    name: 'Hidden energy switch',
+    rec: { id, model: 'TapoEnergySwitch-UnknownModel', family: 'tapo' },
     ready: true,
     away: false,
     refused: false,
-    info: { device_id: id, device_on: true, nickname: 'Hidden P110M' },
+    info: { device_id: id, device_on: true, nickname: 'Hidden energy switch' },
     lastInfo: Date.now(),
-    getInfo: async () => ({ device_id: id, device_on: true, nickname: 'Hidden P110M' }),
+    getInfo: async () => ({ device_id: id, device_on: true, nickname: 'Hidden energy switch' }),
     // Tapo Hub devices expose getEnergy as the scheduler capability; Energy
     // Edition replaces its reader with the local KLAP telemetry adapter.
     getEnergy: async () => ({}),
