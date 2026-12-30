@@ -74,3 +74,18 @@ test('Relay energy reports missing metering as null rather than fabricated zero'
   ] }, { device_id: 'relay-no-meter' }, 'switch');
   assert.deepEqual(await relay.getEnergy(), { watts: null, todayWh: null, monthWh: null });
 });
+
+test('Relay exposes cumulative-only energy from its emeter response', async () => {
+  const relay = new Relay({
+    rec: { model: 'S112' },
+    childCall: async () => [
+      { method: 'get_energy_usage', error_code: -1002 },
+      { method: 'get_current_power', error_code: -1002 },
+      { method: 'get_emeter_data', error_code: 0, result: { power_mw: 4200, total_wh: 765 } },
+    ],
+  }, { device_id: 'relay-cumulative-only' }, 'switch');
+  assert.deepEqual(await relay.getEnergy(), {
+    watts: 4.2, todayWh: null, monthWh: null, cumulativeWh: 765,
+  });
+});
+
