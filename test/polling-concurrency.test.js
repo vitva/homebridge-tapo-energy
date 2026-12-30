@@ -390,7 +390,7 @@ test('initial state synchronization reads hubs and ordinary HomeKit devices befo
   assert.ok(platform.deviceScheduler.timers.has('hub-first') &&
     platform.deviceScheduler.timers.has('switch-first') &&
     platform.deviceScheduler.timers.has('plug-energy'),
-    'hubs, ordinary accessories and metered plugs each receive their own loop');
+  'hubs, ordinary accessories and metered plugs each receive their own loop');
   platform.deviceScheduler.stop();
   platform.readHubChildren = async hub => { order.push('hub'); hub.childrenCheckedAt = Date.now(); return true; };
   platform.readHomeDevice = async () => { order.push('homekit-device'); return true; };
