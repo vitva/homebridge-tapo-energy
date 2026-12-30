@@ -410,3 +410,46 @@ test('individual Matter outlets are not created for non-outlet energy endpoints'
   }
 });
 
+
+test('restores the account meter cumulative total after a Homebridge restart while all devices are offline', async () => {
+  const ctx = makePlatform();
+  try {
+    const { platform } = ctx;
+    const counter = platform.store.counter('plug-persisted');
+    counter.update({ todayWh: 25, monthWh: 1250 }, new Date('2026-12-30T10:00:00.000Z'));
+    counter.lastIntervalAt = '2026-12-30T10:00:00.000Z';
+    platform.store.save(true);
+
+    const restored = new TapoEnergyRuntime(
+      { info() {}, warn() {}, error() {}, debug() {} },
+      {},
+      {
+        matter: platform.api.matter,
+        isMatterEnabled: () => true,
+        hap: { uuid: { generate: value => 'uuid:' + value } },
+        user: { storagePath: () => ctx.directory },
+        on() {},
+      },
+    );
+    const uuid = 'uuid:' + 'homebridge-tapo-energy:' +
+      restored.utilityAccount.account.id + ':matter:ElectricalMeter';
+    restored.configureMatterAccessory({
+      UUID: uuid,
+      displayName: 'Home electricity',
+      context: { virtualMeter: true, matterEnergyPublicationMode: 'account-energy' },
+    });
+
+    await restored.syncMatter();
+
+    const energyUpdate = ctx.updates.find(update =>
+      update[0] === uuid && update[1] === 'electricalEnergyMeasurement');
+    assert.ok(energyUpdate, 'the restored account meter receives its saved cumulative value');
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.energy, 1250000);
+    assert.equal(energyUpdate[2].cumulativeEnergyImported.endTimestamp,
+      Math.floor(Date.parse('2026-12-30T10:00:00.000Z') / 1000));
+    assert.equal(restored.store.counter('plug-persisted').totalWh, 1250);
+    assert.equal(restored.devices.size, 0, 'no physical device needs to be online to restore the meter');
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
