@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { kindOf } = require('./lib/device');
 const { HubAlarmAccessory, HubAlarmSwitchAccessory } = require('./accessories/hub-devices');
-const { TapoHubPlatform, PLUGIN, PLATFORM } = require('./platform.base');
+const { TapoHubPlatform, PLUGIN, PLATFORM, unsupportedEnergyError } = require('./platform.base');
 const { EnergyStore } = require('./lib/energy');
 const { resolveTimeZone } = require('./lib/time-zone');
 const { createUtilityAccount } = require('./lib/utility-account');
@@ -208,14 +208,16 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       usage = await dev.request('get_energy_usage');
     } catch (error) {
       // Some energy-capable endpoints expose only the emeter service.
-      if (error?.code !== -1) throw error;
+      if (!unsupportedEnergyError(error)) throw error;
     }
     let emeter = {};
     try {
       emeter = await dev.request('get_emeter_data');
       dev.emeterSupported = true;
     } catch (error) {
-      dev.emeterSupported = false;
+      dev.emeterSupported = unsupportedEnergyError(error) ? false : undefined;
+      const usageHasEnergy = [usage.current_power, usage.today_energy_mwh, usage.today_energy, usage.month_energy_mwh, usage.month_energy].some(finite => typeof finite === 'number' && Number.isFinite(finite));
+      if (!usageHasEnergy && !unsupportedEnergyError(error)) throw error;
       if (!dev.emeterUnsupportedLogged) {
         this.log.debug(`${dev.name || dev.rec?.model || dev.id}: get_emeter_data unavailable (${error.message}); continuing with get_energy_usage`);
         dev.emeterUnsupportedLogged = true;
