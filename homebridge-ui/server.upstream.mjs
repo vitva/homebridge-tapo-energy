@@ -96,7 +96,7 @@ export class TapoHubUiServer extends HomebridgePluginUiServer {
         out.qr = qrMatrix(c.qrCode, this.homebridgeStoragePath);
         const vendors = { 4937: 'Apple Home', 4996: 'Apple Home', 24582: 'Google Home', 4362: 'SmartThings', 4631: 'Alexa', 4939: 'Home Assistant' };
         out.apps = [...new Set((c.fabrics || []).map((f) => vendors[f.rootVendorId] || f.label || `app ${f.rootVendorId}`))];
-      } catch {}
+      } catch { /* Matter diagnostics are optional on Homebridge 1.x. */ }
       return out;
     });
 
@@ -304,7 +304,7 @@ function qrMatrix(text, storagePath) {
       code.addData(text);
       code.make();
       return code.modules.map((row) => row.map((m) => (m ? 1 : 0)).join(''));
-    } catch {}
+    } catch { /* QR support is optional when Homebridge's vendor module is absent. */ }
   }
   return null;
 }
