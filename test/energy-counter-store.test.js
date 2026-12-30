@@ -220,3 +220,28 @@ test('cumulative-only fallback starts from its baseline when monthly telemetry b
   assert.equal(counter.update({ cumulativeWh: 2520 }, new Date('2026-12-30T10:02:00.000Z')), 520);
 });
 
+
+
+test('late relay account offset survives restart and only counts post-discovery energy', () => {
+  withDirectory(directory => {
+    const first = new EnergyStore(directory);
+    first.accountInitialized = true;
+    const relay = first.counter('s112-late-relay');
+    relay.update({ todayWh: 900, monthWh: 900 }, new Date('2026-12-30T10:00:00.000Z'));
+    first.setAccountOffset('s112-late-relay', relay.totalWh);
+    first.record('s112-late-relay', { watts: 0, todayWh: 900, monthWh: 900 }, relay.totalWh);
+    first.save(true);
+
+    const restored = new EnergyStore(directory);
+    const afterRestart = restored.counter('s112-late-relay');
+    assert.equal(restored.accountInitialized, true);
+    assert.equal(afterRestart.totalWh, 900);
+    assert.equal(afterRestart.accountOffsetWh, 900);
+
+    afterRestart.update({ todayWh: 925, monthWh: 925 }, new Date('2026-12-30T10:05:00.000Z'));
+    const accountTotal = [...restored.counters.values()].reduce((sum, counter) =>
+      sum + (counter.started ? Math.max(0, counter.totalWh - counter.accountOffsetWh) : 0), 0);
+    assert.equal(afterRestart.totalWh, 925, 'device lifetime total continues from its persisted baseline');
+    assert.equal(accountTotal, 25, 'account total includes only energy consumed after the relay was discovered');
+  });
+});
