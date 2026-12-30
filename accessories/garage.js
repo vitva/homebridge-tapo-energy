@@ -23,7 +23,8 @@ class GarageAccessory extends BaseAccessory {
 
   /** true: open, false: closed, undefined: the sensor is not there. */
   get open() {
-    const s = this.platform.homeHandlers.get(this.sensorId);
+    const handlers = this.platform.homeHandlers || this.platform.handlers;
+    const s = handlers?.get(this.sensorId);
     if (!s || !s.reachable) return undefined;
     if (s.state.open !== undefined) return Boolean(s.state.open);
     if (s.state.contact !== undefined) return Number(s.state.contact) === 1;
