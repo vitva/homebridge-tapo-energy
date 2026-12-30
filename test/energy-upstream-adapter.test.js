@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { TapoEnergyRuntime } = require('../platform.energy-base');
-const { RelayBox } = require('../lib/relays');
+const { RelayBox, Relay, relayKind } = require('../lib/relays');
 
 function makeRuntime() {
   const events = new EventEmitter();
@@ -1078,7 +1078,7 @@ test('S112 confirmed mode transition rebuilds the upstream relay set and keeps E
   box.build = async (used, layout) => {
     const next = new Map();
     for (const child of used) {
-      const kind = require('../lib/relays').relayKind(child);
+      const kind = relayKind(child);
       const relay = new Relay(parent, child, kind);
       relay.monthWh = child.device_id === switchId ? 40 : 45;
       relay.getEnergy = async () => ({ watts: 4, todayWh: 4, monthWh: relay.monthWh });
