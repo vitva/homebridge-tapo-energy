@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-test('pinned Tapo Hub beta.3 runtime base loads with Energy Edition platform identity', () => {
+test('Tapo Hub 1.0.0-beta.4 development runtime base loads with Energy Edition platform identity', () => {
   const base = require('../platform.base');
   assert.equal(typeof base.TapoHubPlatform, 'function');
   assert.equal(base.PLUGIN, 'homebridge-tapo-energy');
