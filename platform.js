@@ -81,7 +81,7 @@ class TapoEnergyPlatform {
     // One independent polling loop per metered device, matching Tapo Hub beta.3.
     this.deviceScheduler = new DeviceScheduler({
       poll: dev => this.pollScheduledDevice(dev),
-      intervalFor: dev => this.hubs.has(dev.id) ? (dev.children?.length ? 1500 : 60000) : 3000,
+      intervalFor: dev => this.hubs.has(dev.id) ? (dev.hasStates ? 1500 : 60000) : 3000,
       retryFor: (_dev, failures) => Math.min(30000, 3000 * (2 ** Math.min(failures, 3))),
       onError: (error, dev, failures) => this.log.debug((dev.name || dev.model || dev.id) + ': device loop failed (' + failures + '): ' + error.message),
       isStopped: () => this.stopped,
@@ -275,8 +275,8 @@ class TapoEnergyPlatform {
     // Shutdown can arrive while the initial network poll is in flight. Do not
     // resurrect timers or start the optional Matter node after Homebridge stops.
     if (this.stopped) return;
-    // HomeKit state remains on its independent 3-second cycle. The telemetry scheduler
-    // runs at the fastest configured cadence and applies a per-device 10/30-second deadline.
+    // Discovery, relay telemetry and aggregate Matter publication use the shared
+    // maintenance tick. Device state/energy reads run in independent per-device loops.
     this.pollTimer = setInterval(() => void this.poll(), this.pollIntervalMs);
     this.saveTimer = setInterval(() => this.store.save(), 60000);
     // The optional Fast Lane is a separate Matter node/fabric. It is never required
@@ -893,6 +893,12 @@ class TapoEnergyPlatform {
     });
     hub.childHandlers = hub.childHandlers || [];
     const present = new Set(children.map(child => child.device_id));
+    // Tapo Hub refreshes hubs with list-backed sensor states every 1.5 s;
+    // button-only hubs can keep the slower 60 s inventory cadence.
+    hub.hasStates = children.some(child => {
+      const kind = kindOf({ model: child.model, category: child.category, type: child.type });
+      return ['contact', 'leak', 'climate', 'presence', 'motion'].includes(kind);
+    });
     for (const childId of [...watcher.children.keys()]) {
       if (present.has(childId)) continue;
       if (children.complete === false) {
