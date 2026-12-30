@@ -60,3 +60,34 @@ test('failed plug command does not publish the requested state', async () => {
   await assert.rejects(handler.svc.getCharacteristic('On').setter(true), /-70402/);
   assert.equal(handler.readOn(), false);
 });
+
+test('plug immediately clears In Use when switched off after an energy reading', async () => {
+  const handler = fixture();
+  handler.update({ device_on: true });
+  handler.updateEnergy({ watts: 35 });
+  assert.equal(handler.readInUse(), true);
+  handler.device.lastEnergy = Date.now();
+  await handler.svc.getCharacteristic('On').setter(false);
+  assert.equal(handler.readInUse(), false);
+  assert.equal(handler.device.lastEnergy, 0);
+});
+
+test('metered plug waits for a fresh power sample after switching on', async () => {
+  const handler = fixture();
+  handler.update({ device_on: false });
+  handler.updateEnergy({ watts: 0 });
+  await handler.svc.getCharacteristic('On').setter(true);
+  assert.equal(handler.readInUse(), false, 'do not reuse the previous zero-watt sample');
+  assert.equal(handler.device.lastEnergy, 0);
+  handler.updateEnergy({ watts: 28 });
+  assert.equal(handler.readInUse(), true);
+});
+
+test('metered plug clears In Use on a polled transition to off', () => {
+  const handler = fixture();
+  handler.update({ device_on: true });
+  handler.updateEnergy({ watts: 28 });
+  assert.equal(handler.readInUse(), true);
+  handler.update({ device_on: false });
+  assert.equal(handler.readInUse(), false);
+});
