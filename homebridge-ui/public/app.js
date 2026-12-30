@@ -1,11 +1,11 @@
-// Tapo Hub settings page. Owns the whole platform block: every change is a read-modify-write of
+// Tapo Energy settings page. Owns the whole platform block: every change is a read-modify-write of
 // the live config, so options this page doesn't show are kept.
 
 (() => {
   const hb = window.homebridge;
   const $ = (id) => document.getElementById(id);
   const clone = (o) => JSON.parse(JSON.stringify(o));
-  const DEFAULT = { platform: 'TapoHub', name: 'Tapo Hub', accounts: [], devices: [], buttons: [] };
+  const DEFAULT = { platform: 'TapoEnergy', name: 'Tapo Energy', accounts: [], devices: [], buttons: [] };
 
   function h(tag, attrs = {}, ...kids) {
     const el = document.createElement(tag);
@@ -28,7 +28,7 @@
   const result = (el, text, kind) => {el.textContent = text || ''; el.className = `th-result ${kind || ''}`;};
   const badge = (text, kind) => h('span', { class: `th-badge ${kind || ''}` }, text);
 
-  const GUIDE_HELP = 'https://pirates-killer.github.io/homebridge-tapo-hub/#/guide/troubleshooting';
+  const GUIDE_HELP = 'https://github.com/vitva/homebridge-tapo-energy#readme';
 
   let blocks = [];
   let cfg = clone(DEFAULT);
@@ -37,7 +37,7 @@
 
   function use(block) {
     cfg = clone(block);
-    cfg.platform = 'TapoHub';
+    cfg.platform = 'TapoEnergy';
     for (const k of ['accounts', 'devices', 'buttons', 'cameraAccounts', 'cameras']) {if (!Array.isArray(cfg[k])) {cfg[k] = [];}}
   }
 
@@ -391,7 +391,7 @@
     const bridge = cfg._bridge;
     const onInConfig = bridge ? Boolean(bridge.matter && bridge.matter.enabled !== false) : b.enabled;
     if (!bridge && !b.enabled) {
-      box.append(h('div', { class: 'th-result bad' }, 'This plugin runs on the main Homebridge bridge. Turn on Matter for it in Homebridge (Settings → Matter), restart, then come back here. Running Tapo Hub as a child bridge makes this one click.'));
+      box.append(h('div', { class: 'th-result bad' }, 'This plugin runs on the main Homebridge bridge. Turn on Matter for it in Homebridge (Settings → Matter), restart, then come back here. Running Tapo Energy as a child bridge makes this one click.'));
       return;
     }
     if (!onInConfig) {
@@ -400,12 +400,12 @@
           cfg._bridge.matter = { ...(cfg._bridge.matter || {}), enabled: true };
           commit();
           renderMatterPlugs();
-        } }, 'Turn on Matter for the Tapo Hub bridge'),
+        } }, 'Turn on Matter for the Tapo Energy bridge'),
         h('span', { class: 'th-muted' }, 'One time. Homebridge then gives this bridge a Matter code for Apple Home.')));
       return;
     }
     if (!b.running || !b.enabled) {
-      box.append(h('div', { class: 'th-result' }, h('b', {}, 'Next: press Save, then restart the Tapo Hub bridge. '), 'The Apple Home code appears here after the restart.'));
+      box.append(h('div', { class: 'th-result' }, h('b', {}, 'Next: press Save, then restart the Tapo Energy bridge. '), 'The Apple Home code appears here after the restart.'));
       return;
     }
     if (b.commissioned) {
@@ -924,7 +924,7 @@
     if (!k.found) {return;}
     $('th-kasa').classList.remove('th-hidden');
     $('th-kasa-text').textContent = k.childBridge
-      ? `homebridge-kasa-python is set up on its own bridge ("${k.bridgeName}"). Tapo Hub can take that bridge over: your devices keep their rooms, scenes and automations in the Home app${k.hasLogin ? ', and your Tapo login is copied over' : ''}. A backup of your config is kept.`
+      ? `homebridge-kasa-python is set up on its own bridge ("${k.bridgeName}"). Tapo Energy can take that bridge over: your devices keep their rooms, scenes and automations in the Home app${k.hasLogin ? ', and your Tapo login is copied over' : ''}. A backup of your config is kept.`
       : 'homebridge-kasa-python runs on the main bridge. Moving works, but the Home app will see the devices as new: rooms and automations for them must be set again. Tip: put kasa-python on a child bridge first (Homebridge UI → kasa-python → Bridge Settings), restart, then come back here.';
     $('th-kasa-move').addEventListener('click', async () => {
       $('th-kasa-move').disabled = true;
@@ -1004,11 +1004,11 @@
     const hub = hubs.length ? hubs.map((x) => x.name).join(', ') : 'the hub';
     const live = Boolean(lane.state) && lane.state !== 'stopped';
     if (!on) {
-      return live ? ['on until the restart', 'warn', 'Press Save and restart the Tapo Hub bridge to turn it off.']
+      return live ? ['on until the restart', 'warn', 'Press Save and restart the Tapo Energy bridge to turn it off.']
         : ['off', '', `Turns arrive the usual way, 1–3 seconds late.${paired ? ' The pairing with the hub is kept: tick it, save and restart to use it again.' : ''}`];
     }
     if (!live) {
-      return [paired ? 'paired, not running' : 'not running yet', 'warn', `Press Save and restart the Tapo Hub bridge.${paired ? ' It is paired with the hub already, there is no new code to enter.' : ' After that, pair it with the hub here.'}`];
+      return [paired ? 'paired, not running' : 'not running yet', 'warn', `Press Save and restart the Tapo Energy bridge.${paired ? ' It is paired with the hub already, there is no new code to enter.' : ' After that, pair it with the hub here.'}`];
     }
     const problem = lane.error ? ` Last problem: ${lane.error}` : '';
     switch (lane.state) {
