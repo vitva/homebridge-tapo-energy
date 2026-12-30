@@ -11,7 +11,9 @@ const EVENT_LIST_LAG_MS = 4000;
 /** Shared H100 child sensor base. Missing measurements stay unavailable; they are never fabricated as zero. */
 class HubSensorAccessory extends BaseAccessory {
   constructor(platform, accessory, hub, child) {
-    super(platform, accessory, hub);
+    const sourceHub = hub?.parent || hub;
+    super(platform, accessory, sourceHub);
+    this.hub = sourceHub;
     this.childId = child.device_id;
     this.lastChild = { ...child };
     this.changes = [];
