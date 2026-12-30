@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 test('maintenance actions are grouped above data retention actions and manual refresh is removed', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'homebridge-ui', 'public', 'energy.html'), 'utf8');
   const reset = html.indexOf('id="reset-accumulation"');
   const clear = html.indexOf('id="clear-history"');
   const keep = html.indexOf('id="keep-data"');
