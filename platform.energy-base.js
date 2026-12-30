@@ -552,10 +552,13 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
       const uuid = this.matterOutletUuid(dev);
       wanted.add(uuid);
-      // Do not publish a fabricated Off state when the latest inventory has
-      // not confirmed device_on. Keep an existing endpoint registered and
-      // retain its last confirmed value until a later upstream poll restores it.
-      if (typeof dev.info?.device_on !== 'boolean') continue;
+      const existing = this.matterRegistered.has(uuid);
+      const previous = this.deviceMatterValues.get(uuid) || {};
+      const hasConfirmedOn = typeof dev.info?.device_on === 'boolean';
+      // A new outlet needs a confirmed On/Off value before commissioning.
+      // An existing endpoint can still publish fresh power/energy while its
+      // latest inventory omits device_on; preserve its last confirmed state.
+      if (!hasConfirmedOn && !existing) continue;
       const counter = this.store.counters.get(dev.id);
       // Declare cumulative energy at commissioning, as Tapo Hub does.
       // Matter's feature map is derived at registration; adding this attribute
@@ -564,14 +567,13 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       const energyMwh = Math.round(Math.max(0, Number.isFinite(totalWh) ? totalWh : 0) * 1000);
       const energy = { cumulativeEnergyImported: { energy: energyMwh } };
       const publishOutletEnergy = this.config.publishEnergy !== false && this.config.matterEnergyMode === 'individual';
-      const on = Boolean(dev.info?.device_on);
+      const on = hasConfirmedOn ? dev.info.device_on : previous.on;
       const power = { activePower: Number.isFinite(dev.reading?.watts) ? Math.round(dev.reading.watts * 1000) : null };
       const clusters = {
         onOff: { onOff: on },
         electricalPowerMeasurement: power,
         ...(publishOutletEnergy ? { electricalEnergyMeasurement: energy } : {}),
       };
-      const existing = this.matterRegistered.has(uuid);
       const accessory = {
         UUID: uuid,
         displayName: preference.name || dev.name || dev.model || 'Tapo outlet',
@@ -594,8 +596,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
           this.matterRestored.delete(uuid);
           this.log.info(`Registered Tapo device in Apple Home as Matter outlet: ${accessory.displayName}`);
         } else {
-          const previous = this.deviceMatterValues.get(uuid) || {};
-          if (previous.on !== on) await matter.updateAccessoryState(uuid, 'onOff', clusters.onOff);
+          if (hasConfirmedOn && previous.on !== on) await matter.updateAccessoryState(uuid, 'onOff', clusters.onOff);
           if (previous.power !== power.activePower) await matter.updateAccessoryState(uuid, 'electricalPowerMeasurement', power);
           const now = Date.now();
           // Match Tapo Hub: cumulative energy is sent at most once per minute.
@@ -610,8 +611,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
           this.unregisterHomeAccessory(dev.info?.device_id || dev.id);
           this.homeHandlers.delete(dev.id);
         }
-        const previous = this.deviceMatterValues.get(uuid) || {};
-        const values = { on, power: power.activePower };
+        const values = { ...previous, on, power: power.activePower };
         if (publishOutletEnergy) {
           values.energy = existing ? (previous.energy ?? energyMwh) : energyMwh;
           values.energySentAt = existing ? (previous.energySentAt || 0) : 0;
