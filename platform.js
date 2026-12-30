@@ -421,10 +421,12 @@ class TapoEnergyPlatform {
       }
       hub.childrenCheckedAt = Date.now();
       hub.lastChildrenError = null;
+      hub.lastErrorCode = null;
       return true;
     } catch (error) {
       if (this.stopped) return;
       hub.lastChildrenError = error.message;
+      hub.lastErrorCode = error.code || null;
       for (const handler of hub.childHandlers || []) handler.setReachable(false);
       this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
       return false;
@@ -1066,6 +1068,7 @@ class TapoEnergyPlatform {
       dev.name = info.nickname || dev.model || 'Tapo device';
       dev.lastSeen = new Date().toISOString();
       dev.lastError = null;
+      dev.lastErrorCode = null;
       await this.setupHomeAccessory(dev, info);
       const handler = this.homeHandlers.get(dev.id);
       if (handler) { handler.setReachable(true); handler.update(info); }
@@ -1074,6 +1077,7 @@ class TapoEnergyPlatform {
     } catch (e) {
       if (e.code === 'LOGIN_CHANGED' || e.code === 'REFUSED') this.lastDiscoveryAt = 0;
       dev.lastError = e.message;
+      dev.lastErrorCode = e.code || null;
       const handler = this.homeHandlers.get(dev.id);
       if (handler) handler.setReachable(false);
       this.log.warn(`${dev.name || dev.model || dev.id} [${dev.ip}]: ${e.message}`);
@@ -1361,6 +1365,7 @@ class TapoEnergyPlatform {
         dev.name = info.nickname || dev.model || 'Tapo device';
         dev.lastSeen = new Date().toISOString();
         dev.lastError = null;
+        dev.lastErrorCode = null;
         dev.kind = kindOf(dev.rec || dev);
 
         // Publish this device's fresh state before any energy endpoint.
@@ -1451,6 +1456,8 @@ class TapoEnergyPlatform {
       return true;
     } catch (e) {
       dev.lastError = e.message;
+      dev.lastErrorCode = e.code || null;
+      if (e.code === 'LOGIN_CHANGED' || e.code === 'REFUSED') this.lastDiscoveryAt = 0;
       if (dev.info && !dev.homeReady && !dev.powerCapable) {
         try { await this.setupHomeAccessory(dev, dev.info); } catch (setupError) { this.log.debug(`${dev.name}: HomeKit setup: ${setupError.message}`); }
       }
