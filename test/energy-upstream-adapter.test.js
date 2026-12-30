@@ -483,7 +483,7 @@ test('restored Matter outlet keeps its cached On state while power and energy re
   runtime.config = { publishEnergy: true, matterEnergyMode: 'individual' };
   runtime.devices = new Map([[id, dev]]);
   runtime.relayDevices = new Map();
-  runtime.store.counters.set(id, { totalWh: 5 });
+  runtime.store.counters.set(id, { totalWh: 5, started: true });
   runtime.matterRegistered = new Set();
   runtime.matterCached = new Map([[uuid, restored]]);
   runtime.matterRestored = new Map([[uuid, restored]]);
@@ -520,6 +520,69 @@ test('restored Matter outlet keeps its cached On state while power and energy re
     assert.deepEqual(registered[0].clusters.onOff, { onOff: true });
     assert.equal(runtime.matterRestored.has(uuid), false);
     assert.equal(runtime.matterRegistered.has(uuid), true);
+  } finally {
+    runtime.stop();
+  }
+});
+
+test('restored Matter outlet waits for a real energy baseline instead of resetting to zero', async () => {
+  const runtime = makeRuntime();
+  const registered = [];
+  const updates = [];
+  const id = 'matter-restored-no-energy-baseline';
+  const uuid = 'uuid:' + id;
+  const restored = {
+    UUID: uuid,
+    displayName: 'Restored plug',
+    context: { deviceId: id, source: 'local-tapo-klap', entity: 'outlet' },
+  };
+  const dev = {
+    id,
+    kind: 'plug',
+    model: 'P110M',
+    rec: { family: 'tapo', model: 'P110M', mac: 'AA:BB:CC:DD:EE:33' },
+    powerCapable: true,
+    totalWh: 0,
+    info: { device_id: id, device_on: true },
+    reading: { watts: 11 },
+  };
+  runtime.config = { publishEnergy: true, matterEnergyMode: 'individual' };
+  runtime.devices = new Map([[id, dev]]);
+  runtime.relayDevices = new Map();
+  runtime.store.counters.set(id, { totalWh: 0, started: false });
+  runtime.matterRegistered = new Set();
+  runtime.matterCached = new Map([[uuid, restored]]);
+  runtime.matterRestored = new Map([[uuid, restored]]);
+  runtime.deviceMatterValues = new Map();
+  runtime.devicePreference = () => ({ hidden: false, entity: 'outlet', keepHomeKit: true });
+  runtime.matterOutletUuid = item => 'uuid:' + item.id;
+  runtime.unregisterHomeAccessory = () => {};
+  runtime.homeHandlers = new Map();
+  runtime.api.matter = {
+    deviceTypes: { OnOffOutlet: 'OnOffOutlet' },
+    registerPlatformAccessories: async (_plugin, _platform, items) => registered.push(...items),
+    updateAccessoryState: async (target, cluster, value) => updates.push({ uuid: target, cluster, value }),
+  };
+
+  try {
+    const wanted = new Set();
+    await runtime.syncMatterDeviceAccessories(wanted);
+    assert.equal(registered.length, 0,
+      'a restored energy endpoint is not re-registered with a fabricated zero baseline');
+    assert.equal(updates.some(item => item.cluster === 'electricalEnergyMeasurement'), false,
+      'zero is not published as cumulative energy before the first real baseline');
+    assert.ok(updates.some(item => item.cluster === 'electricalPowerMeasurement' &&
+      item.value.activePower === 11000), 'power continues updating while energy is pending');
+    assert.ok(updates.some(item => item.cluster === 'onOff' && item.value.onOff === true),
+      'a confirmed On state can still be refreshed');
+    assert.equal(runtime.matterRestored.has(uuid), true);
+
+    runtime.store.counters.set(id, { totalWh: 7, started: true });
+    dev.totalWh = 7;
+    await runtime.syncMatterDeviceAccessories(wanted);
+    assert.equal(registered.length, 1, 'registration resumes when the cumulative baseline is available');
+    assert.equal(registered[0].clusters.electricalEnergyMeasurement.cumulativeEnergyImported.energy, 7000);
+    assert.equal(runtime.matterRestored.has(uuid), false);
   } finally {
     runtime.stop();
   }
