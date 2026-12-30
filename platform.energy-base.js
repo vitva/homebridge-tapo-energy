@@ -992,7 +992,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
             hubName: parent.name || parent.model || 'Tapo hub',
             name: child.nickname || child.model || handler.childId,
             model: child.model || 'Tapo child device',
-            online: !parent.away && !parent.refused,
+            online: handler.reachable !== false && child.status !== 'offline' && !parent.away && !parent.refused,
           });
         }
       }
