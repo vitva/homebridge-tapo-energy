@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const hap = require('@homebridge/hap-nodejs');
+let hap;
 const { TapoHubPlatform } = require('../platform.base');
 const { GarageAccessory } = require('../accessories/garage');
 const { PlugAccessory } = require('../accessories/plug');
@@ -18,7 +18,12 @@ const { HomeKitRemote } = require('../lib/homekit-remote');
 const { RotationBinding } = require('../lib/rotation');
 const { hold, release } = require('../lib/waiting');
 
-const { Service, Characteristic: C, Categories } = hap;
+let Service, C, Categories;
+test.before(async () => {
+  // HAP is ESM in Homebridge 2; dynamic import also works on the Node 20 baseline.
+  hap = await import('@homebridge/hap-nodejs');
+  ({ Service, Characteristic: C, Categories } = hap);
+});
 const NO_RESPONSE = 'No Response';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const gone = (code = 'ETIMEDOUT') => Object.assign(new Error('no answer'), { code });
