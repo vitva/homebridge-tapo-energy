@@ -91,6 +91,13 @@ The upstream development branch still points to `e022f72471a9f1f0df47d82b2fd5faa
 
 These differences are explicitly classified as integration, storage-namespace, or lifecycle-safety additions. They are not evidence of missing upstream beta.4 methods. Their regression tests remain part of the CI suite.
 
+### Accessory behavior checks
+
+- The upstream accessory method sets are present in Energy Edition. The H100 implementation is intentionally split between `hub-devices-base.js` and `hub-devices.js`; the upstream `send` behavior is inherited from the base class.
+- Additional `readOn`, `readInUse`, `readPosition`, `readTarget`, and `readActive` methods expose fresh state for HomeKit characteristics; they do not replace upstream control methods.
+- The S112 relay classification follows the upstream beta.4 logic: `sub-motor` children become Window Covering; normal relay children become Switch; power-strip child categories become Outlet. The parent S112 is a relay box, not one generic accessory.
+- `lib/relays.js` retains upstream relay discovery, mode selection, naming, and accessory construction, with the hidden-energy collection extension documented below.
+
 ## Hidden energy collection changes
 
 The Energy Edition adapter now has an explicit hidden-energy hook:
