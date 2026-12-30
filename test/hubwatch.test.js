@@ -177,6 +177,8 @@ test('a trigger-log failure for one H100 child does not starve other children', 
   });
   watcher.watch('unreachable-child', 'button');
   watcher.watch('available-child', 'button');
+  // The first trigger-log response seeds a cursor; start this child after that baseline.
+  watcher.children.get('available-child').cursor = 0;
   const received = [];
   const errors = [];
   watcher.on('event', event => received.push(event));
