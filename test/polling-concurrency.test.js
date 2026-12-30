@@ -27,12 +27,13 @@ function makePlatform(t) {
   const log = { error(){}, warn(){}, info(){}, debug(){} };
   const platform = new TapoEnergyPlatform(log, { email: 'test@example.invalid', password: 'test' }, api);
   platform.syncMatter = async () => {};
+  t.after(() => platform.stop());
   return { platform, updates };
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test('polls independent Tapo devices concurrently with a bounded worker pool', async t => {
+test('polls metered devices in independent per-device loops without a global worker pool', async t => {
   const { platform } = makePlatform(t);
   const found = Array.from({ length: 7 }, (_, index) => ({
     id: `plug-${index}`, ip: `192.0.2.${index + 10}`, mac: `AA:BB:CC:DD:EE:${index}`,
@@ -41,19 +42,24 @@ test('polls independent Tapo devices concurrently with a bounded worker pool', a
   platform.discover = async () => found;
   let active = 0, maximum = 0, completed = 0;
   platform.readDevice = async (dev, options = {}) => {
-    if (options.stateOnly) return;
+    if (options.stateOnly) return true;
     active++;
     maximum = Math.max(maximum, active);
     await pause(15);
     dev.reading = { watts: 10, voltage: 230, current: 0.1, todayWh: 1, monthWh: 1 };
     completed++;
     active--;
+    return true;
   };
 
-  await platform.poll();
+  for (const dev of found) {
+    const device = { ...dev, kind: 'plug' };
+    platform.devices.set(device.id, device);
+  }
+  await Promise.all([...platform.devices.values()].map(dev => platform.pollScheduledEnergyDevice(dev)));
 
   assert.equal(completed, found.length);
-  assert.equal(maximum, 3, 'three independent devices should be read at once, not one at a time');
+  assert.equal(maximum, found.length, 'each device owns its poll loop; a slow peer does not serialize the others');
   assert.equal(active, 0);
 });
 
@@ -154,11 +160,13 @@ test('uses Tapo Hub per-device telemetry cadence and keeps discovery on a 2-minu
   };
 
   await platform.poll();
-  await platform.poll();
+  const cadenceDevice = platform.devices.get('plug-discovery-cadence');
+  await platform.pollScheduledEnergyDevice(cadenceDevice);
+  await platform.pollScheduledEnergyDevice(cadenceDevice);
   assert.equal(discoveries, 1, 'LAN discovery must not run on every scheduler tick');
   assert.equal(reads, 1, 'non-Matter devices must not be sampled twice within 30 seconds');
   platform.deviceTelemetryAt.set('plug-discovery-cadence', Date.now() - 30001);
-  await platform.poll();
+  await platform.pollScheduledEnergyDevice(cadenceDevice);
   assert.equal(reads, 2, 'non-Matter devices become due after 30 seconds');
 });
 
@@ -185,13 +193,16 @@ test('Matter outlets are sampled every 10 seconds while non-Matter devices wait 
     else { ordinaryReads++; dev.powerCapable = false; }
   };
 
-  await platform.poll();
-  await platform.poll();
+  await platform.pollScheduledEnergyDevice(matter);
+  await platform.pollScheduledEnergyDevice(ordinary);
+  await platform.pollScheduledEnergyDevice(matter);
+  await platform.pollScheduledEnergyDevice(ordinary);
   assert.equal(matterReads, 1);
   assert.equal(ordinaryReads, 1);
   platform.deviceTelemetryAt.set(matter.id, Date.now() - 10001);
   platform.deviceTelemetryAt.set(ordinary.id, Date.now() - 10001);
-  await platform.poll();
+  await platform.pollScheduledEnergyDevice(matter);
+  await platform.pollScheduledEnergyDevice(ordinary);
   assert.equal(matterReads, 2, 'Matter outlet is due after 10 seconds');
   assert.equal(ordinaryReads, 1, 'non-Matter device remains on its 30-second cadence');
 });
@@ -207,8 +218,8 @@ test('uses the slower cadence when a Matter outlet falls back to HomeKit', async
   platform.devices.set(dev.id, dev);
   let reads = 0;
   platform.readDevice = async (dev, options = {}) => { if (options.energyOnly) reads++; };
-  await platform.poll();
-  await platform.poll();
+  await platform.pollScheduledEnergyDevice(dev);
+  await platform.pollScheduledEnergyDevice(dev);
   assert.equal(reads, 1, 'HomeKit fallback device must use the 30-second non-Matter cadence');
 });
 
@@ -233,7 +244,7 @@ test('honours an explicitly configured non-Matter telemetry interval', t => {
 });
 
 
-test('publishes all due plug states before any plug energy request can block the poll queue', async t => {
+test('each plug publishes its own state before its energy request without blocking other plugs', async t => {
   const { platform } = makePlatform(t);
   platform.discover = async () => [];
   platform.lastDiscoveryAt = Date.now();
@@ -268,17 +279,21 @@ test('publishes all due plug states before any plug energy request can block the
     });
   }
 
-  const polling = platform.poll();
+  const deviceA = platform.devices.get('plug-state-a');
+  const deviceB = platform.devices.get('plug-state-b');
+  const pollingA = platform.pollScheduledEnergyDevice(deviceA);
+  const pollingB = platform.pollScheduledEnergyDevice(deviceB);
   await energyStarted;
-  const firstEnergy = order.findIndex(item => item.startsWith('energy:'));
-  const lastState = Math.max(order.indexOf('state:plug-state-a'), order.indexOf('state:plug-state-b'));
-  assert.ok(lastState >= 0 && lastState < firstEnergy,
-    'both device states must publish before energy polling starts; got ' + order.join(', '));
+  assert.ok(order.indexOf('state:plug-state-a') < order.indexOf('energy:plug-state-a'),
+    'device A must publish its state before its own energy request');
+  assert.ok(order.indexOf('state:plug-state-b') < order.indexOf('energy:plug-state-b'),
+    'device B must publish its state before its own energy request');
+  assert.equal(energyCalls, 2, 'device B must start energy polling while device A is still waiting');
 
   for (const resolve of energyResolvers) {
     resolve({ error_code: 0, result: { current_power: 1000, today_energy: 1, month_energy: 1 } });
   }
-  await polling;
+  await Promise.all([pollingA, pollingB]);
   assert.equal(energyCalls, 2);
 });
 test('initial state synchronization reads hubs and ordinary HomeKit devices before energy telemetry', async t => {
@@ -308,8 +323,12 @@ test('initial state synchronization reads hubs and ordinary HomeKit devices befo
 
   await platform.poll();
 
+  assert.deepEqual(order, ['hub', 'homekit-device'],
+    'discovery and non-metered accessory setup remain independent of metered-device energy reads');
+  assert.ok(platform.deviceScheduler.timers.has('plug-energy'),
+    'the metered device receives its own scheduled polling loop');
+  platform.readDevice = async (_dev, options = {}) => { order.push(options.stateOnly ? 'plug-state' : 'energy-device'); return true; };
+  await platform.pollScheduledEnergyDevice(platform.devices.get('plug-energy'));
   assert.deepEqual(order, ['hub', 'homekit-device', 'plug-state', 'energy-device'],
-    'H100 and ordinary HomeKit states must not wait behind energy sampling');
-  assert.ok(platform.deviceTelemetryAt.has('switch-first'),
-    'the prioritized read must count toward the normal telemetry cadence');
+    'each metered device publishes state before its own energy sample');
 });
