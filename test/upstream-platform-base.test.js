@@ -77,11 +77,12 @@ test('plugin entrypoint adopts KasaPython cached accessories before registering 
 
 
 
-test('voltage/current-only readings are not treated as definitive no-energy responses', () => {
-  const { TapoHubPlatform } = require('../platform.base');
-  const source = TapoHubPlatform.prototype.poll.toString();
-  assert.match(source, /!\[e\?\.voltage, e\?\.current\]\.some\(Number\.isFinite\)/,
-    'the upstream poller must leave capability pending when electrical telemetry is partial');
+test('voltage/current-only readings remain eligible for energy capability retries', () => {
+  const { hasElectricalTelemetry } = require('../platform.base');
+  assert.equal(hasElectricalTelemetry({ voltage: 230 }), true);
+  assert.equal(hasElectricalTelemetry({ current: 0.12 }), true);
+  assert.equal(hasElectricalTelemetry({ voltage: null, current: undefined }), false);
+  assert.equal(hasElectricalTelemetry({}), false);
 });
 
 

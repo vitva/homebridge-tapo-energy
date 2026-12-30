@@ -51,6 +51,9 @@ const INTERNAL_ERROR = -100001; // comes and goes on some firmware (L530 without
 function unsupportedEnergyError(err) {
   return [-1, -1001, -1002].includes(err?.code);
 }
+function hasElectricalTelemetry(reading) {
+  return [reading?.voltage, reading?.current].some(Number.isFinite);
+}
 // extra switches of a device: setting → [end of its accessory's id, its name in Home]
 const EXTRAS = { effects: 'Effects', vacuum: 'Extras' };
 const MAX_ACCESSORIES = 149; // plus the bridge itself: HomeKit's limit
@@ -423,7 +426,7 @@ class TapoHubPlatform {
             if (mp) {mp.updateEnergy(e);}
             dev.energyCapable = true;
           } else if (dev.energyCapable === undefined &&
-              ![e?.voltage, e?.current].some(Number.isFinite)) {
+              !hasElectricalTelemetry(e)) {
             // Electrical values without accumulated energy are incomplete
             // telemetry, not proof that this endpoint has no energy meter.
             // Keep probing through the existing upstream scheduler.
@@ -1025,4 +1028,4 @@ class TapoHubPlatform {
   }
 }
 
-module.exports = { TapoHubPlatform, PLUGIN, PLATFORM, unsupportedEnergyError };
+module.exports = { TapoHubPlatform, PLUGIN, PLATFORM, unsupportedEnergyError, hasElectricalTelemetry };
