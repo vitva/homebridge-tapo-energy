@@ -788,6 +788,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   }
   refreshEnergyDevices() {
     this.relayDevices.clear();
+    this.hubs.clear();
     for (const parent of this.devices.values()) {
       if (parent.kind === 'hub') this.hubs.set(parent.id, parent);
       for (const relay of parent.relays?.relays?.values?.() || []) {
@@ -804,6 +805,18 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
   unregisterHomeAccessory(deviceId) {
     this.unregister(this.uuid(deviceId), 'is now in Apple Home through Matter: removed its HomeKit copy');
+  }
+
+  dropMatter(match) {
+    const affected = new Set([...this.matterCached].filter(([, accessory]) => match(accessory.context || {})).map(([uuid]) => uuid));
+    super.dropMatter(match);
+    for (const uuid of affected) {
+      this.matterRestored.delete(uuid);
+      this.matterRegistered.delete(uuid);
+      this.lastMatterValues.delete(uuid);
+      this.deviceMatterValues.delete(uuid);
+    }
+    if (affected.size) void this.requestMatterSync();
   }
 
   removeStaleMatter() {
