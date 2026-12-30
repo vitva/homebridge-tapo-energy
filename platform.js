@@ -1260,7 +1260,8 @@ class TapoEnergyPlatform {
               if (children.complete !== false) {
                 this.traceRelayInventory(dev, children);
                 const liveLayout = JSON.stringify(usedRelays(children, dev.info || {}).map(c => [c.device_id, relayKind(c)]));
-                if (liveLayout !== dev.relayLayout && usedRelays(children, dev.info || {}).length) {
+                // Complete empty inventories must retire stale child endpoints in this polling path too.
+                if (liveLayout !== dev.relayLayout) {
                   await this.setupRelayBox(dev, dev.info || {}, children);
                 }
                 for (const child of usedRelays(children, dev.info || {})) {
