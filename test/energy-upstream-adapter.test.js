@@ -305,3 +305,39 @@ test('energy registry drops relays when their upstream parent is retired', () =>
   assert.equal(runtime.relayDevices.has(relay.id), false);
   runtime.stop();
 });
+
+test('hidden devices remain in the single energy collection and account ledger', async () => {
+  const runtime = makeRuntime();
+  const dev = {
+    id: 'hidden-p110-energy',
+    kind: 'plug',
+    rec: { id: 'hidden-p110-energy', model: 'P110M', family: 'tapo' },
+    request: async method => {
+      if (method === 'get_energy_usage') return {
+        current_power: 17500,
+        today_energy_mwh: 250000,
+        month_energy_mwh: 1250000,
+      };
+      if (method === 'get_emeter_data') return {
+        power_mw: 18000,
+        voltage_mv: 230000,
+        current_ma: 780,
+      };
+      throw new Error(`unexpected method ${method}`);
+    },
+    getEnergy: async () => ({ watts: 17.5, todayWh: 250, monthWh: 1250 }),
+  };
+
+  // Visibility preferences must never participate in the collection path.
+  runtime.devicePreference = () => ({ hidden: true, entity: 'none' });
+  runtime.attachEnergy(dev);
+  const reading = await dev.getEnergy();
+
+  assert.equal(runtime.devicePreference(dev.id).hidden, true);
+  assert.equal(reading.monthWh, 1250);
+  assert.equal(runtime.store.counter(dev.id).started, true);
+  assert.ok(runtime.store.counters.has(dev.id));
+  assert.equal(runtime.store.rows.at(-1).id, dev.id);
+  assert.equal(runtime.store.rows.at(-1).watts, 18);
+  runtime.stop();
+});
