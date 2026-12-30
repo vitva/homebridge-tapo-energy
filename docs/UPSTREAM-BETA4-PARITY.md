@@ -191,3 +191,15 @@ Latest verification for commit `1ec9983d4e0ec1108835af72a46a1669b11c3c30`:
 - `lib/camera/manager.js` matches upstream beta.4 by line count and method inventory (324 lines; all 14 methods present). Camera streaming, ONVIF discovery, controls and lifecycle are retained.
 - `homebridge-ui/public/app.js` and `homebridge-ui/public/index.html` retain the upstream UI structure and line counts; the differences are branding/readme URLs and Energy Edition-specific configuration fields. The upstream UI server is retained as `server.upstream.mjs`, subclassed by the Energy Edition `server.js` to add dashboard, history, CSV and maintenance routes without replacing upstream camera/config routes.
 - No missing upstream methods were found in this review. Automated tests do not replace commissioning a real Tapo hub for Fast Lane, validating physical camera streams, or checking the UI against the user's live Homebridge installation.
+
+### Full accessory source comparison — second pass (2026-12-30)
+
+Compared all 16 upstream accessories/*.js source files from v1-all-devices with the migration branch:
+
+- All 16 upstream accessory paths exist in Energy Edition. Energy Edition has three additional split/adaptation files: hub-devices-base.js, relay-base.js, and simple.js.
+- Nine of the ten files in the newly completed group are byte-identical to upstream beta.4: base.js, camera-switches.js, camera.js, extras.js, lock.js, matter-plug.js, matter-vacuum.js, status-lights.js, and vacuum.js.
+- plug.js differs in state availability and control scheduling: Energy Edition does not fabricate an initial Off/Not In Use value when the device has not reported device_on; it returns HomeKit communication failure for unknown state and prioritizes user control writes. Dedicated tests cover missing state, failed commands, switch-off behavior, and waiting for a fresh power sample after switch-on. The implementation comment still says beta.3; this is stale wording and should be corrected during the next code cleanup.
+- The other six previously compared files (bulb.js, fan.js, garage.js, hub-devices.js, relay.js, sensors.js) have broader semantic differences and require behavior-level review rather than line-level parity. Known themes include unavailable-vs-fabricated state, hub child sensor data handling, and accessory-specific Energy Edition adaptations. The method inventory review found no missing upstream method names in these six files, but method presence alone does not establish behavioral parity.
+- Relevant retained/additional tests include upstream-lights, upstream-extras, upstream-status-lights, upstream-logic, upstream-shown-states, upstream-regressions, fan-accessory, and plug-accessory.
+
+Disposition: no accessory code was changed in this pass. The nine exact matches are source-verified. The seven divergent files (plug.js plus the six above) remain subject to semantic review, especially command/state behavior during missed polls and reconnection. Do not infer release readiness from this source comparison.
