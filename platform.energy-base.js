@@ -271,7 +271,12 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         // initialized cumulative counter.
         const hasAccountEnergy = [reading?.todayWh, reading?.monthWh, reading?.cumulativeWh].some(Number.isFinite);
         if (hasAccountEnergy) this.resolveInitialEnergyCandidate(dev, true);
-        else this.resolveInitialEnergyCandidate(dev, false);
+        else if (!reading || ![reading.watts, reading.voltage].some(Number.isFinite)) {
+          // A truly empty response is a definitive no-meter result. Power-only
+          // telemetry is valid device data, but it is not an energy baseline;
+          // keep the startup cohort pending for the next upstream poll.
+          this.resolveInitialEnergyCandidate(dev, false);
+        }
         return reading;
       } catch (error) {
         if (unsupportedEnergyError(error)) this.resolveInitialEnergyCandidate(dev, false);

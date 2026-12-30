@@ -947,6 +947,44 @@ test('initial account cohort waits for direct devices and S112 child relays befo
   runtime.stop();
 });
 
+test('initial cohort waits for cumulative energy when the first response contains power only', async () => {
+  const runtime = makeRuntime();
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(),
+    candidates: new Map(),
+  };
+  let reads = 0;
+  const dev = {
+    id: 'initial-power-only-meter',
+    _energyInitialCohort: true,
+    rec: { id: 'initial-power-only-meter', model: 'P110M', family: 'kasa' },
+    getEnergy: async () => {
+      reads += 1;
+      return reads === 1
+        ? { watts: 18, todayWh: null, monthWh: null }
+        : { watts: 18, todayWh: 35, monthWh: 120 };
+    },
+  };
+  runtime.registerInitialEnergyCandidate(dev);
+  runtime.attachEnergy(dev);
+
+  try {
+    await dev.getEnergy();
+    assert.equal(runtime.store.accountInitialized, false,
+      'power-only telemetry must not close the initial account cohort');
+    assert.equal(runtime.initialEnergyCohort.candidates.get(dev.id).resolved, false,
+      'the candidate remains pending until an energy counter is available');
+    await dev.getEnergy();
+    assert.equal(runtime.store.accountInitialized, true,
+      'the next upstream poll finalizes the cohort after cumulative energy arrives');
+    assert.equal(runtime.store.counter(dev.id).totalWh, 120);
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('initial cohort does not close on a transient telemetry failure', async () => {
   const runtime = makeRuntime();
   runtime.initialEnergyCohort = {
