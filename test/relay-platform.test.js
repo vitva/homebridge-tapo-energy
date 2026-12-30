@@ -143,7 +143,7 @@ test('relay parent loop publishes child state before sampling each relay energy 
 
   assert.ok(order.indexOf('state') >= 0);
   assert.ok(order.indexOf('energy') > order.indexOf('state'),
-    'the relay's latest On/Off state must be applied before its energy endpoint is queried');
+    "the relay's latest On/Off state must be applied before its energy endpoint is queried");
   assert.ok(order.includes('dashboard'));
   assert.ok(order.includes('matter'));
   assert.equal(relay.reading.watts, 12);
