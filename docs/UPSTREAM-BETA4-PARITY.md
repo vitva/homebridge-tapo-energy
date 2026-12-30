@@ -165,6 +165,11 @@ Verified on code commit `89b9cce6e597c91f51e713643a6e14ac8453c34b`:
 
 The current migration branch was re-audited against the exact upstream `v1-all-devices` tree at `e022f72471a9f1f0df47d82b2fd5faa943914f30`.
 
+### Latest beta.4 semantic pass (2026-12-30)
+
+The current migration branch was re-audited against the exact upstream `v1-all-devices` tree at `e022f72471a9f1f0df47d82b2fd5faa943914f30`.
+
+- Base platform lifecycle: the upstream `platform.js` method flow is retained in `platform.base.js`. Differences are limited to Energy Edition identity/storage paths, discovery-result hooks for initial account baselining, continued upstream-scheduler polling for hidden energy-capable endpoints, hidden accessory suppression, Energy Edition energy collection and retry classification, and child-watcher unwatch/re-watch lifecycle.
 - Accessory method inventory: no missing upstream methods were found in the compared bulb, fan, garage, plug, relay, or sensor accessory modules. H100 child accessory behavior is split across `hub-devices-base.js` and `hub-devices.js`; the upstream `send` implementation is inherited from the base module.
 - Hub trigger-log watcher: upstream cursoring, event decoding (including dial rotation), pagination/catch-up, hot polling, and retry behavior remain present. Energy Edition adds child unwatch and stop/in-flight guards. Dedicated watcher tests cover button, rotation, sensor events, log reset, child removal, and stop/unwatch races.
 - Relay runtime: the upstream relay method surface remains present. The upstream relay suite is retained as `test/upstream-relays.test.js`, with Energy Edition additions for S110E discovery and per-channel energy. Separate tests cover hidden-to-visible relay publication and persistent energy counters.
