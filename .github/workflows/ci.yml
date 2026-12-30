@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ['22.20.0', 24, 26]
+        node-version: ['20.18.0', '22.20.0', 24, 26]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +20,13 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - run: npm install --ignore-scripts
       - run: npm test
+      - run: npm run lint
+      - name: Check upstream runtime and UI syntax
+        run: |
+          node --check platform.base.js
+          node --check platform.energy-base.js
+          node --check homebridge-ui/server.js
+          node --check homebridge-ui/server.upstream.mjs
       - name: Install Homebridge for compatibility smoke test
         run: npm install --no-save --ignore-scripts homebridge@^2.5.0
       - name: Verify Homebridge 2 ESM plugin loading
