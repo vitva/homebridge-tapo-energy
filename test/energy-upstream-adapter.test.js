@@ -60,6 +60,44 @@ test('upstream device energy read is enriched and recorded by Energy Edition wit
   runtime.stop();
 });
 
+
+test('Energy Edition dashboard marks removed or offline H100 children unavailable', t => {
+  const runtime = makeRuntime();
+  t.after(() => fs.rmSync(runtime.directory, { recursive: true, force: true }));
+  const handler = {
+    childId: 't110-dashboard-child',
+    reachable: false,
+    lastChild: {
+      device_id: 't110-dashboard-child',
+      model: 'T110',
+      status: 'online',
+    },
+  };
+  const hub = {
+    id: 'h100-dashboard',
+    kind: 'hub',
+    model: 'H100',
+    childHandlers: [handler],
+  };
+  runtime.devices.set(hub.id, hub);
+
+  runtime.refreshEnergyDevices();
+  assert.equal(runtime.hubChildren.get(handler.childId).online, false,
+    'a child removed from the hub inventory must not remain online in the dashboard');
+
+  handler.reachable = true;
+  runtime.refreshEnergyDevices();
+  assert.equal(runtime.hubChildren.get(handler.childId).online, true,
+    'a child becomes online again when the upstream handler recovers');
+
+  handler.reachable = true;
+  handler.lastChild = { ...handler.lastChild, status: 'offline' };
+  runtime.refreshEnergyDevices();
+  assert.equal(runtime.hubChildren.get(handler.childId).online, false,
+    'an explicitly offline child remains unavailable even when its hub is reachable');
+  runtime.stop();
+});
+
 test('a telemetry read completing during shutdown is persisted after the final stop save', () => {
   const runtime = makeRuntime();
   const stoppedSeenByHandler = [];
