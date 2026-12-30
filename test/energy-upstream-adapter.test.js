@@ -451,3 +451,89 @@ test('hidden S112 relay remains in the upstream RelayBox poll and Energy Edition
   assert.equal(runtime.store.rows.at(-1).watts, 9);
   runtime.stop();
 });
+
+
+
+test('hidden S112 is discovered and its relay energy is collected through the real upstream poll lifecycle', async () => {
+  const runtime = makeRuntime();
+  const parentId = 'hidden-s112-poll-parent';
+  const relayId = 'hidden-s112-poll-relay';
+  runtime.overrides.set(parentId, { hidden: true });
+  runtime.devicePreferences = require('../lib/device-preferences').normalizeDevicePreferences([
+    { id: parentId, hidden: true, entity: 'none' },
+  ]);
+  runtime.purgeHidden = () => {};
+  runtime.setupExtras = () => { throw new Error('hidden S112 must not publish extras'); };
+  runtime.requestMatterSync = async () => {};
+  const scheduled = [];
+  runtime.schedule = (dev, delay) => scheduled.push({ id: dev.id, delay });
+
+  const parent = runtime.upsertDevice({
+    id: parentId,
+    ip: '127.0.0.1',
+    port: 80,
+    mac: 'AA:BB:CC:DD:EE:30',
+    protocol: 'klap',
+    family: 'tapo',
+    model: 'S112',
+    type: 'SMART.TAPOSWITCH',
+  });
+  assert.ok(parent);
+  assert.equal(parent.kind, 'switch');
+  assert.equal(runtime.collectHiddenEnergy(parent), true);
+  assert.ok(scheduled.some(item => item.id === parentId && item.delay === 0),
+    'Tapo Hub scheduler owns the hidden parent poll');
+
+  const children = [{
+    device_id: relayId,
+    nickname: 'Hidden relay',
+    category: 'plug.relaymodel.sub-plug',
+    device_on: true,
+    position: 1,
+  }];
+  children.complete = true;
+  parent.getInfo = async () => ({
+    device_id: parentId,
+    nickname: 'Hidden S112',
+    device_on: false,
+    device_mode: 'switch',
+    fw_ver: '1.0.0',
+  });
+  parent.getChildren = async () => children;
+  parent.childCall = async (_childId, requests) => requests.map(request => {
+    if (request.method === 'get_energy_usage') return {
+      method: request.method, error_code: 0,
+      result: { current_power: 9000, today_energy_mwh: 30000, month_energy_mwh: 120000 },
+    };
+    if (request.method === 'get_current_power') return {
+      method: request.method, error_code: 0, result: { current_power: 9000 },
+    };
+    if (request.method === 'get_emeter_data') return {
+      method: request.method, error_code: 0, result: { power_mw: 9000 },
+    };
+    return { method: request.method, error_code: 0, result: {} };
+  });
+
+  // First poll follows upstream setup: discover RelayBox and build its hidden energy-only child.
+  await runtime.poll(parent);
+  assert.equal(parent.ready, true);
+  assert.ok(parent.relays, 'upstream RelayBox was created');
+  assert.ok(parent.relays.relays.has(relayId));
+  assert.equal(runtime.handlers.has(parentId), false);
+  assert.equal(runtime.handlers.has(relayId), false);
+  assert.equal(runtime.cached.has(runtime.uuid(relayId)), false);
+  assert.equal(runtime.relayDevices.has(relayId), true,
+    'Energy Edition observes the relay created by upstream RelayBox');
+
+  // Second poll follows the ordinary upstream path: RelayBox.poll() -> readEnergy() -> wrapped getEnergy().
+  await runtime.poll(parent);
+  const counter = runtime.store.counter(relayId);
+  assert.equal(counter.started, true, 'real upstream relay poll updated the lifetime counter');
+  assert.equal(runtime.store.rows.at(-1).id, relayId);
+  assert.equal(runtime.store.rows.at(-1).watts, 9);
+  assert.equal(runtime.store.rows.at(-1).todayWh, 30);
+  assert.equal(runtime.store.rows.at(-1).monthWh, 120);
+  assert.equal(scheduled.filter(item => item.id === parentId).length >= 3, true,
+    'the same upstream scheduler continues to own retries and future polls');
+  runtime.stop();
+});
