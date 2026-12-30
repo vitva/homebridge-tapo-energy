@@ -85,13 +85,20 @@ test('platform: without a fast lane every trigger-log event is used', () => {
   assert.equal(seen.length, 1);
 });
 
-test('fast lane starts on the dev Homebridge matter.js and waits for a pairing code', async () => {
+test('fast lane starts on the dev Homebridge matter.js and waits for a pairing code', async (t) => {
+  let matter;
+  try {
+    matter = await loadMatter({ homebridgeDir: findHomebridgeDir({ argv: [] }) });
+  } catch (error) {
+    if (/no Matter support/.test(error.message)) return t.skip('Homebridge optional Matter Node runtime is unavailable on this Node version');
+    throw error;
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tapohub-matter-'));
   const msgs = [];
   const lane = new FastLane({
     storageDir: dir, port: 20000 + Math.floor(Math.random() * 20000),
     log: { info: (m) => msgs.push(m), warn: (m) => msgs.push(m), debug: () => {} },
-    loader: () => loadMatter({ homebridgeDir: findHomebridgeDir({ argv: [] }) }),
+    loader: async () => matter,
   });
   await lane.start();
   assert.equal(lane.status.state, 'unpaired');
