@@ -69,6 +69,28 @@ Two omissions found during this audit were corrected:
 
 Regression tests were added for both.
 
+## Additional semantic review completed
+
+The upstream development branch still points to `e022f72471a9f1f0df47d82b2fd5faa943914f30` (merge of `release/1.0.0-beta.4`).
+
+### Camera and UI parity
+
+- `accessories/camera.js`, `accessories/matter-plug.js`, `lib/camera/onvif.js`, `lib/camera/source.js`, `lib/camera/stream.js`, `lib/homekit-remote.js`, and `lib/settings.js` are byte-identical to upstream.
+- `lib/camera/manager.js` differs only in the persistent data directory name: `tapo-hub/cameras.json` upstream vs `tapo-energy/cameras.json` here. This preserves the Energy Edition data namespace.
+- The upstream settings UI app has the same 1,086-line structure; its differences are branding, platform identity, help URL, and bridge wording.
+- The UI server retains the upstream routes and operations in `homebridge-ui/server.upstream.mjs`; the Energy Edition server changes platform/storage namespace, exports the class for extension, and registers Energy Edition routes.
+
+### Transport and lifecycle differences classified
+
+- KLAP account matching and the wire protocol are retained. The Energy Edition queue adds priority for control writes over queued background reads; in-flight requests are never interrupted and same-priority FIFO is tested. This is an intentional integration extension because energy polling adds background traffic.
+- TPAP adds stricter validation of iteration counts and session sequence numbers; it rejects malformed protocol state rather than accepting unsafe values.
+- `lib/device.js` propagates control/background priority through device and child requests; the upstream request methods remain present.
+- `lib/discovery.js` adds `isTapoHub` so H100/H200 can remain in the device directory for child discovery without being treated as energy meters.
+- `lib/hubwatch.js` retains upstream event decoding, cursoring, catch-up, and polling cadence. Energy Edition adds child unwatch and cancellation guards so a removed child or stopped Homebridge instance cannot publish a late event.
+- Matter Fast Lane retains all upstream methods. Additional code serializes ACL updates, preserves unrelated Binding destinations, reconciles reconnects/decommissioning, coalesces concurrent setup, and makes persisted state writes atomic. These are lifecycle/concurrency protections; ordinary button/dial event semantics remain unchanged.
+
+These differences are explicitly classified as integration, storage-namespace, or lifecycle-safety additions. They are not evidence of missing upstream beta.4 methods. Their regression tests remain part of the CI suite.
+
 ## Hidden energy collection changes
 
 The Energy Edition adapter now has an explicit hidden-energy hook:
