@@ -13,7 +13,8 @@ function makePlatform() {
   const api = { user: { storagePath: () => directory }, on: events.on.bind(events) };
   const log = { error(){}, warn(){}, info(){}, debug(){} };
   const platform = new TapoEnergyPlatform(log, { email: 'test@example.invalid', password: 'test' }, api);
-  platform.readDevice = async dev => {
+  platform.readDevice = async (dev, options = {}) => {
+    if (options.stateOnly) return;
     dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
     dev.counter = platform.store.counter(dev.id);
     dev.totalWh = dev.counter.update(dev.reading);
