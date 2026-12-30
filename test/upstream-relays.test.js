@@ -15,6 +15,7 @@ const dev = (sim) => new TapoDevice({ id: sim.state.device_id, ip: '127.0.0.1', 
 test('RelayBox retires children only after two complete empty inventories', async () => {
   const { RelayBox } = require('../lib/relays');
   const removed = [];
+  const droppedMatter = [];
   const handler = { setReachable() {} };
   const relay = { id: 'relay-empty-a', kind: 'switch', info: {}, parent: null };
   const platform = {
@@ -22,7 +23,7 @@ test('RelayBox retires children only after two complete empty inventories', asyn
     relayLog: false,
     handlers: new Map([[relay.id, handler]]),
     matterPlugs: new Map(),
-    cached: new Map(),
+    cached: new Map([['relay-empty-a-uuid', { context: { deviceId: relay.id, parentId: 's112-empty-test' } }]]),
     overrides: new Map(),
     api: { hap: { Categories: {}, Service: {} } },
     label: () => 'S112',
@@ -30,7 +31,7 @@ test('RelayBox retires children only after two complete empty inventories', asyn
     wantsMatter: () => false,
     uuid: id => id,
     unregister: id => removed.push(id),
-    dropMatter() {},
+    dropMatter(predicate) { if (predicate({ deviceId: relay.id, parentId: 's112-empty-test' })) droppedMatter.push(relay.id); },
     accessoryFor() { throw new Error('empty inventory must not create accessories'); },
   };
   const dev = {
@@ -55,6 +56,8 @@ test('RelayBox retires children only after two complete empty inventories', asyn
   assert.equal(platform.handlers.has(relay.id), false);
   assert.deepEqual(dev.childHandlers, []);
   assert.ok(removed.includes('s112-empty-test'), 'the obsolete parent accessory is cleaned up');
+  assert.ok(removed.includes('relay-empty-a-uuid'), 'the retired child HomeKit accessory is unregistered');
+  assert.deepEqual(droppedMatter, [relay.id], 'the retired child Matter endpoint is dropped');
 });
 
 test('RelayBox does not accept an incomplete empty inventory as authoritative', async () => {
