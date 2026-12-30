@@ -552,6 +552,10 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
       const uuid = this.matterOutletUuid(dev);
       wanted.add(uuid);
+      // Do not publish a fabricated Off state when the latest inventory has
+      // not confirmed device_on. Keep an existing endpoint registered and
+      // retain its last confirmed value until a later upstream poll restores it.
+      if (typeof dev.info?.device_on !== 'boolean') continue;
       const counter = this.store.counters.get(dev.id);
       // Declare cumulative energy at commissioning, as Tapo Hub does.
       // Matter's feature map is derived at registration; adding this attribute
