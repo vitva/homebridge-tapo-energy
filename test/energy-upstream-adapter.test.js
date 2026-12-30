@@ -361,3 +361,50 @@ test('account Matter meter sums each live energy counter once, including hidden 
     runtime.stop();
   }
 });
+
+test('hidden energy-capable Tapo device is polled by the upstream scheduler and included without a HomeKit accessory', async () => {
+  const runtime = makeRuntime();
+  const id = 'hidden-p110-energy';
+  let energyReads = 0;
+  const dev = {
+    id,
+    kind: 'plug',
+    model: 'P110M',
+    name: 'Hidden P110M',
+    rec: { id, model: 'P110M', family: 'tapo' },
+    ready: true,
+    away: false,
+    refused: false,
+    info: { device_id: id, device_on: true, nickname: 'Hidden P110M' },
+    lastInfo: Date.now(),
+    getInfo: async () => ({ device_id: id, device_on: true, nickname: 'Hidden P110M' }),
+    request: async method => {
+      if (method === 'get_energy_usage') {
+        energyReads += 1;
+        return { current_power: 7500, today_energy_mwh: 12000, month_energy_mwh: 45000 };
+      }
+      if (method === 'get_emeter_data') return { power_mw: 7500, voltage_mv: 230000, current_ma: 33 };
+      throw new Error('unexpected method ' + method);
+    },
+  };
+
+  runtime.devices.set(id, dev);
+  runtime.overrides.set(id, { hidden: true });
+  runtime.schedule = () => {};
+  runtime.explain = () => {};
+  runtime.attachEnergy(dev);
+
+  try {
+    await runtime.poll(dev);
+    assert.equal(energyReads, 1, 'the upstream poll lifecycle performs the energy read');
+    assert.equal(runtime.store.counter(id).started, true);
+    assert.equal(runtime.store.counter(id).totalWh, 45);
+    assert.equal(dev.reading.watts, 7.5);
+    assert.equal(runtime.devices.has(id), true, 'hidden means not published in HomeKit, not excluded from discovery');
+    assert.equal(runtime.handlers.has(id), false, 'no HomeKit handler is created for the hidden device');
+    assert.equal(runtime.matterPlugs.has(id), false, 'no individual Matter outlet is created for the hidden device');
+  } finally {
+    runtime.stop();
+  }
+});
+
