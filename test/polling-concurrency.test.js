@@ -40,7 +40,8 @@ test('polls independent Tapo devices concurrently with a bounded worker pool', a
   }));
   platform.discover = async () => found;
   let active = 0, maximum = 0, completed = 0;
-  platform.readDevice = async dev => {
+  platform.readDevice = async (dev, options = {}) => {
+    if (options.stateOnly) return;
     active++;
     maximum = Math.max(maximum, active);
     await pause(15);
@@ -145,7 +146,8 @@ test('uses Tapo Hub per-device telemetry cadence and keeps discovery on a 2-minu
       model: 'P110M', type: 'SMART.TAPOPLUG', protocol: 'klap', port: 80,
     }];
   };
-  platform.readDevice = async dev => {
+  platform.readDevice = async (dev, options = {}) => {
+    if (options.stateOnly) { dev.powerCapable = false; return; }
     reads++;
     dev.powerCapable = false;
     dev.reading = { watts: 5, todayWh: 1, monthWh: 1 };
@@ -177,7 +179,8 @@ test('Matter outlets are sampled every 10 seconds while non-Matter devices wait 
   platform.devices.set(ordinary.id, ordinary);
   platform.matterRegistered.add(platform.matterOutletUuid(matter));
   let matterReads = 0, ordinaryReads = 0;
-  platform.readDevice = async dev => {
+  platform.readDevice = async (dev, options = {}) => {
+    if (options.stateOnly) { dev.powerCapable = dev.id === matter.id; return; }
     if (dev.id === matter.id) { matterReads++; dev.powerCapable = true; }
     else { ordinaryReads++; dev.powerCapable = false; }
   };
@@ -203,7 +206,7 @@ test('uses the slower cadence when a Matter outlet falls back to HomeKit', async
   };
   platform.devices.set(dev.id, dev);
   let reads = 0;
-  platform.readDevice = async () => { reads++; };
+  platform.readDevice = async (dev, options = {}) => { if (options.energyOnly) reads++; };
   await platform.poll();
   await platform.poll();
   assert.equal(reads, 1, 'HomeKit fallback device must use the 30-second non-Matter cadence');
@@ -301,11 +304,11 @@ test('initial state synchronization reads hubs and ordinary HomeKit devices befo
     hub.childrenCheckedAt = Date.now();
   };
   platform.readHomeDevice = async () => { order.push('homekit-device'); };
-  platform.readDevice = async () => { order.push('energy-device'); };
+  platform.readDevice = async (dev, options = {}) => { order.push(options.stateOnly ? 'plug-state' : 'energy-device'); };
 
   await platform.poll();
 
-  assert.deepEqual(order, ['hub', 'homekit-device', 'energy-device'],
+  assert.deepEqual(order, ['hub', 'homekit-device', 'plug-state', 'energy-device'],
     'H100 and ordinary HomeKit states must not wait behind energy sampling');
   assert.ok(platform.deviceTelemetryAt.has('switch-first'),
     'the prioritized read must count toward the normal telemetry cadence');
