@@ -178,6 +178,7 @@ class HubAlarmAccessory extends BaseAccessory {
     this.stopped = false;
     this.alarmAcknowledged = accessory.context.alarmAcknowledged === true;
     this.staleActiveReads = 0;
+    this.stateVersion = 0;
     this.lastAlarmState = undefined;
     this.pollFailures = 0;
     this.automationSwitchHandler = null;
@@ -246,6 +247,7 @@ class HubAlarmAccessory extends BaseAccessory {
       this.log.warn(`[${this.name}] could not ${on ? 'start' : 'stop'} H100 siren: ${error.message}`);
       throw this.commFailure();
     }
+    this.stateVersion++;
     this.alarmAcknowledged = !on;
     // Only expect delayed active snapshots when the siren was actually active
     // before the stop command. A redundant Off must not mask a fresh alarm.
@@ -289,6 +291,7 @@ class HubAlarmAccessory extends BaseAccessory {
 
   update(info) {
     if (this.stopped || typeof info?.in_alarm !== 'boolean') return;
+    this.stateVersion++;
     const active = info.in_alarm;
     if (active === false) {
       this.staleActiveReads = 0;
@@ -324,10 +327,11 @@ class HubAlarmAccessory extends BaseAccessory {
   async pollAlarmState() {
     if (this.stopped) return;
     if (this.pollPromise) return this.pollPromise;
+    const requestedStateVersion = this.stateVersion;
     const poll = (async () => {
       try {
         const info = await this.device.getInfo();
-        if (this.stopped) return;
+        if (this.stopped || this.stateVersion !== requestedStateVersion) return;
         // A successful transport response is not necessarily a usable siren
         // reading. Never keep presenting the previous alarm state as current
         // when the hub omits the in_alarm field.
