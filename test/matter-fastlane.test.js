@@ -561,14 +561,22 @@ test('Fast Lane clears a startup error after a hub reconnect is successfully rec
     },
   };
   lane.node = { peers: { commissioned: [hub] } };
-  lane.status.state = 'error';
-  lane.status.error = 'initial hub setup failed';
-  lane.setupHubInternal = async () => {};
+  lane.status.state = 'starting';
+  let attempts = 0;
+  lane.setupHubInternal = async () => {
+    attempts += 1;
+    if (attempts === 1) throw new Error('initial hub setup failed');
+  };
 
   lane.watchHub(hub);
+  await assert.rejects(lane.setupHub(hub), /initial hub setup failed/);
+  assert.equal(lane.status.state, 'starting', 'a failed initial setup does not report a running lane');
+  lane.status.error = 'initial hub setup failed';
+
   listener();
   await new Promise(resolve => setImmediate(resolve));
 
+  assert.equal(attempts, 2, 'the reconnect retries the failed hub setup');
   assert.equal(lane.status.state, 'running');
   assert.equal(lane.status.error, null);
   assert.equal(lane.isBound('AABBCC'), false, 'no button is reported bound until reconciliation creates a route');
