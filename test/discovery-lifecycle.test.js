@@ -13,12 +13,14 @@ function makePlatform() {
   const api = { user: { storagePath: () => directory }, on: events.on.bind(events) };
   const log = { error(){}, warn(){}, info(){}, debug(){} };
   const platform = new TapoEnergyPlatform(log, { email: 'test@example.invalid', password: 'test' }, api);
+  platform.ensureEnergyDeviceLoops = () => {};
   platform.readDevice = async (dev, options = {}) => {
-    if (options.stateOnly) return;
+    if (options.stateOnly) return true;
     dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
     dev.counter = platform.store.counter(dev.id);
     dev.totalWh = dev.counter.update(dev.reading);
     platform.store.record(dev.id, dev.reading, dev.totalWh);
+    return true;
   };
   platform.syncMatter = async () => {};
   return { platform, directory };
@@ -35,9 +37,11 @@ test('newly discovered KLAP devices enter the shared registry and persistent dev
   platform.discover = async () => [device('192.168.1.20')];
 
   await platform.poll();
+  await platform.pollScheduledEnergyDevice(platform.devices.get('device-001'));
+  await platform.poll();
 
   assert.equal(platform.devices.size, 1);
-  assert.equal(platform.store.accountInitialized, true, 'the first successful poll closes the initial account-baseline window');
+  assert.equal(platform.store.accountInitialized, true, 'the first successful energy sample closes the initial account-baseline window');
   assert.equal(platform.devices.get('device-001').ip, '192.168.1.20');
   const saved = JSON.parse(fs.readFileSync(platform.deviceCacheFile, 'utf8'));
   assert.equal(saved.length, 1);
@@ -56,6 +60,8 @@ test('rediscovery updates a device IP without creating a duplicate; temporary ab
 
   await platform.poll();
   const original = platform.devices.get('device-001');
+  await platform.pollScheduledEnergyDevice(original);
+  await platform.poll();
   let hostUpdate;
   original.transport.setHost = host => { hostUpdate = host; };
 
@@ -92,16 +98,19 @@ test('excludes Tapo hubs from discovery, cached devices and polling', async t =>
   const plug = device('192.168.1.20');
   platform.discover = async () => [hub, plug];
   const polled = [];
+  platform.ensureEnergyDeviceLoops = () => {};
   platform.readDevice = async (dev, options = {}) => {
-    if (options.stateOnly) return;
+    if (options.stateOnly) return true;
     polled.push(dev.id);
     dev.reading = { watts: 25, voltage: 230, current: 0.1, todayWh: 5, monthWh: 20 };
     dev.counter = platform.store.counter(dev.id);
     dev.totalWh = dev.counter.update(dev.reading);
     platform.store.record(dev.id, dev.reading, dev.totalWh);
+    return true;
   };
 
   await platform.poll();
+  await platform.pollScheduledEnergyDevice(platform.devices.get('device-001'));
 
   assert.deepEqual(polled, ['device-001']);
   assert.deepEqual([...platform.devices.keys()], ['device-001']);
