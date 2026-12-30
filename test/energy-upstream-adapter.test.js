@@ -378,6 +378,9 @@ test('hidden energy-capable Tapo device is polled by the upstream scheduler and 
     info: { device_id: id, device_on: true, nickname: 'Hidden P110M' },
     lastInfo: Date.now(),
     getInfo: async () => ({ device_id: id, device_on: true, nickname: 'Hidden P110M' }),
+    // Tapo Hub devices expose getEnergy as the scheduler capability; Energy
+    // Edition replaces its reader with the local KLAP telemetry adapter.
+    getEnergy: async () => ({}),
     request: async method => {
       if (method === 'get_energy_usage') {
         energyReads += 1;
