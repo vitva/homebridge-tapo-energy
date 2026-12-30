@@ -204,20 +204,24 @@ test('a relay that disappears and returns with the same ID resumes its persisted
       },
     },
   };
-  const makeRelay = (id, monthWh) => ({
-    id,
-    kind: 'plug',
-    parent,
-    rec: { id, model: 'S112' },
-    getEnergy: async () => ({ watts: 9, todayWh: monthWh, monthWh }),
-  });
+  const makeRelay = (id, initialMonthWh) => {
+    let monthWh = initialMonthWh;
+    return {
+      id,
+      kind: 'plug',
+      parent,
+      rec: { id, model: 'S112' },
+      getEnergy: async () => ({ watts: 9, todayWh: monthWh, monthWh }),
+      setMonthWh(value) { monthWh = value; },
+    };
+  };
 
   try {
     const first = makeRelay('s112-reconnect-relay', 100);
     parent.relays.relays.set(first.id, first);
     runtime.installRelayEnergyAdapter(parent);
     await first.getEnergy();
-    first.getEnergy = async () => ({ watts: 9, todayWh: 120, monthWh: 120 });
+    first.setMonthWh(120);
     await first.getEnergy();
     assert.equal(runtime.store.counter(first.id).totalWh, 120);
 
@@ -235,7 +239,7 @@ test('a relay that disappears and returns with the same ID resumes its persisted
     assert.equal(runtime.store.counter(returned.id).totalWh, 120,
       'the existing month-to-date baseline is not counted twice on reappearance');
 
-    returned.getEnergy = async () => ({ watts: 10, todayWh: 127, monthWh: 127 });
+    returned.setMonthWh(127);
     await returned.getEnergy();
     assert.equal(runtime.store.counter(returned.id).totalWh, 127,
       'only the new post-reconnect delta is added');
