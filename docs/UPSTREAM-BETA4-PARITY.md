@@ -26,12 +26,12 @@ Hidden devices must not get a second scheduler. Their energy samples must flow t
 Compared with the upstream tree at the audited commit:
 
 - Upstream files: 151
-- Energy Edition files: 181
+- Energy Edition files: 182
 - Shared paths: 72
 - Shared paths with identical Git blob: 42
 - Shared paths with different Git blob: 30
 - Upstream-only paths: 79 (primarily upstream docs, assets, release/build workflows, and upstream-only tests)
-- Energy Edition-only paths: 109 (energy engine, archive/dashboard, adapter layers, and Energy Edition tests/docs)
+- Energy Edition-only paths: 110 (energy engine, archive/dashboard, adapter layers, and Energy Edition tests/docs)
 
 The differing shared paths are not automatically regressions: several are deliberate Energy Edition extensions or split modules. They still require semantic review; file-name overlap is not proof of parity.
 
