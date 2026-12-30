@@ -99,9 +99,20 @@ The beta.4 regression scenarios that had no equivalent Energy Edition coverage a
 - `test/regressions.test.js` → `test/upstream-regressions.test.js` (21 tests)
 - `test/tpap.test.js` → `test/upstream-tpap-compat.test.js` (11 tests)
 
-The upstream garage accessory expects a single handler map; Energy Edition separates runtime and HomeKit handlers. The garage sensor lookup now supports the Energy Edition map and the upstream map, while the regression fixture aliases them to reproduce upstream semantics.
+The upstream garage accessory expects a single handler map; Energy Edition separates runtime and HomeKit handlers. The garage sensor lookup now supports the Energy Edition map and the upstream map, while the regression fixture aliases them to reproduce upstream semantics. The ported shown-state tests also exposed a missing `fromList` marker on Energy Edition H100 child sensors; this is now restored, so a failed hub inventory eventually marks dependent sensors No Response just like upstream.
 
-Latest CI for commit `89b9cce6e597c91f51e713643a6e14ac8453c34b`: 595 tests passed, 0 failed on Node 20.18, 22.20, 24 and 26; lint, syntax checks, Python checks, and Homebridge 2 ESM loading all passed. Matter runtime integration and the archive stress job were still running when this note was written.
+Latest CI for commit `89b9cce6e597c91f51e713643a6e14ac8453c34b`: 595 tests passed, 0 failed on Node 20.18, 22.20, 24 and 26; lint, syntax checks, Python checks, Homebridge compatibility, and Homebridge 2 ESM loading all passed. Matter runtime integration and the archive stress job also completed successfully.
+
+### Cached accessory migration restored
+
+The upstream plugin entrypoint adopts `homebridge-kasa-python` cached accessories before Homebridge restores the child-bridge cache. Energy Edition now preserves this behavior using its own identity:
+
+- migration target: platform `TapoEnergy`, plugin `homebridge-tapo-energy`;
+- the existing child-bridge username and port are retained;
+- the cache file is backed up before an atomic replacement;
+- adoption runs only after the KasaPython platform has been removed from config, and is idempotent.
+
+The plugin-entrypoint test verifies the cache UUID is preserved and the owner metadata is updated before platform registration.
 
 ### Accessory behavior checks
 
@@ -133,12 +144,12 @@ The hidden-device accounting tests now exercise the real inherited Tapo Hub poll
 
 ## CI verification
 
-Verified on code commit `bccd747d428cc5a8bfbefa2fa2a13a9e432a80fb`:
+Verified on code commit `89b9cce6e597c91f51e713643a6e14ac8453c34b`:
 
-- CI run `52754314103`: success on Node 20.18, 22.20, 24, and 26.
+- CI run `52755840945`: success on Node 20.18, 22.20, 24, and 26; 595 tests passed, 0 failed.
 - ESLint, upstream runtime/UI syntax checks, Homebridge compatibility smoke test, Homebridge 2 ESM loading, and Python checks passed.
 - The append-only history archive stress test (>1.5 million rows) passed.
-- Matter runtime run `52754314118`: success. An independent Matter controller read cumulative imported energy `1235500 mWh` and active power `42000 mW`; unavailable voltage/current remained null.
+- Matter runtime run `52755840997`: success. An independent Matter controller read cumulative imported energy `1235500 mWh` and active power `42000 mW`; unavailable voltage/current remained null.
 
 ## Remaining work — do not call this release-ready
 
