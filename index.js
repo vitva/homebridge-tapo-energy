@@ -1,3 +1,3 @@
 'use strict';
-const { TapoEnergyPlatform } = require('./platform');
-module.exports = (api) => api.registerPlatform('homebridge-tapo-energy', 'TapoEnergy', TapoEnergyPlatform);
+const { TapoEnergyRuntime } = require('./platform.energy-base');
+module.exports = (api) => api.registerPlatform('homebridge-tapo-energy', 'TapoEnergy', TapoEnergyRuntime);
