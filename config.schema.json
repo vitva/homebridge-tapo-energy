@@ -249,10 +249,29 @@
         }
       },
       "matterFastLane": {
-        "title": "Включить Matter Fast Lane для S200D",
-        "type": "boolean",
-        "default": false,
-        "description": "Дополнительный Matter-клиент для прямой передачи вращения диска S200D через H100. Не заменяет обычный опрос событий и не влияет на счётчик энергии."
+        "title": "Matter fast lane",
+        "description": "Dial turns straight from the hub over Matter, as they happen (Homebridge 2.0 or newer). The hub joins this plugin as an extra Matter controller, next to Apple Home.",
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "title": "Use the Matter fast lane",
+            "type": "boolean",
+            "default": false
+          },
+          "pairingCode": {
+            "title": "Hub pairing code",
+            "description": "11-digit code from Apple Home (hub → settings → Turn On Pairing Mode) or the Tapo app. Used once; save and restart within a few minutes.",
+            "type": "string",
+            "pattern": "^[0-9 -]*$"
+          },
+          "port": {
+            "title": "Matter port",
+            "type": "integer",
+            "default": 5560,
+            "minimum": 1024,
+            "maximum": 65535
+          }
+        }
       },
       "cameraAccounts": {
         "title": "Camera Accounts",
