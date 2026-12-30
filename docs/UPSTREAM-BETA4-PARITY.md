@@ -109,15 +109,24 @@ The Energy Edition adapter now has an explicit hidden-energy hook:
 
 Lifecycle tests were added for a hidden P110M and a hidden S112 relay. The CI matrix passed on Node 20.18, 22.20, 24, and 26; physical-device testing is still pending.
 
+### Hidden-device lifecycle hardening (verified)
+
+The hidden-device accounting tests now exercise the real inherited Tapo Hub poll path, not only direct adapter calls:
+
+- Hidden P110M: `upsertDevice → schedule → poll → setupDevice → getEnergy → EnergyStore`, with no HomeKit handler.
+- Hidden S112: `upsertDevice → schedule → poll → RelayBox.setup/build → next poll → RelayBox.poll/readEnergy → wrapped Relay.getEnergy → EnergyStore`, with no HomeKit tile or Matter endpoint.
+- A transient KLAP timeout on a hidden S112 relay leaves meter capability undecided; a later ordinary RelayBox poll succeeds and records the sample. Hidden-only relays therefore do not rely on a one-shot setup probe.
+- A valid month-only energy counter is accepted as metered data; watts/todayWh are not mandatory when monthWh is available.
+- Hidden metered devices with an unsupported login method are not scheduled into a futile retry loop.
+
 ## CI verification
 
-Verified on code commit `f287342d069382a7ea07e616fc03cceb491f7c8f`:
+Verified on code commit `bccd747d428cc5a8bfbefa2fa2a13a9e432a80fb`:
 
-- CI run `52751502235`: success on Node 20.18, 22.20, 24, and 26.
-- Each runtime ran 525 tests: 524 passed, 0 failed, 1 skipped.
+- CI run `52754314103`: success on Node 20.18, 22.20, 24, and 26.
 - ESLint, upstream runtime/UI syntax checks, Homebridge compatibility smoke test, Homebridge 2 ESM loading, and Python checks passed.
 - The append-only history archive stress test (>1.5 million rows) passed.
-- Matter runtime run `52751502064`: success. An independent Matter controller read cumulative imported energy `1235500 mWh` and active power `42000 mW`; unavailable voltage/current remained null.
+- Matter runtime run `52754314118`: success. An independent Matter controller read cumulative imported energy `1235500 mWh` and active power `42000 mW`; unavailable voltage/current remained null.
 
 ## Remaining work — do not call this release-ready
 
