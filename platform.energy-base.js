@@ -203,7 +203,13 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     // Hub child relays and Kasa endpoints have their own protocol-specific
     // readers. Tapo plugs/switches use the richer local telemetry endpoints.
     if (dev.parent?.childCall || dev.rec?.family === 'kasa') return original(...args);
-    const usage = await dev.request('get_energy_usage');
+    let usage = {};
+    try {
+      usage = await dev.request('get_energy_usage');
+    } catch (error) {
+      // Some energy-capable endpoints expose only the emeter service.
+      if (error?.code !== -1) throw error;
+    }
     let emeter = {};
     try {
       emeter = await dev.request('get_emeter_data');
@@ -222,6 +228,9 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       : finite(usage.today_energy) ? usage.today_energy : null;
     const monthWh = finite(usage.month_energy_mwh) ? usage.month_energy_mwh / 1000
       : finite(usage.month_energy) ? usage.month_energy : null;
+    const cumulativeWh = finite(emeter.total_wh) ? emeter.total_wh
+      : finite(usage.total_energy_mwh) ? usage.total_energy_mwh / 1000
+        : finite(usage.total_energy_wh) ? usage.total_energy_wh : null;
     const voltageRaw = [emeter.voltage_mv, usage.voltage_mv, usage.voltage, usage.current_voltage, dev.info?.voltage].find(finite);
     const currentRaw = [emeter.current_ma, usage.current_ma, usage.current].find(finite);
     const voltage = voltageRaw === undefined ? null
@@ -230,13 +239,13 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     const current = currentRaw === undefined ? null
       : finite(emeter.current_ma) ? emeter.current_ma / 1000
         : finite(usage.current_ma) ? usage.current_ma / 1000 : currentRaw;
-    return { watts, todayWh, monthWh, voltage, current };
+    return { watts, todayWh, monthWh, cumulativeWh, voltage, current };
   }
 
   recordEnergySample(dev, reading) {
     const finite = value => typeof value === 'number' && Number.isFinite(value);
     if (!reading || (!finite(reading.watts) && !finite(reading.todayWh) &&
-        !finite(reading.monthWh) && !finite(reading.voltage))) {
+        !finite(reading.monthWh) && !finite(reading.cumulativeWh) && !finite(reading.voltage))) {
       dev.reading = null;
       return;
     }
@@ -247,6 +256,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       current: finite(reading.current) ? reading.current : null,
       todayWh: finite(reading.todayWh) ? reading.todayWh : null,
       monthWh: finite(reading.monthWh) ? reading.monthWh : null,
+      cumulativeWh: finite(reading.cumulativeWh) ? reading.cumulativeWh : null,
     };
     if (finite(dev.reading.watts) && dev.reading.watts >= 0) dev.powerCapable = true;
     dev.lastSeen = observedAt.toISOString();
@@ -530,6 +540,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         current: Number.isFinite(dev.reading?.current) ? dev.reading.current : null,
         todayWh: Number.isFinite(dev.reading?.todayWh) ? dev.reading.todayWh : null,
         monthWh: Number.isFinite(dev.reading?.monthWh) ? dev.reading.monthWh : null,
+        cumulativeWh: Number.isFinite(dev.reading?.cumulativeWh) ? dev.reading.cumulativeWh : null,
         totalWh: Number.isFinite(dev.totalWh) ? dev.totalWh : (this.store.counters.get(dev.id)?.totalWh ?? null),
       }));
       const counters = [...this.store.counters.values()];
