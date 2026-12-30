@@ -387,13 +387,14 @@ class TapoEnergyPlatform {
       hub.childrenCheckedAt = Date.now();
       hub.lastChildrenError = null;
     } catch (error) {
+      if (this.stopped) return;
       hub.lastChildrenError = error.message;
       for (const handler of hub.childHandlers || []) handler.setReachable(false);
       this.log.warn(`${hub.name || hub.model || hub.id}: could not read H100 child devices: ${error.message}`);
     }
   }
   setupHubAlarm(hub, info = hub.info || {}) {
-    if (!this.api.hap?.Categories || !this.api.platformAccessory) return;
+    if (this.stopped || !this.api.hap?.Categories || !this.api.platformAccessory) return;
     const preference = this.devicePreference(hub.id);
     const mode = preference.entity;
     const shouldPublishSwitch = mode === 'alarm' && preference.publishAlarmSwitch === true;
