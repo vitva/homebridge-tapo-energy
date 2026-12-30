@@ -26,12 +26,12 @@ Hidden devices must not get a second scheduler. Their energy samples must flow t
 Compared with the upstream tree at the audited commit:
 
 - Upstream files: 151
-- Energy Edition files: 182
+- Energy Edition files: 186
 - Shared paths: 72
-- Shared paths with identical Git blob: 42
-- Shared paths with different Git blob: 30
+- Shared paths with identical Git blob: 40
+- Shared paths with different Git blob: 32
 - Upstream-only paths: 79 (primarily upstream docs, assets, release/build workflows, and upstream-only tests)
-- Energy Edition-only paths: 110 (energy engine, archive/dashboard, adapter layers, and Energy Edition tests/docs)
+- Energy Edition-only paths: 114 (energy engine, archive/dashboard, adapter layers, and Energy Edition tests/docs)
 
 The differing shared paths are not automatically regressions: several are deliberate Energy Edition extensions or split modules. They still require semantic review; file-name overlap is not proof of parity.
 
@@ -154,8 +154,26 @@ Verified on code commit `89b9cce6e597c91f51e713643a6e14ac8453c34b`:
 ## Remaining work — do not call this release-ready
 
 1. Run the upstream end-to-end coverage relevant to startup-while-away, relays, hub children, cameras, and device recovery against the Energy Edition adapter.
-2. Finish semantic diffs for the 30 shared paths whose blobs differ, especially device/discovery/hubwatch, transports, Matter fast lane, relay handling, and UI settings.
+2. Finish semantic diffs for the 32 shared paths whose blobs differ, especially device/discovery/hubwatch, transports, Matter fast lane, relay handling, and UI settings.
 3. Verify hidden S112/S110E relay behavior and energy collection on real hardware, including mode changes and removal/reappearance.
 4. Only after these checks, decide whether any remaining differences are intentional Energy Edition extensions or missing Tapo Hub behavior.
 
 **Current conclusion:** the Energy Edition runtime has broad structural parity with the beta.4 development baseline, and several specific parity gaps have been fixed. Full behavioral parity is not yet proven; no beta release is approved by this audit.
+
+
+### Latest beta.4 semantic pass (2026-12-30)
+
+The current migration branch was re-audited against the exact upstream `v1-all-devices` tree at `e022f72471a9f1f0df47d82b2fd5faa943914f30`.
+
+- Accessory method inventory: no missing upstream methods were found in the compared bulb, fan, garage, plug, relay, or sensor accessory modules. H100 child accessory behavior is split across `hub-devices-base.js` and `hub-devices.js`; the upstream `send` implementation is inherited from the base module.
+- Hub trigger-log watcher: upstream cursoring, event decoding (including dial rotation), pagination/catch-up, hot polling, and retry behavior remain present. Energy Edition adds child unwatch and stop/in-flight guards. Dedicated watcher tests cover button, rotation, sensor events, log reset, child removal, and stop/unwatch races.
+- Relay runtime: the upstream relay method surface remains present. The upstream relay suite is retained as `test/upstream-relays.test.js`, with Energy Edition additions for S110E discovery and per-channel energy. Separate tests cover hidden-to-visible relay publication and persistent energy counters.
+- KLAP: upstream local credential matching and handshake flow remain, with Energy Edition's priority queue layered around requests so control writes can precede queued background reads without interrupting an active transaction. Tests cover same-priority FIFO, control ordering, and queue recovery after a failed request.
+- TPAP: stricter validation rejects fractional/unsafe PBKDF2 iteration counts and invalid 32-bit CCM sequence values before nonce truncation or reuse. This is an intentional protocol-safety hardening, with dedicated tests.
+- Startup account baseline: the initial cohort now resolves only after a real cumulative energy baseline (`todayWh`, `monthWh`, or `cumulativeWh`) is received; instantaneous watts alone cannot close it. Discovery retry and late-device offset behavior are covered by adapter tests.
+
+Latest verification for commit `1ec9983d4e0ec1108835af72a46a1669b11c3c30`:
+- CI run `52786150757`: success on Node 20.18, 22.20, 24, and 26, plus archive stress.
+- The TAP-reported matrix includes 613 tests with zero failures; Node 20 reports one skipped test and zero failures.
+- Matter runtime run `52786150776`: success. A real Homebridge Matter server was commissioned by an independent controller, which read back cumulative imported energy and active power.
+- These are automated and simulator/runtime checks. Physical-device behavior and the remaining semantic review are still outstanding.
