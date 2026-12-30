@@ -1,10 +1,17 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const hap = require('@homebridge/hap-nodejs');
-const { StatusLights } = require('../accessories/status-lights');
+let hap;
+let StatusLights;
+test.before(async () => {
+  const imported = await import('@homebridge/hap-nodejs');
+  hap = imported.default || imported;
+  ({ StatusLights } = require('../accessories/status-lights'));
+});
 
-const { Service, Characteristic } = hap;
+let Service;
+let Characteristic;
+test.before(() => ({ Service, Characteristic } = hap));
 
 function home(cached = new Map()) {
   const log = [];
