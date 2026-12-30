@@ -1047,6 +1047,113 @@ test('hidden non-outlet relay kinds are capability-probed and included in energy
 
 
 
+test('S112 mode transition replaces HomeKit service on the same accessory without duplicates', async () => {
+  const runtime = makeRuntime();
+  const { RelayAccessory, BlindAccessory } = require('../accessories/relay-base');
+  const services = {
+    AccessoryInformation: 'AccessoryInformation',
+    Switch: 'Switch',
+    WindowCovering: 'WindowCovering',
+    Outlet: 'Outlet',
+    Lightbulb: 'Lightbulb',
+    Fanv2: 'Fanv2',
+  };
+  const characteristics = {
+    Manufacturer: 'Manufacturer', Model: 'Model', SerialNumber: 'SerialNumber',
+    FirmwareRevision: 'FirmwareRevision', On: 'On', CurrentPosition: 'CurrentPosition',
+    PositionState: Object.assign({ key: 'PositionState' }, { DECREASING: 0, INCREASING: 1, STOPPED: 2 }),
+    TargetPosition: 'TargetPosition', HoldPosition: 'HoldPosition',
+    ObstructionDetected: 'ObstructionDetected',
+  };
+  const makeService = type => {
+    const chars = new Map();
+    return {
+      type,
+      getCharacteristic(key) {
+        if (!chars.has(key)) chars.set(key, {
+          onGet(fn) { this.get = fn; return this; },
+          onSet(fn) { this.set = fn; return this; },
+        });
+        return chars.get(key);
+      },
+      updateCharacteristic(key, value) { this.getCharacteristic(key).value = value; return this; },
+      setCharacteristic(key, value) { this.getCharacteristic(key).value = value; return this; },
+    };
+  };
+  const accessories = new Map();
+  runtime.accessoryFor = (id, name, category, parentId) => {
+    if (!accessories.has(id)) {
+      const byType = new Map();
+      accessories.set(id, {
+        UUID: runtime.uuid(id), displayName: name, category,
+        context: { deviceId: id, parentId },
+        getService(type) { return byType.get(type); },
+        addService(type) { const svc = makeService(type); byType.set(type, svc); return svc; },
+        removeService(svc) { byType.delete(svc.type); },
+        listServices() { return [...byType.values()]; },
+      });
+    }
+    return accessories.get(id);
+  };
+  runtime.api.hap.Service = services;
+  runtime.api.hap.Characteristic = characteristics;
+  runtime.api.hap.Categories = { WINDOW_COVERING: 1, OUTLET: 2, SWITCH: 3, LIGHTBULB: 4, FAN: 5 };
+  runtime.wantsMatter = () => false;
+  runtime.explain = () => {};
+  runtime.dropMatter = () => {};
+  runtime.unregister = () => {};
+  const parent = {
+    id: 's112-hk-transition-parent',
+    rec: { id: 's112-hk-transition-parent', model: 'S112', family: 'tapo' },
+    info: { device_id: 's112-hk-transition-parent' },
+    childCall: async () => [],
+  };
+  const box = new RelayBox(runtime, parent);
+  parent.relays = box;
+  runtime.installRelayEnergyAdapter(parent);
+  const childId = 's112-hk-stable-child';
+  const switchChild = {
+    device_id: childId, model: 'S112', nickname: 'Hall relay',
+    category: 'plug.relaymodel.sub-plug', active_status: 'active',
+    position: 1, device_on: false,
+  };
+  const motorChild = {
+    ...switchChild, category: 'plug.relaymodel.sub-motor',
+    active_status: 'active', full_action_time: 20000, motor_status: 'pause',
+    current_pos: 0, target_pos: 0,
+  };
+  try {
+    await box.apply([switchChild]);
+    const accessory = accessories.get(childId);
+    assert.ok(accessory);
+    assert.strictEqual(runtime.handlers.get(childId).constructor, RelayAccessory);
+    assert.deepEqual(accessory.listServices().map(s => s.type).sort(),
+      ['AccessoryInformation', 'Switch'].sort());
+
+    await box.apply([motorChild]); // first observation only records a candidate layout
+    assert.strictEqual(runtime.handlers.get(childId).constructor, RelayAccessory);
+    await box.apply([motorChild]); // second matching observation applies the mode
+    assert.strictEqual(accessories.get(childId), accessory,
+      'the same HomeKit accessory object and UUID are retained');
+    assert.strictEqual(runtime.handlers.get(childId).constructor, BlindAccessory);
+    assert.deepEqual(accessory.listServices().map(s => s.type).sort(),
+      ['AccessoryInformation', 'WindowCovering'].sort(),
+      'the old Switch service is removed and exactly one WindowCovering is present');
+    assert.equal(parent.childHandlers.length, 1);
+
+    await box.apply([switchChild]);
+    await box.apply([switchChild]);
+    assert.strictEqual(accessories.get(childId), accessory);
+    assert.strictEqual(runtime.handlers.get(childId).constructor, RelayAccessory);
+    assert.deepEqual(accessory.listServices().map(s => s.type).sort(),
+      ['AccessoryInformation', 'Switch'].sort(),
+      'switching back removes WindowCovering instead of leaving duplicate services');
+    assert.equal(parent.childHandlers.length, 1);
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('S112 confirmed mode transition rebuilds the upstream relay set and keeps Energy Edition counters by child id', async () => {
   const runtime = makeRuntime();
   runtime.refreshEnergyDevices = () => {};
