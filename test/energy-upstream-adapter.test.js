@@ -836,7 +836,10 @@ test('initial account cohort waits for direct devices and S112 child relays befo
     id: 's112-startup',
     _energyInitialCohort: true,
     childCall: async () => [],
-    relays: { relays: new Map() },
+    relays: {
+      relays: new Map(),
+      async apply(next) { this.relays = next; },
+    },
   };
   const relay = {
     id: 's112-startup-relay',
