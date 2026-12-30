@@ -4,6 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { METERED } = require('./lib/relays');
 const { kindOf } = require('./lib/device');
+const { HubAlarmAccessory, HubAlarmSwitchAccessory } = require('./accessories/hub-devices');
 const { TapoHubPlatform, PLUGIN, PLATFORM } = require('./platform.base');
 const { EnergyStore } = require('./lib/energy');
 const { resolveTimeZone } = require('./lib/time-zone');
@@ -213,6 +214,98 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.store.save(true);
     super.stop();
   }
+  async setupHub(hub) {
+    const override = this.overrides.get(hub.id);
+    const originalAlarmSetting = override?.alarm;
+    if (override) override.alarm = false; // the Energy Edition SecuritySystem replaces upstream's simple Switch
+    try {
+      await super.setupHub(hub);
+    } finally {
+      if (override) {
+        if (originalAlarmSetting === undefined) delete override.alarm;
+        else override.alarm = originalAlarmSetting;
+      }
+    }
+    this.setupHubAlarm(hub, hub.info || {});
+    hub.alarm = this.hubAlarmHandlers.get(hub.id) || null;
+    if (hub.alarm && !hub.childHandlers.includes(hub.alarm)) hub.childHandlers.push(hub.alarm);
+  }
+
+  setupHubAlarm(hub, info = hub.info || {}) {
+    if (this.stopped || !this.api.hap?.Categories || !this.api.platformAccessory) return;
+    const preference = this.devicePreference(hub.id);
+    const mode = preference.entity;
+    const shouldPublishSwitch = mode === 'alarm' && preference.publishAlarmSwitch === true;
+    let handler = this.hubAlarmHandlers.get(hub.id);
+    let switchHandler = this.hubAlarmSwitchHandlers.get(hub.id);
+    const switchId = `${hub.id}:siren-switch`;
+    const removeAutomationSwitch = () => {
+      handler?.setAutomationSwitch(null);
+      switchHandler?.stop();
+      this.hubAlarmSwitchHandlers.delete(hub.id);
+      this.homeHandlers.delete(switchId);
+      this.unregisterHomeAccessory(switchId);
+      switchHandler = null;
+    };
+    if (preference.hidden || !['switch', 'alarm'].includes(mode)) {
+      removeAutomationSwitch();
+      handler?.stop();
+      this.hubAlarmHandlers.delete(hub.id);
+      this.homeHandlers.delete(hub.id);
+      this.unregisterHomeAccessory(hub.id);
+      return;
+    }
+    const Categories = this.api.hap.Categories;
+    const Service = this.api.hap.Service;
+    if (handler && handler.mode !== mode) {
+      removeAutomationSwitch();
+      handler.stop();
+      this.hubAlarmHandlers.delete(hub.id);
+      this.homeHandlers.delete(hub.id);
+      handler = null;
+    }
+    if (!handler) {
+      const category = mode === 'alarm' ? (Categories.ALARM_SYSTEM || Categories.SWITCH) : Categories.SWITCH;
+      const accessory = this.accessoryFor(hub.id, preference.name || `${hub.name || hub.model || 'Tapo H100'} Siren`, category);
+      accessory.category = category;
+      if (mode === 'switch') {
+        const stale = accessory.getService(Service.SecuritySystem);
+        if (stale) accessory.removeService(stale);
+      } else {
+        const stale = accessory.getService(Service.Switch);
+        if (stale) accessory.removeService(stale);
+      }
+      handler = new HubAlarmAccessory(this, accessory, hub, mode, info);
+      handler.setInfo({ model: hub.model, serial: hub.mac, firmware: info.fw_ver });
+      this.hubAlarmHandlers.set(hub.id, handler);
+      this.homeHandlers.set(hub.id, handler);
+    } else {
+      handler.update(info);
+    }
+    handler.setReachable(true);
+    if (shouldPublishSwitch) {
+      if (switchHandler && switchHandler.alarmHandler !== handler) removeAutomationSwitch();
+      if (!switchHandler) {
+        // Reuse a cached accessory after Homebridge restarts; unregistering it
+        // here would force the user to pair the automation switch again.
+        const switchAccessory = this.accessoryFor(switchId, `${hub.name || hub.model || 'Tapo H100'} Siren Switch`, Categories.SWITCH);
+        switchAccessory.category = Categories.SWITCH;
+        const staleAlarm = switchAccessory.getService(Service.SecuritySystem);
+        if (staleAlarm) switchAccessory.removeService(staleAlarm);
+        switchHandler = new HubAlarmSwitchAccessory(this, switchAccessory, handler);
+        this.hubAlarmSwitchHandlers.set(hub.id, switchHandler);
+        this.homeHandlers.set(switchId, switchHandler);
+      }
+      handler.setAutomationSwitch(switchHandler);
+      this.log.info(`${hub.name || hub.model || hub.id}: H100 siren automation switch is published as a separate HomeKit accessory.`);
+    } else {
+      // Also remove a cached accessory after a restart when no live handler
+      // exists yet but the user has disabled the optional publication.
+      removeAutomationSwitch();
+    }
+    this.log.info(`${hub.name || hub.model || hub.id}: H100 siren published in Apple Home as ${mode === 'switch' ? 'switch' : 'security system'}.`);
+  }
+
   async energyStateChanged(dev, info) {
     await this.updateMatterDeviceState(dev, info);
   }
