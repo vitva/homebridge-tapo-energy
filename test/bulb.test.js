@@ -76,3 +76,26 @@ test('lamp On is unavailable until a real boolean device_on reading exists', () 
   f.handler.update({ device_on: true });
   assert.equal(f.service.getCharacteristic('On').getter(), true);
 });
+
+
+test('Adaptive Lighting does not send a white-temperature write while the lamp is turning off', async () => {
+  const f = fixture();
+  let resolveOff;
+  const offWrite = new Promise(resolve => { resolveOff = resolve; });
+  f.handler.adaptive = { isAdaptiveLightingActive: () => true };
+  f.handler.wantK = 3000;
+  f.handler.turningOff(offWrite);
+
+  let temperatureWrites = 0;
+  f.handler.device.setInfo = async params => {
+    if (params.color_temp !== undefined) temperatureWrites++;
+  };
+  await f.handler.apply({ color_temp: 3000 });
+  assert.equal(temperatureWrites, 0);
+  assert.equal(f.handler.goingOff, 1);
+
+  resolveOff();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.handler.goingOff, 0);
+  assert.equal(f.handler.writing, 0);
+});
