@@ -500,19 +500,30 @@ test('hidden S112 is discovered and its relay energy is collected through the re
     fw_ver: '1.0.0',
   });
   parent.getChildren = async () => children;
-  parent.childCall = async (_childId, requests) => requests.map(request => {
-    if (request.method === 'get_energy_usage') return {
-      method: request.method, error_code: 0,
-      result: { current_power: 9000, today_energy_mwh: 30000, month_energy_mwh: 120000 },
-    };
-    if (request.method === 'get_current_power') return {
-      method: request.method, error_code: 0, result: { current_power: 9000 },
-    };
-    if (request.method === 'get_emeter_data') return {
-      method: request.method, error_code: 0, result: { power_mw: 9000 },
-    };
-    return { method: request.method, error_code: 0, result: {} };
-  });
+  let energyReads = 0;
+  let failFirstEnergyRead = true;
+  parent.childCall = async (_childId, requests) => {
+    if (requests.some(request => request.method === 'get_energy_usage')) {
+      energyReads++;
+      if (failFirstEnergyRead) {
+        failFirstEnergyRead = false;
+        throw new Error('temporary KLAP timeout');
+      }
+    }
+    return requests.map(request => {
+      if (request.method === 'get_energy_usage') return {
+        method: request.method, error_code: 0,
+        result: { current_power: 9000, today_energy_mwh: 30000, month_energy_mwh: 120000 },
+      };
+      if (request.method === 'get_current_power') return {
+        method: request.method, error_code: 0, result: { current_power: 9000 },
+      };
+      if (request.method === 'get_emeter_data') return {
+        method: request.method, error_code: 0, result: { power_mw: 9000 },
+      };
+      return { method: request.method, error_code: 0, result: {} };
+    });
+  };
 
   // First poll follows upstream setup: discover RelayBox and build its hidden energy-only child.
   await runtime.poll(parent);
@@ -525,10 +536,20 @@ test('hidden S112 is discovered and its relay energy is collected through the re
   assert.equal(runtime.relayDevices.has(relayId), true,
     'Energy Edition observes the relay created by upstream RelayBox');
 
-  // Second poll follows the ordinary upstream path: RelayBox.poll() -> readEnergy() -> wrapped getEnergy().
+  assert.equal(energyReads, 0, 'hidden energy-only relay is not discarded by a one-shot setup probe');
+
+  // Second poll follows the ordinary upstream path. A transient failure is
+  // retried by later RelayBox polls rather than permanently disabling metering.
+  await runtime.poll(parent);
+  const relay = parent.relays.relays.get(relayId);
+  assert.equal(energyReads, 1);
+  assert.equal(relay.energyCapable, undefined, 'temporary network error is not treated as unsupported meter');
+  assert.equal(runtime.store.counter(relayId).started, false);
+  relay.lastEnergy = 0; // the real poll cadence is 30 s; advance the test past that gate
   await runtime.poll(parent);
   const counter = runtime.store.counter(relayId);
-  assert.equal(counter.started, true, 'real upstream relay poll updated the lifetime counter');
+  assert.equal(energyReads, 2);
+  assert.equal(counter.started, true, 'later successful upstream relay poll updates the lifetime counter');
   assert.equal(runtime.store.rows.at(-1).id, relayId);
   assert.equal(runtime.store.rows.at(-1).watts, 9);
   assert.equal(runtime.store.rows.at(-1).todayWh, 30);
