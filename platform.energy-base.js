@@ -239,7 +239,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     const current = currentRaw === undefined ? null
       : finite(emeter.current_ma) ? emeter.current_ma / 1000
         : finite(usage.current_ma) ? usage.current_ma / 1000 : currentRaw;
-    return { watts, todayWh, monthWh, cumulativeWh, voltage, current };
+    return { watts, todayWh, monthWh, ...(finite(cumulativeWh) ? { cumulativeWh } : {}), voltage, current };
   }
 
   recordEnergySample(dev, reading) {
