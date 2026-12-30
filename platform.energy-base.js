@@ -30,11 +30,23 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   constructor(log, config, api) {
     const raw = config || {};
     const accounts = configuredAccounts(raw);
-    super(log, { ...raw, accounts }, api);
+    const devices = (raw.devices || []).map(device => ({
+      ...device,
+      garage: device.garage || device.garageSensorId || undefined,
+    }));
+    super(log, { ...raw, accounts, devices }, api);
 
     // cleanSettings() belongs to Tapo Hub. Keep Energy Edition-only settings
     // alongside the cleaned upstream settings rather than dropping them.
-    this.config = { ...this.config, ...raw, accounts };
+    // Normalize the legacy boolean Fast Lane settings into beta.3's object shape.
+    const fastLane = raw.matterFastLane && typeof raw.matterFastLane === 'object'
+      ? raw.matterFastLane
+      : {
+        enabled: raw.matterFastLane === true,
+        pairingCode: raw.matterFastLanePairingCode || '',
+        port: Number(raw.matterFastLanePort) || 5560,
+      };
+    this.config = { ...this.config, ...raw, accounts, devices, matterFastLane: fastLane };
     this.directory = path.join(api.user.storagePath(), 'tapo-energy');
     this.timeZone = resolveTimeZone(this.config.timeZone);
     this.store = new EnergyStore(this.directory, { timeZone: this.timeZone });
