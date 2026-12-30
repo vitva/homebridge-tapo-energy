@@ -1,5 +1,7 @@
 # Tapo device accessories — implementation plan
 
+> **Status note (2026-12-30):** This document records the earlier implementation plan and beta.3 migration snapshot. It is not the current parity checklist. The active reference is [UPSTREAM-BETA4-PARITY.md](./UPSTREAM-BETA4-PARITY.md), which pins Tapo Hub `v1-all-devices` beta.4. Several “not yet ported” statements in the historical notes below have since been superseded; physical-device acceptance remains outstanding.
+
 This work is developed separately from the beta.101 release line. The first implementation milestone introduces a per-device preference model; accessory publication and control are added only after the protocol and Homebridge lifecycle have dedicated tests.
 
 ## Non-negotiable compatibility rules
