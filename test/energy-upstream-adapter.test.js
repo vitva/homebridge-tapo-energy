@@ -693,7 +693,7 @@ test('hidden relay becomes visible again without replacing its energy counter', 
   const runtime = makeRuntime();
   const hidden = new Set(['s112-visibility-parent', 's112-visibility-child']);
   runtime.devicePreference = id => ({ hidden: hidden.has(id), entity: 'outlet' });
-  runtime.overrides = new Map();
+  runtime.overrides = new Map([...hidden].map(id => [id, { hidden: true }]));
   runtime.handlers = new Map();
   runtime.matterPlugs = new Map();
   runtime.relayLog = false;
@@ -742,6 +742,7 @@ test('hidden relay becomes visible again without replacing its energy counter', 
 
     hidden.delete(parent.id);
     hidden.delete(relay.id);
+    runtime.overrides.clear();
     await box.build(children, 'switch-layout');
 
     assert.strictEqual(box.relays.get(relay.id), relay,
