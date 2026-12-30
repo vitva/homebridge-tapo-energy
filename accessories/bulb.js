@@ -154,8 +154,14 @@ class BulbAccessory extends BaseAccessory {
     const wasOn = this.state.on;
     // A full device snapshot with no boolean power state is not a valid On reading.
     // Partial updates (e.g. the rotation engine) have no device_id and must not clear it.
-    if (info.device_id && typeof info.device_on !== 'boolean') this.state.on = undefined;
-    this.merge(info);
+    if (info.device_id && typeof info.device_on !== 'boolean') {
+      this.state.on = undefined;
+      const partial = { ...info };
+      delete partial.device_on;
+      this.merge(partial);
+    } else {
+      this.merge(info);
+    }
     if (this.adapting && this.wantK && info.device_on && info.color_temp !== undefined) {this.followAdaptive(info, wasOn);}
     if (typeof this.state.on === 'boolean') {
       this.svc.updateCharacteristic(Characteristic.On, this.state.on);

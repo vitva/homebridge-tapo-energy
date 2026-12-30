@@ -271,6 +271,9 @@ test('bulb: a full snapshot without device_on makes On unavailable until a valid
   h.update({ device_id: 'b', brightness: 60 });
   assert.equal(await get(h, Service.Lightbulb, C.On), NO_RESPONSE);
   assert.equal(await get(h, Service.Lightbulb, C.Brightness), 60, 'other valid fields remain available');
+  h.update({ device_id: 'b', device_on: null, brightness: 65 });
+  assert.equal(await get(h, Service.Lightbulb, C.On), NO_RESPONSE, 'null is not a confirmed off state');
+  assert.equal(await get(h, Service.Lightbulb, C.Brightness), 65);
   h.update({ device_id: 'b', device_on: false });
   assert.equal(await get(h, Service.Lightbulb, C.On), false);
 });
