@@ -873,8 +873,8 @@ class TapoEnergyPlatform {
             const observedAt = new Date();
             const intervalStart = counter.lastIntervalAt || observedAt.toISOString();
             relay.totalWh = counter.update(reading, observedAt, this.timeZone);
-          relay.lastSeen = observedAt.toISOString();
-          relay.lastError = null;
+            relay.lastSeen = observedAt.toISOString();
+            relay.lastError = null;
             if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(relay.id, relay.totalWh);
             this.store.recordInterval(relay.id, intervalStart, observedAt, counter.lastDeltaWh, relay.totalWh);
             counter.lastIntervalAt = observedAt.toISOString();
