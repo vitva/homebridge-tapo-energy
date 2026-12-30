@@ -44,7 +44,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
     // Keep the upstream MatterPlug cache separate from Energy Edition's
     // account-level ElectricalMeter and optional comparison ElectricalSensor.
-    this.matterRestored = this.matterCached;
+    this.matterRestored = new Map();
     this.matterRegistered = new Set();
     this.lastMatterValues = new Map();
     this.deviceMatterValues = new Map();
@@ -68,7 +68,8 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
   configureMatterAccessory(accessory) {
     super.configureMatterAccessory(accessory);
-    if (accessory?.context?.virtualMeter || accessory?.context?.experimental) {
+    if (accessory?.context?.virtualMeter || accessory?.context?.experimental ||
+        accessory?.context?.source === 'local-tapo-klap') {
       this.matterRestored.set(accessory.UUID, accessory);
     }
   }
@@ -79,6 +80,8 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
   /** Individual outlet publication is an Energy Edition mode; account mode uses one aggregate meter. */
   wantsMatter(deviceId) {
+    const dev = this.devices.get(deviceId);
+    if (dev?.rec?.family === 'kasa') return super.wantsMatter(deviceId);
     if (this.config.matterEnergyMode !== 'individual') return false;
     if (this.config.publishEnergy === false && this.config.publishPower === false) return false;
     const pref = this.devicePreference(deviceId);
@@ -353,7 +356,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     const outletType = matter?.deviceTypes?.OnOffOutlet;
     if (!outletType) return;
     for (const dev of [...this.devices.values(), ...this.relayDevices.values()]) {
-      if (dev.powerCapable !== true) continue;
+      if (dev.rec?.family === 'kasa' || dev.powerCapable !== true) continue;
       const preference = this.devicePreference(dev.id);
       if (preference.hidden || !['auto', 'outlet'].includes(preference.entity)) continue;
       const uuid = this.matterOutletUuid(dev);
@@ -392,6 +395,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         if (!existing) {
           await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
           this.matterRegistered.add(uuid);
+          this.matterCached.set(uuid, accessory);
           this.matterRestored.delete(uuid);
           this.log.info(`Registered Tapo device in Apple Home as Matter outlet: ${accessory.displayName}`);
         } else {
@@ -648,6 +652,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         };
         await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
         this.matterRegistered.add(uuid);
+        this.matterCached.set(uuid, accessory);
         if (this.matterRestored.has(uuid)) {
           this.matterRestored.delete(uuid);
           if (canPublishAccountEnergy) {
@@ -742,6 +747,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         };
         await matter.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
         this.matterRegistered.add(sensorUuid);
+        this.matterCached.set(sensorUuid, accessory);
         if (this.matterRestored.has(sensorUuid)) {
           this.matterRestored.delete(sensorUuid);
           if (canPublishAccountEnergy) {
@@ -769,12 +775,14 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       if (!wanted.has(restoredUuid)) {
         await matter.unregisterPlatformAccessories(PLUGIN, PLATFORM, [accessory]);
         this.matterRestored.delete(restoredUuid);
+        this.matterCached.delete(restoredUuid);
       }
     }
     for (const registeredUuid of [...this.matterRegistered]) {
       if (!wanted.has(registeredUuid)) {
         await matter.unregisterPlatformAccessories(PLUGIN, PLATFORM, [{ UUID: registeredUuid }]);
         this.matterRegistered.delete(registeredUuid);
+        this.matterCached.delete(registeredUuid);
       }
     }
   }
@@ -799,13 +807,23 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   }
 
   removeStaleMatter() {
-    // Energy Edition's Matter reconciler owns both restored and live outlets
-    // plus the account meter; do not let the upstream per-plug cleanup race it.
+    if (!this.matterOn()) return;
+    for (const [uuid, accessory] of this.matterCached) {
+      if (accessory.context?.source === 'local-tapo-klap' ||
+          accessory.context?.virtualMeter || accessory.context?.experimental) continue;
+      const id = accessory.context?.deviceId;
+      if (id && this.wantsMatter(id)) continue;
+      this.matterCached.delete(uuid);
+      Promise.resolve(this.api.matter.unregisterPlatformAccessories(PLUGIN, PLATFORM, [accessory]))
+        .then(() => this.log.info(`Removed "${accessory.displayName}" from Matter.`))
+        .catch(error => this.log.debug(`Matter unregister: ${error.message || error}`));
+    }
   }
 
-  async setupMatterPlug() {
-    // The Energy Edition reconciler publishes its own OnOffOutlet endpoints
-    // with the configured power/energy feature map.
+  async setupMatterPlug(dev, info, options) {
+    // Keep Tapo outlets on the Energy Edition feature map; Kasa stays on the
+    // upstream MatterPlug implementation and its native Kasa energy reader.
+    if (dev.rec?.family === 'kasa') return super.setupMatterPlug(dev, info, options);
     return false;
   }
 
