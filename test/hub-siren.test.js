@@ -395,3 +395,19 @@ test('stopped H100 alarm handler ignores late direct state updates', async () =>
   assert.equal(handler.state.alarmActive, false);
   assert.equal(handler.lastAlarmState, false);
 });
+
+test('H100 siren ignores a poll response older than a direct hub inventory update', async () => {
+  let resolveInfo;
+  const { handler, services } = makeHarness('switch', {
+    getInfo: () => new Promise(resolve => { resolveInfo = resolve; }),
+  });
+  const pending = handler.pollPromise;
+  const on = services.get('Switch').getCharacteristic('On');
+  handler.update({ in_alarm: true });
+  assert.equal(on.value, true);
+  resolveInfo({ in_alarm: false });
+  await pending;
+  assert.equal(on.value, true, 'the older poll must not overwrite the newer inventory state');
+  assert.equal(handler.lastAlarmState, true);
+  handler.stop();
+});
