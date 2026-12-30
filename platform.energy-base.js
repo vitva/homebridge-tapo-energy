@@ -81,6 +81,16 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.refreshEnergyDevices();
   }
 
+  discoveryResult(first, success) {
+    const cohort = this.initialEnergyCohort;
+    if (!cohort || !success) return;
+    // If the first LAN scan fails, keep admitting devices from later upstream
+    // rediscovery passes until one completes successfully.
+    cohort.open = false;
+    cohort.discoveryComplete = true;
+    this.tryFinalizeInitialEnergyCohort();
+  }
+
   registerInitialEnergyCandidate(dev) {
     const cohort = this.initialEnergyCohort;
     if (!cohort || !dev || !dev._energyInitialCohort || typeof dev.getEnergy !== 'function') return;
@@ -362,11 +372,6 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     // available from EnergyStore and must survive an offline device or empty LAN.
     await this.requestMatterSync();
     await super.start();
-    if (this.initialEnergyCohort) {
-      this.initialEnergyCohort.open = false;
-      this.initialEnergyCohort.discoveryComplete = true;
-      this.tryFinalizeInitialEnergyCohort();
-    }
     if (!this.stopped && !this.historySaveTimer) {
       this.historySaveTimer = setInterval(() => this.store.save(), 60_000);
     }

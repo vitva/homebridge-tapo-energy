@@ -264,8 +264,12 @@ class TapoHubPlatform {
           this.upsertDevice(rec);
         }
         this.saveCache();
+        this.discoveryResult?.(first, true);
       })
-      .catch((err) => this.log.warn(`discovery failed: ${err.message}`))
+      .catch((err) => {
+        this.discoveryResult?.(first, false);
+        this.log.warn(`discovery failed: ${err.message}`);
+      })
       .finally(() => {this.discovering = null;});
     return this.discovering;
   }
