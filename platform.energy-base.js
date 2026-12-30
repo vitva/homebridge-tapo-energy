@@ -266,8 +266,11 @@ class TapoEnergyRuntime extends TapoHubPlatform {
           ? await original(...args)
           : (dev.rec?.family === 'kasa' ? await original(...args) : await this.readTapoEnergy(dev, original, args));
         this.recordEnergySample(dev, reading);
-        const hasEnergy = [reading?.watts, reading?.todayWh, reading?.monthWh, reading?.cumulativeWh].some(Number.isFinite);
-        if (hasEnergy) this.resolveInitialEnergyCandidate(dev, true);
+        // The account cohort needs a usable energy baseline, not merely a
+        // live-power value. Power-only telemetry must not be mistaken for an
+        // initialized cumulative counter.
+        const hasAccountEnergy = [reading?.todayWh, reading?.monthWh, reading?.cumulativeWh].some(Number.isFinite);
+        if (hasAccountEnergy) this.resolveInitialEnergyCandidate(dev, true);
         else this.resolveInitialEnergyCandidate(dev, false);
         return reading;
       } catch (error) {
