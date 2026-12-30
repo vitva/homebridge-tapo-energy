@@ -1,10 +1,16 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const hap = require('@homebridge/hap-nodejs');
+let hap;
+let Service;
+let Characteristic;
+test.before(async () => {
+  const imported = await import('@homebridge/hap-nodejs');
+  hap = imported.default || imported;
+  ({ Service, Characteristic } = hap);
+});
 const { SwitchesAccessory, lightEffects } = require('../accessories/extras');
 
-const { Service, Characteristic } = hap;
 const b64 = (s) => Buffer.from(s).toString('base64');
 
 function lamp(answers, info, accessory = Object.assign(new hap.Accessory('Lamp', hap.uuid.generate('lamp')), { displayName: 'Lamp', context: {} }), wanted) {
