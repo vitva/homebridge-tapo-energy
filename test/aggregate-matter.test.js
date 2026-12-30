@@ -385,3 +385,28 @@ test('late-discovered device contributes only consumption after its first baseli
     fs.rmSync(ctx.directory, { recursive: true, force: true });
   }
 });
+
+test('individual Matter outlets are not created for non-outlet energy endpoints', async () => {
+  const ctx = makePlatform({ matterEnergyMode: 'individual', publishEnergy: true, publishPower: true });
+  try {
+    const { platform } = ctx;
+    platform.api.matter.deviceTypes.OnOffOutlet = 'OnOffOutletType';
+    const blind = {
+      id: 'relay-blind',
+      kind: 'blind',
+      parent: { id: 's112-parent', childCall: async () => [] },
+      rec: { id: 'relay-blind', model: 'S112' },
+      powerCapable: true,
+      reading: { watts: 18 },
+      totalWh: 300,
+    };
+    platform.relayDevices.set(blind.id, blind);
+    const wanted = new Set();
+    await platform.syncMatterDeviceAccessories(wanted);
+    assert.equal(wanted.size, 0,
+      'a powered shutter motor remains in aggregate energy accounting, not an OnOffOutlet accessory');
+  } finally {
+    fs.rmSync(ctx.directory, { recursive: true, force: true });
+  }
+});
+
