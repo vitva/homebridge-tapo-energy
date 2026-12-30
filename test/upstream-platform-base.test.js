@@ -74,3 +74,13 @@ test('plugin entrypoint adopts KasaPython cached accessories before registering 
   }]);
   assert.ok(fs.existsSync(`${cachePath}.before-tapo-energy`));
 });
+
+
+test('only an explicit unsupported-method response disables energy capability', () => {
+  const { unsupportedEnergyError } = require('../platform.base');
+  assert.equal(unsupportedEnergyError({ code: -1 }), true);
+  for (const code of [-100001, -1101, -1501, 1002, 9999, 'ETIMEDOUT']) {
+    assert.equal(unsupportedEnergyError({ code }), false, `error ${code} must be retried`);
+  }
+  assert.equal(unsupportedEnergyError(new Error('temporary KLAP failure')), false);
+});
