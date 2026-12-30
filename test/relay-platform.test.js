@@ -460,21 +460,25 @@ test('H100 child accessories become unreachable when hub polling fails and recov
       status: 'online', open: true, battery_percentage: 90,
     }], { complete: true }),
   };
+  platform.hubs.set(hub.id, hub);
   await platform.readHubChildren(hub);
   const handler = platform.homeHandlers.get('t110-child');
   assert.ok(handler);
   assert.equal(handler.reachable, true);
 
   hub.getInfo = async () => { throw new Error('hub unavailable'); };
-  await platform.readHubChildren(hub);
+  await platform.deviceScheduler.run(hub);
   assert.equal(hub.lastChildrenError, 'hub unavailable');
-  assert.equal(handler.reachable, false, 'failed H100 polling must invalidate child reachability');
+  assert.equal(handler.reachable, true, 'one transient H100 failure must not mark child accessories away');
+  await platform.deviceScheduler.run(hub);
+  assert.equal(handler.reachable, false, 'two consecutive failed H100 polls invalidate child reachability');
 
   hub.getInfo = async () => ({ nickname: 'H100' });
-  await platform.readHubChildren(hub);
+  await platform.deviceScheduler.run(hub);
   assert.equal(hub.lastChildrenError, null);
   assert.equal(handler.reachable, true, 'the next complete successful read restores child reachability');
   assert.equal(handler.svc.getCharacteristic(hap.Characteristic.ContactSensorState).get(), 1);
+  platform.deviceScheduler.stop();
 });
 
 
