@@ -63,6 +63,31 @@ test('polls metered devices in independent per-device loops without a global wor
   assert.equal(active, 0);
 });
 
+test('coalesces concurrent Matter publications instead of running overlapping full syncs', async t => {
+  const { platform } = makePlatform(t);
+  let releaseFirst;
+  let calls = 0;
+  let active = 0;
+  let maximumActive = 0;
+  platform.syncMatter = async () => {
+    calls++;
+    active++;
+    maximumActive = Math.max(maximumActive, active);
+    if (calls === 1) await new Promise(resolve => { releaseFirst = resolve; });
+    active--;
+  };
+
+  const first = platform.requestMatterSync();
+  while (calls === 0) await pause(1);
+  const second = platform.requestMatterSync();
+  const third = platform.requestMatterSync();
+  releaseFirst();
+  await Promise.all([first, second, third]);
+
+  assert.equal(calls, 2, 'several device samples during one sync collapse into one follow-up sync');
+  assert.equal(maximumActive, 1, 'Matter sync transactions never overlap');
+});
+
 test('refreshes HomeKit state for several devices concurrently without overlapping a device read', async t => {
   const { platform } = makePlatform(t);
   let active = 0, maximum = 0, updates = 0;
@@ -188,7 +213,9 @@ test('Matter outlets are sampled every 10 seconds while non-Matter devices wait 
   platform.devices.set(matter.id, matter);
   platform.devices.set(ordinary.id, ordinary);
   platform.matterRegistered.add(platform.matterOutletUuid(matter));
-  let matterReads = 0, ordinaryReads = 0;
+  let matterReads = 0, ordinaryReads = 0, syncs = 0;
+  platform.writeDashboardSnapshot = () => {};
+  platform.requestMatterSync = async () => { syncs++; };
   platform.readDevice = async (dev, options = {}) => {
     if (options.stateOnly) { dev.powerCapable = dev.id === matter.id; return true; }
     if (dev.id === matter.id) { matterReads++; dev.powerCapable = true; }
@@ -202,12 +229,14 @@ test('Matter outlets are sampled every 10 seconds while non-Matter devices wait 
   await platform.pollScheduledEnergyDevice(ordinary);
   assert.equal(matterReads, 1);
   assert.equal(ordinaryReads, 1);
+  assert.equal(syncs, 2, 'each successful due energy sample requests a Matter refresh');
   platform.deviceTelemetryAt.set(matter.id, Date.now() - 10001);
   platform.deviceTelemetryAt.set(ordinary.id, Date.now() - 10001);
   await platform.pollScheduledEnergyDevice(matter);
   await platform.pollScheduledEnergyDevice(ordinary);
   assert.equal(matterReads, 2, 'Matter outlet is due after 10 seconds');
   assert.equal(ordinaryReads, 1, 'non-Matter device remains on its 30-second cadence');
+  assert.equal(syncs, 3, 'a new Matter sample immediately requests another publication');
 });
 
 test('uses the slower cadence when a Matter outlet falls back to HomeKit', async t => {
