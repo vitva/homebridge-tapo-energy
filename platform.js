@@ -428,8 +428,6 @@ class TapoEnergyPlatform {
       if (this.stopped) return;
       hub.lastChildrenError = error.message;
       hub.lastErrorCode = error.code || null;
-      this.homeHandlers.get(hub.id)?.setReachable(false);
-      for (const handler of hub.childHandlers || []) handler.setReachable(false);
       return false;
     }
   }
