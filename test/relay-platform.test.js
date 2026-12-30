@@ -128,6 +128,7 @@ test('S112 publishes two independent HomeKit switches and records per-relay ener
 test('relay parent loop publishes child state before sampling each relay energy channel', async t => {
   const { platform } = makePlatform(t);
   const { parent } = s112Parent();
+  parent.transport = {};
   await platform.setupHomeAccessory(parent, parent.info);
   const order = [];
   const child = platform.homeHandlers.get('s112-relay-a');
