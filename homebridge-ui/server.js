@@ -8,12 +8,11 @@ const { enqueueMaintenanceRequest: queueMaintenanceRequest, cancelMaintenanceReq
 const { resolveTimeZone } = require('../lib/time-zone');
 const { HistoryArchive } = require('../lib/history-archive');
 
-
 (async () => {
-  const { HomebridgePluginUiServer } = await import('@homebridge/plugin-ui-utils');
-  class TapoEnergyUiServer extends HomebridgePluginUiServer {
-    constructor() {
-      super();
+  const { TapoHubUiServer } = await import('./server.upstream.mjs');
+
+  class TapoEnergyUiServer extends TapoHubUiServer {
+    registerEnergyRoutes() {
       this.historyArchive = new HistoryArchive();
       this.onRequest('/dashboard', this.getDashboard.bind(this));
       this.onRequest('/history', this.getHistory.bind(this));
@@ -23,43 +22,56 @@ const { HistoryArchive } = require('../lib/history-archive');
       this.onRequest('/delete-all-data', this.requestDeleteAllData.bind(this));
       this.onRequest('/maintenance-status', this.getMaintenanceStatus.bind(this));
       this.onRequest('/cancel-maintenance', this.cancelMaintenanceRequest.bind(this));
-      this.ready();
     }
+
     get directory() { return path.join(this.homebridgeStoragePath, 'tapo-energy'); }
+
     readJson(file) {
       try { return JSON.parse(fs.readFileSync(path.join(this.directory, file), 'utf8')); }
       catch { return null; }
     }
+
     requestAccumulationReset() {
       queueMaintenanceRequest(this.directory, 'resetAccumulation');
       return { success: true, message: 'Локальный журнал интервалов будет очищен при следующем успешном опросе; накопленный Matter-счётчик сохранится.' };
     }
+
     requestHistoryClear() {
       queueMaintenanceRequest(this.directory, 'clearHistory');
       return { success: true, message: 'Очистка истории будет применена при следующем успешном опросе устройства.' };
     }
+
     requestDeleteAllData() {
       queueMaintenanceRequest(this.directory, 'deleteAllData');
       return { success: true, message: 'История и кэш будут удалены при следующем успешном опросе; накопленный Matter-счётчик сохранится.' };
     }
+
     getMaintenanceStatus() { return readMaintenanceStatus(this.directory); }
     cancelMaintenanceRequest(payload = {}) { return cancelQueuedMaintenanceRequest(this.directory, payload.action); }
+
     getDashboard() {
       const snapshot = this.readJson('dashboard.json');
       if (snapshot) return { ...snapshot, timeZone: resolveTimeZone(snapshot.timeZone) };
       const saved = this.readJson('energy.json');
       const counters = Object.values(saved?.devices || {});
       return {
-        updatedAt: saved?.savedAt || null, timeZone: resolveTimeZone(), devices: [],
+        updatedAt: saved?.savedAt || null,
+        timeZone: resolveTimeZone(),
+        devices: [],
         totals: {
-          deviceCount: 0, onlineCount: 0,
+          deviceCount: 0,
+          onlineCount: 0,
           totalWh: counters.reduce((sum, item) => sum + (Number.isFinite(item.totalWh)
             ? Math.max(0, item.totalWh - (Number.isFinite(item.accountOffsetWh) ? item.accountOffsetWh : 0)) : 0), 0),
-          todayWh: null, monthWh: null, activePowerW: null, powerComplete: false,
+          todayWh: null,
+          monthWh: null,
+          activePowerW: null,
+          powerComplete: false,
         },
         waitingForFirstPoll: true,
       };
     }
+
     async getHistory(payload = {}) {
       const range = ['day', 'week', 'month', 'sixty', 'quarter', 'halfyear', 'year'].includes(payload.range) ? payload.range : 'day';
       const deviceId = typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null;
@@ -73,25 +85,26 @@ const { HistoryArchive } = require('../lib/history-archive');
         ...item,
         accountOffsetWh: saved?.devices?.[item.deviceId]?.accountOffsetWh || 0,
       }));
-      // The CSV archive is indexed incrementally: the first request after a
-      // process start scans it once; later chart refreshes consume only bytes
-      // appended since the previous request. The compact 15-minute index is bounded
-      // to the longest chart window plus a recovery margin.
       const history = mergeHistorySources([], saved?.intervals || [], {
         range, deviceId, now, timeZone, baselines, archiveSegments: archive.segments,
       });
       return { ...history, timeZone };
     }
+
     async exportHistory(payload = {}) {
       const requestedNow = Number(payload.now);
       return buildCsvExport({
-        directory: this.directory, range: payload.range,
+        directory: this.directory,
+        range: payload.range,
         deviceId: typeof payload.deviceId === 'string' && payload.deviceId ? payload.deviceId : null,
-        offset: payload.offset, limit: payload.limit, archiveEndOffset: payload.archiveEndOffset,
+        offset: payload.offset,
+        limit: payload.limit,
+        archiveEndOffset: payload.archiveEndOffset,
         now: Number.isFinite(requestedNow) && requestedNow > 0 ? requestedNow : Date.now(),
       });
     }
   }
+
   new TapoEnergyUiServer();
 })().catch(error => {
   process.stderr.write('Tapo Energy UI server failed: ' + error.message + '\n');
