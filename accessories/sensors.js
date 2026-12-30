@@ -136,7 +136,7 @@ class MotionAccessory extends BaseAccessory {
     this.childId = child.device_id;
     this.fromList = !device.hasLogs;
     this.svc = this.service(Service.MotionSensor, accessory.displayName);
-    this.svc.getCharacteristic(Characteristic.MotionDetected).onGet(() => Boolean(this.state.motion));
+    this.svc.getCharacteristic(Characteristic.MotionDetected).onGet(() => this.value(Boolean(this.state.motion)));
     this.batterySvc = battery(this);
     this.clearAfterMs = (platform.config.motionClearSeconds ?? 30) * 1000;
     this.timer = null;
