@@ -113,15 +113,48 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.attachEnergy(dev);
     const result = await super.setupDevice(dev, info);
     dev._energySetupReady = true;
-    if (dev.relays?.relays) {
-      for (const relay of dev.relays.relays.values()) {
-        this.attachEnergy(relay);
-        relay._energySetupReady = true;
-      }
-    }
+    if (dev.relays?.relays) this.installRelayEnergyAdapter(dev);
     this.refreshEnergyDevices();
     void this.requestMatterSync();
     return result;
+  }
+
+  /**
+   * Keep the Energy Edition relay registry in sync with Tapo Hub's live RelayBox.
+   * RelayBox owns layout changes; the adapter observes its apply boundary so
+   * newly-created relays are wrapped and removed relays cannot remain in totals.
+   */
+  installRelayEnergyAdapter(dev) {
+    const box = dev?.relays;
+    if (!box?.relays) return;
+    const sync = () => {
+      const current = box.relays;
+      const previous = dev._energyRelayIds || new Set();
+      for (const id of previous) {
+        if (!current.has(id) && this.relayDevices.get(id)?.parent === dev) {
+          this.relayDevices.delete(id);
+        }
+      }
+      for (const [id, relay] of current) {
+        this.attachEnergy(relay);
+        relay._energySetupReady = true;
+        this.relayDevices.set(id, relay);
+      }
+      dev._energyRelayIds = new Set(current.keys());
+    };
+
+    if (!box._energyEditionApplyWrapped) {
+      const apply = box.apply.bind(box);
+      box.apply = async (...args) => {
+        const result = await apply(...args);
+        sync();
+        this.refreshEnergyDevices();
+        void this.requestMatterSync();
+        return result;
+      };
+      box._energyEditionApplyWrapped = true;
+    }
+    sync();
   }
 
   /**
