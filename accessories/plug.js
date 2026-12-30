@@ -54,7 +54,7 @@ class PlugAccessory extends BaseAccessory {
     if (e.watts === null || e.watts === undefined) {return;}
     this.hasEnergy = true;
     this.state.watts = e.watts;
-    this.state.inUse = this.state.on && e.watts >= (this.platform.config.powerThreshold ?? 2);
+    this.state.inUse = this.state.on && Math.abs(e.watts) >= (this.platform.config.powerThreshold ?? 2);
     this.svc.updateCharacteristic(this.hap.Characteristic.OutletInUse, this.state.inUse);
   }
 }
