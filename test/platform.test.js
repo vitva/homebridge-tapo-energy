@@ -33,9 +33,9 @@ test('reads H100 child inventory without adding children to the energy-device co
     id: 'hub-100', model: 'H100', name: 'Hall hub', ip: '192.0.2.50',
     getInfo: async () => ({ nickname: 'Hall hub' }),
     getChildren: async () => [{
-        device_id: 's200d-child', nickname: 'Wall button',
-        model: 'S200D', category: 'button', status: 'online',
-      }],
+      device_id: 's200d-child', nickname: 'Wall button',
+      model: 'S200D', category: 'button', status: 'online',
+    }],
   };
   platform.hubs.set(hub.id, hub);
   await platform.readHubChildren(hub);
