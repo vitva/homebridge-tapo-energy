@@ -686,7 +686,7 @@ class TapoHubPlatform {
     if (!this.wantsMatter(dev.id)) {return false;}
     try {
       const e = await dev.getEnergy();
-      return e.watts !== null || e.todayWh !== null;
+      return [e.watts, e.todayWh, e.monthWh, e.cumulativeWh].some(Number.isFinite);
     } catch (err) {
       if (unsupportedEnergyError(err)) {return false;}
       dev.ready = false;
