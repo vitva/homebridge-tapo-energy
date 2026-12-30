@@ -855,12 +855,23 @@ test('initial account cohort waits for direct devices and S112 child relays befo
   assert.equal(runtime.store.accountInitialized, false,
     'the account remains uninitialized while the child relay has no first sample');
 
+  const lateDuringStartup = { id: 'late-during-startup', rec: { model: 'P110M' } };
+  runtime.recordEnergySample(lateDuringStartup, { watts: 3, todayWh: 18, monthWh: 700 });
+  assert.equal(runtime.store.counter(lateDuringStartup.id).accountOffsetWh, 700,
+    'a device discovered after the first successful scan is late even while an offline startup member is pending');
+
   await plug.getEnergy();
   assert.equal(runtime.store.accountInitialized, false,
     'one successful direct endpoint must not close a cohort with pending relay data');
   await relay.getEnergy();
   assert.equal(runtime.store.accountInitialized, true,
-    'the cohort closes only after both the direct endpoint and relay have a baseline');
+    'the cohort closes only after both the direct endpoint and relay have a baseline; state: ' +
+    JSON.stringify({
+      pending: [...(runtime.initialEnergyCohort?.setupPending || [])],
+      candidates: [...(runtime.initialEnergyCohort?.candidates || [])].map(([id, value]) => [id, value]),
+      relayMarked: relay._energyInitialCohort,
+      relayWrapped: runtime.energyWrapped.has(relay),
+    }));
   assert.equal(runtime.store.counter(plug.id).totalWh, 120);
   assert.equal(runtime.store.counter(relay.id).totalWh, 200);
 

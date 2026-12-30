@@ -343,7 +343,8 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     dev.lastError = null;
     const counter = this.store.counter(dev.id);
     const wasStarted = counter.started;
-    const excludeLateBaseline = !wasStarted && this.store.accountInitialized;
+    const lateDuringInitialCohort = Boolean(this.initialEnergyCohort && !this.initialEnergyCohort.open && !dev._energyInitialCohort);
+    const excludeLateBaseline = !wasStarted && (this.store.accountInitialized || lateDuringInitialCohort);
     const intervalStart = counter.lastIntervalAt || observedAt.toISOString();
     dev.totalWh = counter.update(dev.reading, observedAt, this.timeZone);
     if (excludeLateBaseline && !wasStarted) this.store.setAccountOffset(dev.id, dev.totalWh);
