@@ -821,3 +821,67 @@ test('hidden device stops its loop after a definitive no-energy response', async
     runtime.stop();
   }
 });
+
+test('numeric transient relay energy errors do not permanently disable collection', async () => {
+  const runtime = makeRuntime();
+  const id = 'relay-transient-numeric-energy-error';
+  const relay = {
+    id,
+    kind: 'switch',
+    parent: { id: 'relay-parent', childCall: async () => [] },
+    rec: { id, model: 'S112' },
+    lastEnergy: 0,
+    energyCapable: undefined,
+    reads: 0,
+    async getEnergy() {
+      this.reads++;
+      if (this.reads === 1) {
+        const error = new Error('temporary device busy');
+        error.code = -1501;
+        throw error;
+      }
+      return { watts: 7.5, todayWh: 12, monthWh: 48 };
+    },
+  };
+  runtime.attachEnergy(relay);
+  const box = new RelayBox(runtime, { id: 'relay-parent', name: 'S112', rec: { model: 'S112' } });
+  box.relays.set(id, relay);
+
+  try {
+    await box.readEnergy();
+    assert.equal(relay.energyCapable, undefined,
+      'a numeric transient error must not be classified as unsupported');
+    relay.lastEnergy = 0;
+    await box.readEnergy();
+    assert.equal(relay.energyCapable, true);
+    assert.equal(runtime.store.counter(id).started, true);
+    assert.equal(runtime.store.rows.at(-1).watts, 7.5);
+  } finally {
+    runtime.stop();
+  }
+});
+
+test('explicit unsupported relay energy method is marked non-metered', async () => {
+  const runtime = makeRuntime();
+  const id = 'relay-unsupported-energy-method';
+  const relay = {
+    id,
+    kind: 'switch',
+    parent: { id: 'relay-parent', childCall: async () => [] },
+    rec: { id, model: 'S112' },
+    lastEnergy: 0,
+    async getEnergy() {
+      const error = new Error('method not supported');
+      error.code = -1;
+      throw error;
+    },
+  };
+  const box = new RelayBox(runtime, { id: 'relay-parent', name: 'S112', rec: { model: 'S112' } });
+  try {
+    assert.equal(await box.hasEnergy(relay), false);
+    assert.equal(relay.energyCapable, false);
+  } finally {
+    runtime.stop();
+  }
+});
+
