@@ -397,6 +397,11 @@ class TapoEnergyPlatform {
       this.setupHubAlarm(hub, hubInfo);
       const children = await hub.getChildren();
       if (this.stopped) return;
+      if (children.complete === false) {
+        hub.lastChildrenError = 'incomplete child inventory';
+        this.log.debug(`${hub.name || hub.model || hub.id}: incomplete child inventory; keeping last complete snapshot.`);
+        return false;
+      }
       hub.children = children;
       const currentChildIds = new Set(children.map(child => child.device_id));
       for (const [childId, cached] of this.hubChildren) {
