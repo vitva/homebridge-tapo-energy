@@ -885,3 +885,41 @@ test('explicit unsupported relay energy method is marked non-metered', async () 
   }
 });
 
+test('energy capability collection is not restricted to plug or switch accessory kinds', () => {
+  const runtime = makeRuntime();
+  for (const kind of ['plug', 'switch', 'blind', 'light', 'fan', 'bulb']) {
+    assert.equal(runtime.collectEnergy({ kind, getEnergy() {} }), true,
+      `${kind} endpoints with an energy reader must be eligible for collection`);
+  }
+  assert.equal(runtime.collectEnergy({ kind: 'plug', getEnergy() {}, energyCapable: false }), false,
+    'only a definitive unsupported result disables collection');
+  runtime.stop();
+});
+
+test('dashboard includes every relay endpoint type, not only plug and switch relays', () => {
+  const runtime = makeRuntime();
+  const relays = [
+    ['relay-socket', 'plug'],
+    ['relay-switch', 'switch'],
+    ['relay-blind', 'blind'],
+    ['relay-light', 'light'],
+    ['relay-fan', 'fan'],
+  ];
+  for (const [id, kind] of relays) {
+    runtime.relayDevices.set(id, {
+      id, kind, model: 'S112', name: id, parentId: 'multi-relay-parent',
+      reading: { watts: 4, todayWh: 12, monthWh: 80 },
+      getEnergy() {},
+    });
+  }
+  try {
+    runtime.writeDashboardSnapshot();
+    const snapshot = JSON.parse(fs.readFileSync(path.join(runtime.directory, 'dashboard.json'), 'utf8'));
+    assert.deepEqual(snapshot.relayChildren.map(device => device.id).sort(), relays.map(([id]) => id).sort());
+    assert.deepEqual(snapshot.devices.filter(device => device.id.startsWith('relay-')).map(device => device.id).sort(),
+      relays.map(([id]) => id).sort());
+  } finally {
+    runtime.stop();
+  }
+});
+
