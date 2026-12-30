@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { TapoEnergyPlatform } = require('../platform');
+const { TapoEnergyRuntime } = require('../platform.energy-base');
 
 function makePlatform(config = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tapo-energy-matter-'));
@@ -24,7 +24,7 @@ function makePlatform(config = {}) {
     user: { storagePath: () => directory },
     on() {},
   };
-  const platform = new TapoEnergyPlatform({ info() {}, warn() {}, error() {}, debug() {} }, config, api);
+  const platform = new TapoEnergyRuntime({ info() {}, warn() {}, error() {}, debug() {} }, config, api);
   return { platform, directory, registered, updates, unregistered };
 }
 
