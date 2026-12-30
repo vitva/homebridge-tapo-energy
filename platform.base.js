@@ -468,6 +468,9 @@ class TapoHubPlatform {
     // locks run on batteries; an ES20M can hang when it is asked every few seconds (home-assistant/core#150044)
     const slowest = /^ES20M/i.test(dev.rec.model) ? 60_000 : { lock: 60_000, vacuum: 5000, chime: 30_000 }[dev.kind] || 0;
     const pollMs = slowest ? Math.max(slowest, this.pollMs) : dev.relays && dev.relays.moving ? Math.min(1000, this.pollMs) : dev.hasStates ? Math.min(1500, this.pollMs) : this.pollMs;
+    // A hidden endpoint with a definitive no-meter result has no HomeKit state
+    // to maintain. Stop its loop; hubs and relay boxes stay alive for child reads.
+    if (this.overrides.get(dev.id)?.hidden && dev.energyCapable === false && !dev.relays && dev.kind !== 'hub') return;
     this.schedule(dev, ok || dev.kind === 'lock' ? pollMs : Math.min(30_000, this.pollMs * 2 ** Math.min(n, 4)));
   }
 
