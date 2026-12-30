@@ -224,3 +224,9 @@ Semantic notes from the accessory review:
 - Bulb: full snapshots with absent or non-boolean device_on invalidate only the On state; other valid fields continue to update. The new regression test covers missing and null values and subsequent recovery.
 
 These results verify automated behavior on the simulator/runtime. They do not replace testing against the user's physical H100/S112/S110E and live HomeKit installation.
+### Shutdown persistence race correction
+
+- Lifecycle review found that Energy Edition saved its final store snapshot before calling the upstream stop method. An already-running upstream poll could then complete and append a sample after the last save timer had been cleared, leaving the final reading only in memory.
+- Stop now marks the upstream runtime stopped before accessory teardown and the final store save. If an already-in-flight telemetry read records after shutdown begins, recordEnergySample() immediately persists that sample; the Energy Edition poll wrapper also skips post-shutdown Matter/dashboard work.
+- Added a regression test that verifies shutdown state is visible to accessory teardown and that a telemetry sample arriving after stop() is present in both energy.json and the append-only CSV.
+- This protects final persistence without introducing another poller or changing Tapo Hub's device polling cadence.

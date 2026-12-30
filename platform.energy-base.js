@@ -356,6 +356,12 @@ class TapoEnergyRuntime extends TapoHubPlatform {
     this.store.record(dev.id, dev.reading, dev.totalWh);
     this.refreshEnergyDevices();
     this.writeDashboardSnapshot();
+    if (this.stopped) {
+      // A read already in flight during Homebridge shutdown can complete after
+      // stop()'s final save. Persist that last sample rather than losing it.
+      this.store.save(true);
+      return;
+    }
     if (dev._energySetupReady || dev.parent?._energySetupReady) void this.requestMatterSync();
   }
 
@@ -384,11 +390,14 @@ class TapoEnergyRuntime extends TapoHubPlatform {
   stop() {
     clearInterval(this.historySaveTimer);
     this.historySaveTimer = null;
+    // Mark the shared runtime stopped before final persistence and accessory teardown.
+    // In-flight upstream polls may still finish; recordEnergySample() persists their
+    // final sample synchronously instead of relying on the now-cleared save timer.
+    super.stop();
     for (const handler of new Set([...this.garages.values(), ...this.handlers.values()])) handler.stop?.();
     for (const handler of this.hubAlarmSwitchHandlers.values()) handler.stop?.();
     for (const handler of this.hubAlarmHandlers.values()) handler.stop?.();
     this.store.save(true);
-    super.stop();
   }
   async setupHub(hub) {
     const override = this.overrides.get(hub.id);
@@ -1038,6 +1047,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
 
   async poll(dev) {
     await super.poll(dev);
+    if (this.stopped) return;
     if (dev.info && !dev.away && !dev.refused) {
       dev.name = dev.info.nickname || dev.model || dev.id;
       dev.lastSeen = new Date().toISOString();

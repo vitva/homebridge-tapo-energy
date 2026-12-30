@@ -60,6 +60,27 @@ test('upstream device energy read is enriched and recorded by Energy Edition wit
   runtime.stop();
 });
 
+test('a telemetry read completing during shutdown is persisted after the final stop save', () => {
+  const runtime = makeRuntime();
+  const stoppedSeenByHandler = [];
+  runtime.handlers.set('shutdown-handler', { stop() { stoppedSeenByHandler.push(runtime.stopped); } });
+  runtime.stop();
+  assert.equal(runtime.stopped, true);
+  assert.deepEqual(stoppedSeenByHandler, [true], 'the upstream runtime is marked stopped before accessory teardown');
+
+  runtime.recordEnergySample({ id: 'shutdown-meter', rec: { model: 'P110M' } }, {
+    watts: 15,
+    todayWh: 3,
+    monthWh: 23,
+  });
+  const state = JSON.parse(fs.readFileSync(path.join(runtime.directory, 'energy.json'), 'utf8'));
+  assert.equal(state.devices['shutdown-meter'].totalWh, 23,
+    'the last in-flight sample is written after stop() has completed');
+  const csv = fs.readFileSync(path.join(runtime.directory, 'energy-history.csv'), 'utf8');
+  assert.match(csv, /shutdown-meter/);
+  fs.rmSync(runtime.directory, { recursive: true, force: true });
+});
+
 test('upstream RelayBox child energy reads feed the same Energy Edition counter', async () => {
   const runtime = makeRuntime();
   const relay = {
