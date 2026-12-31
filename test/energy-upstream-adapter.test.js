@@ -840,31 +840,40 @@ test('temporary energy transport failure stays capability-unknown and is retried
   }
 });
 
-test('hidden endpoint is classified as non-metering only after both telemetry services definitively reject it', async () => {
+test('numeric Tapo energy errors keep hidden endpoint capability pending and allow a later retry', async () => {
   const runtime = makeRuntime();
-  const id = 'unknown-model-no-energy';
+  const id = 'unknown-model-energy-error';
   let usageReads = 0;
   let emeterReads = 0;
-  const unsupported = () => {
-    const error = new Error('service is not supported');
+  let deviceRejectsEnergy = true;
+  const deviceError = () => {
+    const error = new Error('device rejected telemetry request');
     error.code = -1002;
     return error;
   };
   const dev = {
     id,
     kind: 'plug',
-    model: 'TapoSwitch-NoMeter',
-    rec: { id, model: 'TapoSwitch-NoMeter', family: 'tapo' },
+    model: 'TapoSwitch-Unknown',
+    rec: { id, model: 'TapoSwitch-Unknown', family: 'tapo' },
     ready: true,
     away: false,
     refused: false,
-    info: { device_id: id, device_on: true, nickname: 'No meter switch' },
+    info: { device_id: id, device_on: true, nickname: 'Unknown switch' },
     lastInfo: Date.now(),
-    getInfo: async () => ({ device_id: id, device_on: true, nickname: 'No meter switch' }),
+    getInfo: async () => ({ device_id: id, device_on: true, nickname: 'Unknown switch' }),
     getEnergy: async () => ({}),
     request: async method => {
-      if (method === 'get_energy_usage') { usageReads += 1; throw unsupported(); }
-      if (method === 'get_emeter_data') { emeterReads += 1; throw unsupported(); }
+      if (method === 'get_energy_usage') {
+        usageReads += 1;
+        if (deviceRejectsEnergy) throw deviceError();
+        return { current_power: 6400, today_energy_mwh: 8000, month_energy_mwh: 24000 };
+      }
+      if (method === 'get_emeter_data') {
+        emeterReads += 1;
+        if (deviceRejectsEnergy) throw deviceError();
+        return { power_mw: 6400, voltage_mv: 230000, current_ma: 28 };
+      }
       throw new Error('unexpected method ' + method);
     },
   };
@@ -878,11 +887,19 @@ test('hidden endpoint is classified as non-metering only after both telemetry se
     await runtime.poll(dev);
     assert.equal(usageReads, 1);
     assert.equal(emeterReads, 1);
-    assert.equal(dev.energyCapable, false,
-      'only definitive unsupported responses from both telemetry services classify the endpoint as non-metering');
+    assert.equal(dev.energyCapable, undefined,
+      'a numeric device error is not proof that an energy service is unsupported');
     assert.equal(runtime.store.counter(id).started, false);
-    assert.equal(runtime.loops.has(id), false,
-      'a hidden endpoint with no energy telemetry does not retain an unnecessary polling loop');
+    assert.equal(runtime.loops.has(id), true,
+      'a hidden endpoint with unresolved capability must remain eligible for polling');
+
+    deviceRejectsEnergy = false;
+    dev.lastEnergy = 0;
+    await runtime.poll(dev);
+    assert.equal(usageReads, 2, 'the next ordinary poll retries energy usage');
+    assert.equal(emeterReads, 2, 'the next ordinary poll retries emeter data');
+    assert.equal(dev.energyCapable, true);
+    assert.equal(runtime.store.counter(id).started, true);
   } finally {
     runtime.stop();
   }
