@@ -349,6 +349,32 @@ test('RelayBox ignores incomplete non-empty inventory and keeps polling known re
   assert.equal(box.relays.has(relay.id), true);
 });
 
+test('RelayBox reads known relay energy before rethrowing an inventory transport error', async () => {
+  const { RelayBox } = require('../lib/relays');
+  const inventoryError = Object.assign(new Error('temporary child inventory timeout'), { code: 'ETIMEDOUT' });
+  let energyReads = 0;
+  const dev = {
+    id: 's112-inventory-timeout-test',
+    kind: 'switch',
+    rec: { id: 's112-inventory-timeout-test', model: 'S112' },
+    childHandlers: [],
+    async getChildren() { throw inventoryError; },
+  };
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map(),
+    matterPlugs: new Map(),
+  };
+  const box = new RelayBox(platform, dev);
+  box.readEnergy = async () => { energyReads++; };
+
+  await assert.rejects(box.poll(), error => error === inventoryError,
+    'the inventory error is still surfaced to the upstream retry handler');
+  assert.equal(energyReads, 1,
+    'a failed inventory refresh must not prevent polling already-known relay meters');
+});
+
 test('RelayBox continues known relay energy polling after an incomplete empty inventory', async () => {
   const { RelayBox } = require('../lib/relays');
   const relay = { id: 'relay-empty-partial-a', kind: 'switch', info: { device_on: true }, parent: null };
