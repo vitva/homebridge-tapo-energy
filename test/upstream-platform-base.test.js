@@ -88,8 +88,8 @@ test('voltage/current-only readings remain eligible for energy capability retrie
 
 test('only an explicit unsupported-method response disables energy capability', () => {
   const { unsupportedEnergyError } = require('../platform.base');
-  for (const code of [-1, -1001, -1002]) assert.equal(unsupportedEnergyError({ code }), true, `Tapo unsupported code ${code}`);
-  for (const code of [-100001, -1101, -1501, 1002, 9999, 'ETIMEDOUT']) {
+  assert.equal(unsupportedEnergyError({ code: -1 }), true, 'explicit unsupported-method code');
+  for (const code of [-1001, -1002, -100001, -1101, -1501, 1002, 9999, 'ETIMEDOUT']) {
     assert.equal(unsupportedEnergyError({ code }), false, `error ${code} must be retried`);
   }
   assert.equal(unsupportedEnergyError(new Error('temporary KLAP failure')), false);
