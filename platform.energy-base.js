@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('node:path');
-const { METERED } = require('./lib/relays');
+const { METERED, hasInconclusiveEnergyAnswers } = require('./lib/relays');
 const fs = require('node:fs');
 const { kindOf } = require('./lib/device');
 const { HubAlarmAccessory, HubAlarmSwitchAccessory } = require('./accessories/hub-devices');
@@ -286,8 +286,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
           .some(value => Number.isFinite(value) && value >= 0);
         if (hasAccountEnergy) this.resolveInitialEnergyCandidate(dev, true);
         else {
-          const hasPartialMethodErrors = Array.isArray(dev.energyAnswers) &&
-            dev.energyAnswers.some(answer => answer?.error_code !== 0);
+          const hasPartialMethodErrors = hasInconclusiveEnergyAnswers(dev.energyAnswers);
           if ((!reading || ![reading.watts, reading.voltage, reading.current].some(Number.isFinite)) &&
               !hasPartialMethodErrors) {
             // A truly empty, fully successful response is a definitive no-meter
