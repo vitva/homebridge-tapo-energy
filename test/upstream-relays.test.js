@@ -183,6 +183,41 @@ test('RelayBox ignores incomplete non-empty inventory and keeps polling known re
   assert.equal(box.relays.has(relay.id), true);
 });
 
+test('RelayBox continues known relay energy polling after an incomplete empty inventory', async () => {
+  const { RelayBox } = require('../lib/relays');
+  const relay = { id: 'relay-empty-partial-a', kind: 'switch', info: { device_on: true }, parent: null };
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map([[relay.id, {}]]),
+    matterPlugs: new Map(),
+    cached: new Map(),
+    overrides: new Map(),
+    api: { hap: { Categories: {}, Service: {} } },
+    label: () => 'S112',
+  };
+  const partialEmpty = Object.assign([], { complete: false });
+  const dev = {
+    id: 's112-empty-partial-test',
+    kind: 'switch',
+    rec: { id: 's112-empty-partial-test', model: 'S112' },
+    childHandlers: [],
+    async getChildren() { return partialEmpty; },
+  };
+  const box = new RelayBox(platform, dev);
+  relay.parent = dev;
+  box.relays.set(relay.id, relay);
+  box.layout = JSON.stringify([[relay.id, 'switch']]);
+  let energyReads = 0;
+  box.readEnergy = async () => { energyReads++; };
+
+  assert.equal(await box.apply(partialEmpty), false);
+  assert.equal(box.relays.has(relay.id), true);
+  await box.poll();
+  assert.equal(energyReads, 1, 'an incomplete empty snapshot must not starve energy reads');
+  assert.equal(box.relays.has(relay.id), true);
+});
+
 test('RelayBox does not accept an incomplete empty inventory as authoritative', async () => {
   const { RelayBox } = require('../lib/relays');
   const relay = { id: 'relay-incomplete-a', kind: 'switch', info: {}, parent: null };
