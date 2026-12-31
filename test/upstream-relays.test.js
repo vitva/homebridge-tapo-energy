@@ -143,6 +143,35 @@ test('RelayBox keeps voltage-only energy capability pending for a later poll', a
 });
 
 
+test('RelayBox initial Matter probe keeps partial and electrical-only energy responses pending', async () => {
+  const { RelayBox } = require('../lib/relays');
+  const probe = async (reading, answers) => {
+    const relay = {
+      energyCapable: undefined,
+      energyAnswers: answers,
+      async getEnergy() { return reading; },
+    };
+    await RelayBox.prototype.hasEnergy.call({}, relay);
+    return relay.energyCapable;
+  };
+  assert.equal(await probe({}, [
+    { method: 'get_energy_usage', error_code: 0, result: {} },
+    { method: 'get_current_power', error_code: -1001 },
+    { method: 'get_emeter_data', error_code: -1001 },
+  ]), undefined, 'partial method failures are inconclusive during the initial Matter probe');
+  assert.equal(await probe({ voltage: 230, current: 0.02 }, [
+    { method: 'get_energy_usage', error_code: 0, result: {} },
+    { method: 'get_current_power', error_code: 0, result: {} },
+    { method: 'get_emeter_data', error_code: 0, result: {} },
+  ]), undefined, 'electrical-only telemetry remains eligible for a later energy probe');
+  assert.equal(await probe({}, [
+    { method: 'get_energy_usage', error_code: 0, result: {} },
+    { method: 'get_current_power', error_code: 0, result: {} },
+    { method: 'get_emeter_data', error_code: 0, result: {} },
+  ]), false, 'a fully successful empty response is definitive');
+  assert.equal(await probe({ todayWh: 1 }, []), true);
+});
+
 test('RelayBox does not treat mixed child energy-method errors as an empty unsupported meter', async () => {
   const { RelayBox } = require('../lib/relays');
   let reads = 0;
