@@ -49,7 +49,8 @@ const INTERNAL_ERROR = -100001; // comes and goes on some firmware (L530 without
 // Only the protocol's explicit unsupported-method response is definitive.
 // Session, busy, rate-limit and transport errors must leave capability unknown so polling retries.
 function unsupportedEnergyError(err) {
-  return [-1, -1001, -1002].includes(err?.code);
+  // Numeric Tapo device errors are ambiguous; only an explicit unsupported sentinel is definitive.
+  return err?.code === 'UNSUPPORTED';
 }
 function hasElectricalTelemetry(reading) {
   return [reading?.voltage, reading?.current].some(Number.isFinite);
