@@ -427,7 +427,8 @@ class TapoHubPlatform {
             if (mp) {mp.updateEnergy(e);}
             dev.energyCapable = true;
           } else if (dev.energyCapable === undefined &&
-              !hasElectricalTelemetry(e)) {
+              !hasElectricalTelemetry(e) &&
+              !(Array.isArray(dev.energyAnswers) && dev.energyAnswers.some(answer => answer?.error_code !== 0))) {
             // Electrical values without accumulated energy are incomplete
             // telemetry, not proof that this endpoint has no energy meter.
             // Keep probing through the existing upstream scheduler.
