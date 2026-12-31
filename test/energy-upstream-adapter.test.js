@@ -840,7 +840,7 @@ test('temporary energy transport failure stays capability-unknown and is retried
   }
 });
 
-test('numeric Tapo energy errors keep hidden endpoint capability pending and allow a later retry', async () => {
+test('numeric Tapo energy errors keep capability pending and allow a later retry', async () => {
   const runtime = makeRuntime();
   const id = 'unknown-model-energy-error';
   let usageReads = 0;
@@ -877,28 +877,24 @@ test('numeric Tapo energy errors keep hidden endpoint capability pending and all
       throw new Error('unexpected method ' + method);
     },
   };
-  runtime.devices.set(id, dev);
-  runtime.overrides.set(id, { hidden: true });
-  runtime.schedule = () => {};
-  runtime.explain = () => {};
   runtime.attachEnergy(dev);
 
   try {
-    await runtime.poll(dev);
+    await assert.rejects(dev.getEnergy(), error => error.code === -1002);
     assert.equal(usageReads, 1);
-    assert.equal(emeterReads, 1);
+    assert.equal(emeterReads, 0,
+      'a transient usage error is propagated rather than disguised as an unsupported endpoint');
     assert.equal(dev.energyCapable, undefined,
       'a numeric device error is not proof that an energy service is unsupported');
     assert.equal(runtime.store.counter(id).started, false);
-    assert.equal(runtime.loops.has(id), true,
-      'a hidden endpoint with unresolved capability must remain eligible for polling');
 
     deviceRejectsEnergy = false;
-    dev.lastEnergy = 0;
-    await runtime.poll(dev);
-    assert.equal(usageReads, 2, 'the next ordinary poll retries energy usage');
-    assert.equal(emeterReads, 2, 'the next ordinary poll retries emeter data');
-    assert.equal(dev.energyCapable, true);
+    const reading = await dev.getEnergy();
+    assert.equal(usageReads, 2, 'the next ordinary upstream poll can retry energy usage');
+    assert.equal(emeterReads, 1, 'the emeter endpoint is queried after usage succeeds');
+    assert.equal(dev.energyCapable, undefined,
+      'capability is assigned by the upstream polling lifecycle, not this adapter');
+    assert.equal(reading.todayWh, 8);
     assert.equal(runtime.store.counter(id).started, true);
   } finally {
     runtime.stop();
