@@ -38,7 +38,7 @@ const { newReasons } = require('./lib/protection');
 const { EnergyStore } = require('./lib/matter/energy');
 const { CameraManager } = require('./lib/camera/manager');
 const { RingListener } = require('./lib/camera/rings');
-const { RelayBox, Relay, mayHaveRelays } = require('./lib/relays');
+const { RelayBox, Relay, mayHaveRelays, hasInconclusiveEnergyAnswers } = require('./lib/relays');
 const { isBeta } = require('./lib/relay-log');
 const { hold, release } = require('./lib/waiting');
 const { version } = require('./package.json');
@@ -428,7 +428,7 @@ class TapoHubPlatform {
             dev.energyCapable = true;
           } else if (dev.energyCapable === undefined &&
               !hasElectricalTelemetry(e) &&
-              !(Array.isArray(dev.energyAnswers) && dev.energyAnswers.some(answer => answer?.error_code !== 0))) {
+              !hasInconclusiveEnergyAnswers(dev.energyAnswers)) {
             // Electrical values without accumulated energy are incomplete
             // telemetry, not proof that this endpoint has no energy meter.
             // Keep probing through the existing upstream scheduler.
