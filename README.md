@@ -1,5 +1,10 @@
 # Tapo Energy — Local Edition
 
+## Beta 0.1.10-beta.105 — Tapo Hub runtime migration
+
+This beta candidate moves device discovery, transport, accessory lifecycle and device polling onto the Tapo Hub beta.4 runtime while retaining the Energy Edition accounting layer, local energy history, aggregate Matter meter and dashboard. It is intended for controlled real-device validation before any stable release.
+
+
 A standalone Homebridge platform plugin that reads Tapo energy data locally over KLAP, TPAP or legacy AES securePassthrough and publishes a Matter `ElectricalMeter` for Apple Home. **No Tapo cloud login or cloud API is used for device communication.** KLAP is used when Third-Party Compatibility is enabled; newer TPAP or legacy AES securePassthrough authentication is supported on compatible firmware when it is disabled.
 
 ## Individual Matter outlet parity with Tapo Hub
