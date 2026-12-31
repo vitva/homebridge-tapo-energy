@@ -280,11 +280,16 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         const hasAccountEnergy = [reading?.todayWh, reading?.monthWh, reading?.cumulativeWh]
           .some(value => Number.isFinite(value) && value >= 0);
         if (hasAccountEnergy) this.resolveInitialEnergyCandidate(dev, true);
-        else if (!reading || ![reading.watts, reading.voltage].some(Number.isFinite)) {
-          // A truly empty response is a definitive no-meter result. Power-only
-          // telemetry is valid device data, but it is not an energy baseline;
-          // keep the startup cohort pending for the next upstream poll.
-          this.resolveInitialEnergyCandidate(dev, false);
+        else {
+          const hasPartialMethodErrors = Array.isArray(dev.energyAnswers) &&
+            dev.energyAnswers.some(answer => answer?.error_code !== 0);
+          if ((!reading || ![reading.watts, reading.voltage].some(Number.isFinite)) &&
+              !hasPartialMethodErrors) {
+            // A truly empty, fully successful response is a definitive no-meter
+            // result. Mixed child-method failures are inconclusive; keep the
+            // startup cohort pending for the next upstream poll.
+            this.resolveInitialEnergyCandidate(dev, false);
+          }
         }
         return reading;
       } catch (error) {
