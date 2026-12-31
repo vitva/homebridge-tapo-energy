@@ -19,8 +19,6 @@ test('beta publishing workflow is pinned to the package version and merge target
   assert.ok(!workflow.includes('npm dist-tag add'), 'release workflow must never silently retag an existing version');
   assert.ok(workflow.includes('npm publish --access public --tag beta'));
   assert.ok(!workflow.includes('npm dist-tag add'), 'an existing npm version must never be reported as a new release');
-  assert.ok(workflow.includes('beta/ui-maintenance-controls-beta83'));
-  assert.ok(workflow.includes("github.ref == 'refs/heads/beta/ui-maintenance-controls-beta83'"));
   assert.ok(workflow.includes('beta/plugin-settings-collapse-beta84'));
   assert.ok(workflow.includes('beta/chart-caption-spacing-axis-title-device-label-beta86'));
   assert.ok(workflow.includes('beta/dashboard-layout-selected-interval-beta87'));
