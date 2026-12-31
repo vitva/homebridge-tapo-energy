@@ -61,6 +61,31 @@ test('upstream device energy read is enriched and recorded by Energy Edition wit
 });
 
 
+test('negative energy counters do not resolve the initial account baseline', async t => {
+  const runtime = makeRuntime();
+  t.after(() => fs.rmSync(runtime.directory, { recursive: true, force: true }));
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(),
+    candidates: new Map([['negative-baseline', { resolved: false }]]),
+  };
+  const dev = {
+    id: 'negative-baseline',
+    _energyInitialCohort: true,
+    rec: { id: 'negative-baseline', model: 'P110M', family: 'tapo' },
+    getEnergy: async () => ({ watts: 4, todayWh: -1, monthWh: -25, cumulativeWh: -100 }),
+  };
+  runtime.attachEnergy(dev);
+  await dev.getEnergy();
+
+  assert.equal(runtime.initialEnergyCohort.candidates.get(dev.id).resolved, false,
+    'negative counters are invalid data, not a usable initial baseline');
+  assert.equal(runtime.store.accountInitialized, false,
+    'the account must remain open until a valid baseline or definitive unsupported result arrives');
+  runtime.stop();
+});
+
 test('Energy Edition dashboard marks removed or offline H100 children unavailable', t => {
   const runtime = makeRuntime();
   t.after(() => fs.rmSync(runtime.directory, { recursive: true, force: true }));
