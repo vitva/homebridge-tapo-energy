@@ -236,7 +236,7 @@ test('RelayBox does not accept an incomplete empty inventory as authoritative', 
   relay.parent = dev;
   box.relays.set(relay.id, relay);
   box.layout = JSON.stringify([[relay.id, 'switch']]);
-  await assert.rejects(box.apply(Object.assign([], { complete: false })), /device lists no relays/);
+  assert.equal(await box.apply(Object.assign([], { complete: false })), false, 'an incomplete empty snapshot is ignored');
   assert.equal(box.relays.has(relay.id), true);
   assert.equal(platform.handlers.has(relay.id), true);
 });
