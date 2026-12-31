@@ -223,6 +223,40 @@ test('RelayBox does not treat mixed child energy-method errors as an empty unsup
   assert.equal(reads, 2);
 });
 
+test('RelayBox setup retries incomplete empty inventories and transient device errors', async () => {
+  const { RelayBox } = require('../lib/relays');
+  const makeBox = getChildren => new RelayBox({
+    log: { debug() {}, info() {}, warn() {} },
+    relayLog: false,
+    label: () => 'Test relay box',
+  }, {
+    id: 's112-setup-test',
+    rec: { id: 's112-setup-test', model: 'S112' },
+    getChildren,
+  });
+  const info = { device_on: false };
+
+  const incomplete = makeBox(async () => Object.assign([], { complete: false }));
+  await assert.rejects(incomplete.setup(info), /incomplete relay inventory/,
+    'an incomplete empty response is not a normal no-relay device');
+
+  const transient = makeBox(async () => {
+    const error = new Error('temporary device error');
+    error.code = -1001;
+    throw error;
+  });
+  await assert.rejects(transient.setup(info), error => error.code === -1001,
+    'a numeric transient error must be retried instead of classifying the device as a normal plug');
+
+  const unsupported = makeBox(async () => {
+    const error = new Error('method unsupported');
+    error.code = -1;
+    throw error;
+  });
+  assert.equal(await unsupported.setup(info), false,
+    'an explicit unsupported-method response identifies a normal plug');
+});
+
 test('RelayBox ignores incomplete non-empty inventory and keeps polling known relay energy', async () => {
   const { RelayBox } = require('../lib/relays');
   let energyReads = 0;
