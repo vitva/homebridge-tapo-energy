@@ -876,6 +876,56 @@ test('partial child energy-method failures do not resolve the initial account co
   }
 });
 
+test('upstream poll does not disable capability after partial energy-method failures', async () => {
+  const runtime = makeRuntime();
+  const id = 'poll-partial-energy-method-failures';
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(),
+    candidates: new Map([[id, { resolved: false }]]),
+  };
+  runtime.collectEnergy = () => true;
+  runtime.schedule = () => {};
+  runtime.explain = () => {};
+  const dev = {
+    id,
+    kind: 'plug',
+    model: 'P110M',
+    rec: { id, model: 'P110M', family: 'tapo' },
+    ready: true,
+    away: false,
+    refused: false,
+    info: { device_id: id, device_on: true },
+    lastInfo: Date.now(),
+    lastEnergy: 0,
+    getInfo: async () => ({ device_id: id, device_on: true }),
+    getEnergy: async () => {
+      dev.energyAnswers = [
+        { method: 'get_energy_usage', error_code: 0, result: {} },
+        { method: 'get_current_power', error_code: -1001 },
+        { method: 'get_emeter_data', error_code: -1001 },
+      ];
+      return {};
+    },
+  };
+  runtime.attachEnergy(dev);
+  try {
+    await runtime.poll(dev);
+    assert.equal(dev.energyCapable, undefined,
+      'the upstream poller must not override the adapter’s inconclusive partial-error result');
+    assert.equal(runtime.initialEnergyCohort.candidates.get(id).resolved, false,
+      'the initial account cohort remains pending');
+    assert.equal(runtime.store.accountInitialized, false);
+    dev.lastEnergy = 0;
+    await runtime.poll(dev);
+    assert.equal(dev.energyCapable, undefined,
+      'the next ordinary poll can retry the same incomplete telemetry methods');
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('numeric Tapo energy errors keep capability pending and allow a later retry', async () => {
   const runtime = makeRuntime();
   const id = 'unknown-model-energy-error';
