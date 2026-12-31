@@ -227,6 +227,10 @@ class TapoEnergyRuntime extends TapoHubPlatform {
       for (const id of previous) {
         if (!current.has(id) && this.relayDevices.get(id)?.parent === dev) {
           this.relayDevices.delete(id);
+          // A child removed before its first usable sample can no longer
+          // contribute to the initial account. Do not leave startup waiting
+          // forever for an endpoint that the parent inventory retired.
+          this.initialEnergyCohort?.candidates.delete(id);
         }
       }
       for (const [id, relay] of current) {
