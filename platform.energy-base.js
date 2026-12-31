@@ -277,7 +277,8 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         // The account cohort needs a usable energy baseline, not merely a
         // live-power value. Power-only telemetry must not be mistaken for an
         // initialized cumulative counter.
-        const hasAccountEnergy = [reading?.todayWh, reading?.monthWh, reading?.cumulativeWh].some(Number.isFinite);
+        const hasAccountEnergy = [reading?.todayWh, reading?.monthWh, reading?.cumulativeWh]
+          .some(value => Number.isFinite(value) && value >= 0);
         if (hasAccountEnergy) this.resolveInitialEnergyCandidate(dev, true);
         else if (!reading || ![reading.watts, reading.voltage].some(Number.isFinite)) {
           // A truly empty response is a definitive no-meter result. Power-only
