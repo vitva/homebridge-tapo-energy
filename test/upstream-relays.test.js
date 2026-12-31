@@ -375,6 +375,28 @@ test('RelayBox reads known relay energy before rethrowing an inventory transport
     'a failed inventory refresh must not prevent polling already-known relay meters');
 });
 
+test('RelayBox preserves the inventory retry error if known-relay energy accounting also fails', async () => {
+  const { RelayBox } = require('../lib/relays');
+  const inventoryError = Object.assign(new Error('inventory timeout'), { code: 'ETIMEDOUT' });
+  const energyError = new Error('unexpected energy accounting failure');
+  const dev = {
+    id: 's112-dual-error-test',
+    kind: 'switch',
+    rec: { id: 's112-dual-error-test', model: 'S112' },
+    async getChildren() { throw inventoryError; },
+  };
+  const box = new RelayBox({
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map(),
+    matterPlugs: new Map(),
+  }, dev);
+  box.readEnergy = async () => { throw energyError; };
+
+  await assert.rejects(box.poll(), error => error === inventoryError,
+    'the original inventory error and its retry metadata must not be masked');
+});
+
 test('RelayBox continues known relay energy polling after an incomplete empty inventory', async () => {
   const { RelayBox } = require('../lib/relays');
   const relay = { id: 'relay-empty-partial-a', kind: 'switch', info: { device_on: true }, parent: null };
