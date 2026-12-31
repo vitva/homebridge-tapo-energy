@@ -798,7 +798,7 @@ class TapoHubPlatform {
   async setupHub(hub) {
     const children = await hub.getChildren();
     if (children.complete === false) {
-      throw new Error('the hub returned an incomplete child inventory');
+      throw Object.assign(new Error('the hub returned an incomplete child inventory'), { code: 'INCOMPLETE_CHILD_INVENTORY' });
     }
     hub.lastChildren = Date.now();
     hub.childHandlers = [];
@@ -1003,6 +1003,10 @@ class TapoHubPlatform {
       hub.lastChildren -= 50_000; // sooner than the usual minute
       hub.listFails = (hub.listFails || 0) + 1;
       if (hub.listFails !== LIST_TRIES) {return;}
+      if (err.code === 'INCOMPLETE_CHILD_INVENTORY') {
+        this.log.warn(`Hub ${this.label(hub)} keeps returning an incomplete child inventory; confirmed accessory states are preserved while retrying.`);
+        return;
+      }
       this.log.warn(`Hub ${this.label(hub)} answers, but doesn't give the state of its devices (${err.message}): the ones that depend on it show No Response, retrying.`);
       for (const h of hub.childHandlers || []) {if (h.fromList) {h.setReachable(false);}}
     }
