@@ -241,6 +241,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         this.registerInitialEnergyCandidate(relay);
       }
       dev._energyRelayIds = new Set(current.keys());
+      this.tryFinalizeInitialEnergyCohort();
     };
 
     if (!box._energyEditionApplyWrapped) {
