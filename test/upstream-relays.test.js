@@ -390,6 +390,7 @@ test('RelayBox preserves the inventory retry error if known-relay energy account
     relayLog: false,
     handlers: new Map(),
     matterPlugs: new Map(),
+    label: () => 'S112',
   }, dev);
   box.readEnergy = async () => { throw energyError; };
 
