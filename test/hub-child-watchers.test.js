@@ -104,3 +104,33 @@ test('initial hub setup rejects an incomplete child inventory', async () => {
   assert.deepEqual(calls, [], 'partial children are not admitted or used to change accessories');
   assert.equal(hub.known, undefined);
 });
+
+test('repeated incomplete hub inventories never mark confirmed children unreachable', async () => {
+  const reachable = [];
+  const platform = Object.create(TapoHubPlatform.prototype);
+  platform.watchers = new Map();
+  platform.handlers = new Map();
+  platform.log = { debug() {}, info() {}, warn() {} };
+  platform.label = () => 'Hall hub';
+  platform.addChildren = () => { throw new Error('partial inventory must not be admitted'); };
+  const handler = {
+    childId: 'contact-1',
+    fromList: true,
+    hubKind: 'contact',
+    setReachable(value) { reachable.push(value); },
+    updateChild() { throw new Error('partial inventory must not update confirmed state'); },
+  };
+  platform.handlers.set('contact-1', handler);
+  const hub = {
+    id: 'hub-incomplete-repeat',
+    childHandlers: [handler],
+    listFails: 0,
+    getChildren: async () => Object.assign([{
+      device_id: 'partial-new-child', status: 'online',
+    }], { complete: false }),
+  };
+
+  for (let i = 0; i < 5; i++) await platform.refreshChildren(hub);
+  assert.equal(hub.listFails, 5);
+  assert.deepEqual(reachable, [], 'incomplete snapshots never change confirmed reachability');
+});
