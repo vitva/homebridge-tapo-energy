@@ -143,6 +143,57 @@ test('RelayBox keeps voltage-only energy capability pending for a later poll', a
 });
 
 
+test('RelayBox does not treat mixed child energy-method errors as an empty unsupported meter', async () => {
+  const { RelayBox } = require('../lib/relays');
+  let reads = 0;
+  const relay = {
+    id: 'relay-partial-energy-methods',
+    kind: 'switch',
+    energyCapable: undefined,
+    lastEnergy: 0,
+    energyAnswers: null,
+    async getEnergy() {
+      reads++;
+      this.energyAnswers = reads === 1
+        ? [
+          { method: 'get_energy_usage', error_code: 0, result: {} },
+          { method: 'get_current_power', error_code: -1001 },
+          { method: 'get_emeter_data', error_code: -1001 },
+        ]
+        : [
+          { method: 'get_energy_usage', error_code: 0, result: {} },
+          { method: 'get_current_power', error_code: 0, result: {} },
+          { method: 'get_emeter_data', error_code: 0, result: {} },
+        ];
+      return {};
+    },
+  };
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map(),
+    matterPlugs: new Map(),
+    collectEnergy: () => true,
+  };
+  const dev = {
+    id: 's112-partial-energy-test',
+    kind: 'switch',
+    rec: { id: 's112-partial-energy-test', model: 'S112' },
+    info: { device_id: 's112-partial-energy-test' },
+  };
+  const box = new RelayBox(platform, dev);
+  box.relays.set(relay.id, relay);
+
+  await box.readEnergy();
+  assert.equal(relay.energyCapable, undefined,
+    'mixed successful/failed methods are inconclusive and must be retried');
+  relay.lastEnergy = 0;
+  await box.readEnergy();
+  assert.equal(relay.energyCapable, false,
+    'an all-successful but empty telemetry response can establish no meter');
+  assert.equal(reads, 2);
+});
+
 test('RelayBox ignores incomplete non-empty inventory and keeps polling known relay energy', async () => {
   const { RelayBox } = require('../lib/relays');
   let energyReads = 0;
