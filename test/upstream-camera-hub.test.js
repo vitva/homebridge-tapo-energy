@@ -42,6 +42,41 @@ test('H200: signs in as the right account, reads the hub and its children, page 
   }
 });
 
+test('H200: inventory without a reported total is complete only after an empty page', async () => {
+  await withHub({}, async (sim) => {
+    const hub = createDevice(found(sim), { accounts: [ME] });
+    const starts = [];
+    const pages = [
+      { child_device_list: [{ category: 'camera', device_model: 'C520', device_type: 'SMART.TAPOCAMERA', alias: 'Cam A', online: true }] },
+      { child_device_list: [{ category: 'camera', device_model: 'C520', device_type: 'SMART.TAPOCAMERA', alias: 'Cam B', online: true }] },
+      { child_device_list: [] },
+    ];
+    hub.request = async (method, params) => {
+      assert.equal(method, 'getChildDeviceList');
+      starts.push(params.childControl.start_index);
+      return pages.shift();
+    };
+    const children = await hub.getChildren();
+    assert.deepEqual(starts, [0, 1, 2]);
+    assert.deepEqual(children.map(child => child.nickname), ['Cam A', 'Cam B']);
+    assert.equal(children.complete, true);
+  });
+});
+
+test('H200: inventory without a total remains incomplete at the page limit', async () => {
+  await withHub({}, async (sim) => {
+    const hub = createDevice(found(sim), { accounts: [ME] });
+    let requests = 0;
+    hub.request = async () => {
+      requests++;
+      return { child_device_list: [{ category: 'camera', device_model: 'C520', device_type: 'SMART.TAPOCAMERA', alias: `Cam ${requests}`, online: true }] };
+    };
+    const children = await hub.getChildren();
+    assert.equal(requests, 10);
+    assert.equal(children.complete, false);
+  });
+});
+
 test('H200: a wrong password is never sent, and each trouble says what it is', async () => {
   await withHub({}, async (sim) => {
     await assert.rejects(createDevice(found(sim), { accounts: [WIFE, { ...ME, password: 'old' }] }).getInfo(), (e) => e.code === 'NO_ACCOUNT');
