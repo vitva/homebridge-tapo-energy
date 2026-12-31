@@ -283,7 +283,7 @@ class TapoEnergyRuntime extends TapoHubPlatform {
         else {
           const hasPartialMethodErrors = Array.isArray(dev.energyAnswers) &&
             dev.energyAnswers.some(answer => answer?.error_code !== 0);
-          if ((!reading || ![reading.watts, reading.voltage].some(Number.isFinite)) &&
+          if ((!reading || ![reading.watts, reading.voltage, reading.current].some(Number.isFinite)) &&
               !hasPartialMethodErrors) {
             // A truly empty, fully successful response is a definitive no-meter
             // result. Mixed child-method failures are inconclusive; keep the
