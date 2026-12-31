@@ -1400,6 +1400,42 @@ test('initial cohort waits for cumulative energy when the first response contain
   }
 });
 
+test('current-only telemetry does not resolve an initial energy candidate as unsupported', async () => {
+  const runtime = makeRuntime();
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(),
+    candidates: new Map(),
+  };
+  let reads = 0;
+  const dev = {
+    id: 'initial-current-only-meter',
+    _energyInitialCohort: true,
+    rec: { id: 'initial-current-only-meter', model: 'P110M', family: 'kasa' },
+    getEnergy: async () => {
+      reads++;
+      return reads === 1
+        ? { watts: null, voltage: null, current: 0.08, todayWh: null, monthWh: null }
+        : { watts: 9, current: 0.08, todayWh: 25, monthWh: 90 };
+    },
+  };
+  runtime.registerInitialEnergyCandidate(dev);
+  runtime.attachEnergy(dev);
+  try {
+    await dev.getEnergy();
+    assert.equal(runtime.initialEnergyCohort.candidates.get(dev.id).resolved, false,
+      'current-only electrical telemetry is inconclusive');
+    assert.equal(runtime.store.accountInitialized, false);
+    await dev.getEnergy();
+    assert.equal(runtime.store.accountInitialized, true,
+      'the later cumulative sample resolves the initial cohort');
+    assert.equal(runtime.store.counter(dev.id).totalWh, 90);
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('upstream poll retries energy capability after voltage/current-only telemetry', async () => {
   const runtime = makeRuntime();
   let reads = 0;
