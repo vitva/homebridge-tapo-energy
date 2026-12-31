@@ -840,6 +840,42 @@ test('temporary energy transport failure stays capability-unknown and is retried
   }
 });
 
+test('partial child energy-method failures do not resolve the initial account cohort as unsupported', async () => {
+  const runtime = makeRuntime();
+  const id = 'relay-partial-energy-cohort';
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(),
+    candidates: new Map([[id, { resolved: false }]]),
+  };
+  const dev = {
+    id,
+    kind: 'switch',
+    parent: { id: 'relay-parent', childCall: async () => [] },
+    rec: { id, model: 'S112', family: 'tapo' },
+    energyAnswers: null,
+    getEnergy: async () => {
+      dev.energyAnswers = [
+        { method: 'get_energy_usage', error_code: 0, result: {} },
+        { method: 'get_current_power', error_code: -1001 },
+        { method: 'get_emeter_data', error_code: -1001 },
+      ];
+      return {};
+    },
+  };
+  runtime.attachEnergy(dev);
+  try {
+    await dev.getEnergy();
+    assert.equal(runtime.initialEnergyCohort.candidates.get(id).resolved, false,
+      'mixed successful/failed method answers are inconclusive');
+    assert.equal(runtime.store.accountInitialized, false,
+      'the initial account cohort must wait for a conclusive energy response');
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('numeric Tapo energy errors keep capability pending and allow a later retry', async () => {
   const runtime = makeRuntime();
   const id = 'unknown-model-energy-error';
