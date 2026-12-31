@@ -12,6 +12,10 @@ test('recognizes the additional H100 child sensor families by category and model
   assert.equal(kindOf({ model: 'TP100', category: 'subg.presence' }), 'presence');
 });
 
+test('S200D is recognized as an H100 button accessory', () => {
+  assert.equal(kindOf({ model: 'S200D' }), 'button');
+});
+
 test('accepts explicit preferences for the expanded sensor accessory types', () => {
   const prefs = normalizeDevicePreferences([
     { id: 'contact-1', entity: 'contact' },
