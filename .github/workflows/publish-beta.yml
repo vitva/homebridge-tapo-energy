@@ -48,6 +48,7 @@ on:
       - beta/account-scoped-matter-identity-beta100
       - beta/archive-index-export-beta101
       - fix/archive-index-export-beta101-verify
+      - release/beta105
     paths:
       - '.github/workflows/publish-beta.yml'
       - 'package.json'
@@ -95,8 +96,8 @@ jobs:
 
   publish:
     needs: test
-    # Manual-only release from the audited migration branch; pushes never publish automatically.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/migration/tapo-hub-beta3-runtime'
+    # Publish beta.105 only from its dedicated, audited release branch; retain manual dispatch from migration branch.
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/migration/tapo-hub-beta3-runtime') || (github.event_name == 'push' && github.ref == 'refs/heads/release/beta105')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
