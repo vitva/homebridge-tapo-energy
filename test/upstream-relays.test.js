@@ -455,6 +455,32 @@ test('relays: a device that refuses gives the first error; a dead one is a netwo
   await assert.rejects(r.setInfo({ device_on: true }), (e) => typeof e.code !== 'number');
 });
 
+test('relays: a zero reported total with children is treated as an omitted total', async () => {
+  const d = new TapoDevice({
+    id: 'zero-sum',
+    ip: '127.0.0.1',
+    port: 1,
+    protocol: 'klap',
+    family: 'tapo',
+    model: 'S112',
+    type: 'SMART.TAPOSWITCH',
+  }, { accounts: [ME] });
+  const starts = [];
+  const pages = [
+    { sum: 0, child_device_list: [{ device_id: 'relay-a', nickname: 'Relay A' }] },
+    { sum: 0, child_device_list: [] },
+  ];
+  d.request = async (method, params) => {
+    assert.equal(method, 'get_child_device_list');
+    starts.push(params.start_index);
+    return pages.shift();
+  };
+  const children = await d.getChildren();
+  assert.deepStrictEqual(starts, [0, 1]);
+  assert.deepStrictEqual(children.map(child => child.device_id), ['relay-a']);
+  assert.equal(children.complete, true);
+});
+
 test('relays: missing inventory total requires an empty page before accepting the snapshot', async () => {
   const d = new TapoDevice({
     id: 'missing-sum',
