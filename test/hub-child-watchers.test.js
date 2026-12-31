@@ -81,3 +81,26 @@ test('incomplete hub child inventories do not mutate confirmed accessory state',
   assert.deepEqual(updates, [], 'confirmed child state is left unchanged');
   assert.equal(hub.listFails, 1, 'the incomplete snapshot is retried');
 });
+
+test('initial hub setup rejects an incomplete child inventory', async () => {
+  const calls = [];
+  const platform = Object.create(TapoHubPlatform.prototype);
+  platform.overrides = new Map();
+  platform.api = { hap: {} };
+  platform.uuid = id => id;
+  platform.unregister = (...args) => calls.push(['unregister', ...args]);
+  platform.label = () => 'Hall hub';
+  platform.addChildren = (_hub, children) => calls.push(['add', children.length]);
+
+  const hub = {
+    id: 'hub-1',
+    info: { device_id: 'hub-1' },
+    getChildren: async () => Object.assign([{
+      device_id: 'partial-child', status: 'online',
+    }], { complete: false }),
+  };
+
+  await assert.rejects(platform.setupHub(hub), /incomplete child inventory/);
+  assert.deepEqual(calls, [], 'partial children are not admitted or used to change accessories');
+  assert.equal(hub.known, undefined);
+});
