@@ -169,6 +169,16 @@ test('RelayBox initial Matter probe keeps partial and electrical-only energy res
     { method: 'get_current_power', error_code: 0, result: {} },
     { method: 'get_emeter_data', error_code: 0, result: {} },
   ]), false, 'a fully successful empty response is definitive');
+  assert.equal(await probe({}, [
+    { method: 'get_energy_usage', error_code: -1 },
+    { method: 'get_current_power', error_code: -1 },
+    { method: 'get_emeter_data', error_code: -1 },
+  ]), false, 'three explicit unsupported-method responses are definitive');
+  assert.equal(await probe({}, [
+    { method: 'get_energy_usage', error_code: 0, result: {} },
+    { method: 'get_current_power', error_code: -1 },
+    { method: 'get_emeter_data', error_code: -1 },
+  ]), false, 'successful empty telemetry plus explicit unsupported methods is conclusive');
   assert.equal(await probe({ todayWh: 1 }, []), true);
 });
 
@@ -221,6 +231,48 @@ test('RelayBox does not treat mixed child energy-method errors as an empty unsup
   assert.equal(relay.energyCapable, false,
     'an all-successful but empty telemetry response can establish no meter');
   assert.equal(reads, 2);
+});
+
+test('RelayBox polling stops probing after all energy methods explicitly reject support', async () => {
+  const { RelayBox } = require('../lib/relays');
+  let reads = 0;
+  const relay = {
+    id: 'relay-all-methods-unsupported',
+    kind: 'switch',
+    energyCapable: undefined,
+    lastEnergy: 0,
+    async getEnergy() {
+      reads++;
+      this.energyAnswers = [
+        { method: 'get_energy_usage', error_code: -1 },
+        { method: 'get_current_power', error_code: -1 },
+        { method: 'get_emeter_data', error_code: -1 },
+      ];
+      return {};
+    },
+  };
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map(),
+    matterPlugs: new Map(),
+    collectEnergy: () => true,
+  };
+  const dev = {
+    id: 's112-all-unsupported-test',
+    kind: 'switch',
+    rec: { id: 's112-all-unsupported-test', model: 'S112' },
+    info: { device_id: 's112-all-unsupported-test' },
+  };
+  const box = new RelayBox(platform, dev);
+  box.relays.set(relay.id, relay);
+
+  await box.readEnergy();
+  assert.equal(relay.energyCapable, false,
+    'all explicit unsupported-method answers establish no energy capability');
+  relay.lastEnergy = 0;
+  await box.readEnergy();
+  assert.equal(reads, 1, 'a definitive no-meter endpoint is not probed forever');
 });
 
 test('RelayBox setup retries incomplete empty inventories and transient device errors', async () => {
