@@ -797,6 +797,9 @@ class TapoHubPlatform {
 
   async setupHub(hub) {
     const children = await hub.getChildren();
+    if (children.complete === false) {
+      throw new Error('the hub returned an incomplete child inventory');
+    }
     hub.lastChildren = Date.now();
     hub.childHandlers = [];
     hub.known = new Set();
