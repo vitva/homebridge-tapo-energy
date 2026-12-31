@@ -143,6 +143,46 @@ test('RelayBox keeps voltage-only energy capability pending for a later poll', a
 });
 
 
+test('RelayBox ignores incomplete non-empty inventory and keeps polling known relay energy', async () => {
+  const { RelayBox } = require('../lib/relays');
+  let energyReads = 0;
+  const relay = { id: 'relay-partial-a', kind: 'switch', info: { device_on: true }, parent: null };
+  const platform = {
+    log: { info() {}, debug() {}, warn() {} },
+    relayLog: false,
+    handlers: new Map([[relay.id, {}]]),
+    matterPlugs: new Map(),
+    cached: new Map(),
+    overrides: new Map(),
+    api: { hap: { Categories: {}, Service: {} } },
+    label: () => 'S112',
+  };
+  const partial = Object.assign([{
+    device_id: 'relay-new-partial', category: SW, device_on: false,
+  }], { complete: false });
+  const dev = {
+    id: 's112-partial-test',
+    kind: 'switch',
+    rec: { id: 's112-partial-test', model: 'S112' },
+    childHandlers: [],
+    async getChildren() { return partial; },
+  };
+  const box = new RelayBox(platform, dev);
+  relay.parent = dev;
+  box.relays.set(relay.id, relay);
+  box.layout = JSON.stringify([[relay.id, 'switch']]);
+  box.readEnergy = async () => { energyReads++; };
+
+  assert.equal(await box.apply(partial), false);
+  assert.equal(box.relays.has(relay.id), true, 'the confirmed relay remains registered');
+  assert.equal(box.relays.has('relay-new-partial'), false, 'a partial new relay is not admitted');
+  assert.equal(box.seen.has('relay-new-partial'), false, 'partial data is not cached as confirmed inventory');
+
+  await box.poll();
+  assert.equal(energyReads, 1, 'known relays continue energy polling during an incomplete inventory');
+  assert.equal(box.relays.has(relay.id), true);
+});
+
 test('RelayBox does not accept an incomplete empty inventory as authoritative', async () => {
   const { RelayBox } = require('../lib/relays');
   const relay = { id: 'relay-incomplete-a', kind: 'switch', info: {}, parent: null };
