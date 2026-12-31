@@ -67,7 +67,7 @@ test('energy: "today" that falls to 0 for a moment is not counted twice (home-as
 });
 
 test('energy: a first reading that fails for a moment does not end the power readings (python-kasa#1732, #1845)', async () => {
-  for (const [err, after] of [[code('ETIMEDOUT'), undefined], [code(-100001), undefined], [code(-1001), false]]) {
+  for (const [err, after] of [[code('ETIMEDOUT'), undefined], [code(-100001), undefined], [code(-1001), undefined], [code(-1002), undefined], [code(-1), false]]) {
     const dev = { id: 'd', kind: 'plug', ready: true, rec: { model: 'P110M' }, getInfo: async () => ({}), getEnergy: async () => {throw err;} };
     const p = platform({ schedule() {} });
     p.handlers.set('d', { setReachable() {}, update() {}, updateEnergy() {} });
