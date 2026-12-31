@@ -73,7 +73,7 @@ test('negative energy counters do not resolve the initial account baseline', asy
   const dev = {
     id: 'negative-baseline',
     _energyInitialCohort: true,
-    rec: { id: 'negative-baseline', model: 'P110M', family: 'tapo' },
+    rec: { id: 'negative-baseline', model: 'P110M', family: 'kasa' },
     getEnergy: async () => ({ watts: 4, todayWh: -1, monthWh: -25, cumulativeWh: -100 }),
   };
   runtime.attachEnergy(dev);
