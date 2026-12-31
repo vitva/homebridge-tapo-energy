@@ -876,6 +876,42 @@ test('partial child energy-method failures do not resolve the initial account co
   }
 });
 
+test('definitive unsupported relay methods resolve the initial account cohort', async () => {
+  const runtime = makeRuntime();
+  const id = 'relay-all-methods-unsupported-cohort';
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(),
+    candidates: new Map([[id, { resolved: false }]]),
+  };
+  const dev = {
+    id,
+    kind: 'switch',
+    parent: { id: 'relay-parent', childCall: async () => [] },
+    rec: { id, model: 'S112', family: 'tapo' },
+    energyAnswers: null,
+    getEnergy: async () => {
+      dev.energyAnswers = [
+        { method: 'get_energy_usage', error_code: -1 },
+        { method: 'get_current_power', error_code: -1 },
+        { method: 'get_emeter_data', error_code: -1 },
+      ];
+      return {};
+    },
+  };
+  runtime.attachEnergy(dev);
+  try {
+    await dev.getEnergy();
+    assert.equal(runtime.initialEnergyCohort, null,
+      'a definitive unsupported relay does not hold initial account startup open');
+    assert.equal(runtime.store.accountInitialized, true);
+    assert.equal(runtime.store.counter(id).started, false);
+  } finally {
+    runtime.stop();
+  }
+});
+
 test('upstream poll does not disable capability after partial energy-method failures', async () => {
   const runtime = makeRuntime();
   const id = 'poll-partial-energy-method-failures';
