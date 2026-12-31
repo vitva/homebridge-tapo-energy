@@ -63,6 +63,25 @@ test('H200: inventory without a reported total is complete only after an empty p
   });
 });
 
+test('H200: a zero reported total with children is treated as an omitted total', async () => {
+  await withHub({}, async (sim) => {
+    const hub = createDevice(found(sim), { accounts: [ME] });
+    const starts = [];
+    const pages = [
+      { sum: 0, child_device_list: [{ category: 'camera', device_model: 'C520', device_type: 'SMART.TAPOCAMERA', alias: 'Cam A', online: true }] },
+      { sum: 0, child_device_list: [] },
+    ];
+    hub.request = async (method, params) => {
+      starts.push(params.childControl.start_index);
+      return pages.shift();
+    };
+    const children = await hub.getChildren();
+    assert.deepEqual(starts, [0, 1]);
+    assert.deepEqual(children.map(child => child.nickname), ['Cam A']);
+    assert.equal(children.complete, true);
+  });
+});
+
 test('H200: inventory without a total remains incomplete at the page limit', async () => {
   await withHub({}, async (sim) => {
     const hub = createDevice(found(sim), { accounts: [ME] });
