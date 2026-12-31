@@ -1341,6 +1341,40 @@ test('S112 work-mode replacement keeps retired lifetime energy and excludes the 
 });
 
 
+test('retired S112 child before first sample no longer blocks initial account cohort', async () => {
+  const runtime = makeRuntime();
+  runtime.initialEnergyCohort = {
+    open: false,
+    discoveryComplete: true,
+    setupPending: new Set(),
+    candidates: new Map(),
+  };
+  const id = 'retired-before-baseline-relay';
+  const relay = {
+    id,
+    parent: null,
+    getEnergy: async () => ({}),
+  };
+  const parent = {
+    id: 'retired-before-baseline-parent',
+    _energyInitialCohort: true,
+    rec: { id: 'retired-before-baseline-parent', model: 'S112' },
+    relays: {
+      relays: new Map([[id, relay]]),
+      async apply() { this.relays.clear(); },
+    },
+  };
+  relay.parent = parent;
+  runtime.installRelayEnergyAdapter(parent);
+  assert.equal(runtime.initialEnergyCohort.candidates.get(id).resolved, false);
+  await parent.relays.apply();
+  assert.equal(runtime.initialEnergyCohort, null,
+    'a child removed from a complete inventory must not hold startup cohort open forever');
+  assert.equal(runtime.store.accountInitialized, true);
+  assert.equal(runtime.relayDevices.has(id), false);
+  runtime.stop();
+});
+
 test('initial account cohort waits for direct devices and S112 child relays before accepting late baselines', async () => {
   const runtime = makeRuntime();
   runtime.initialEnergyCohort = {
