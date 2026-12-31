@@ -967,7 +967,7 @@ class TapoHubPlatform {
     try {
       const children = await hub.getChildren();
       if (children.complete === false) {
-        throw new Error('the hub returned an incomplete child inventory');
+        throw Object.assign(new Error('the hub returned an incomplete child inventory'), { code: 'INCOMPLETE_CHILD_INVENTORY' });
       }
       if (hub.listFails >= LIST_TRIES) {this.log.info(`Hub ${this.label(hub)}: its devices can be read again.`);}
       hub.listFails = 0;
