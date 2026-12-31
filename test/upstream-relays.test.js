@@ -375,6 +375,56 @@ test('relays: a device that refuses gives the first error; a dead one is a netwo
   await assert.rejects(r.setInfo({ device_on: true }), (e) => typeof e.code !== 'number');
 });
 
+test('relays: missing inventory total requires an empty page before accepting the snapshot', async () => {
+  const d = new TapoDevice({
+    id: 'missing-sum',
+    ip: '127.0.0.1',
+    port: 1,
+    protocol: 'klap',
+    family: 'tapo',
+    model: 'S112',
+    type: 'SMART.TAPOSWITCH',
+  }, { accounts: [ME] });
+  const starts = [];
+  const pages = [
+    { child_device_list: [{ device_id: 'relay-a', nickname: 'Relay A' }] },
+    { child_device_list: [{ device_id: 'relay-b', nickname: 'Relay B' }] },
+    { child_device_list: [] },
+  ];
+  d.request = async (method, params) => {
+    assert.equal(method, 'get_child_device_list');
+    starts.push(params.start_index);
+    return pages.shift();
+  };
+
+  const children = await d.getChildren();
+  assert.deepStrictEqual(starts, [0, 1, 2], 'the reader verifies the end of the paged inventory');
+  assert.deepStrictEqual(children.map(child => child.device_id), ['relay-a', 'relay-b']);
+  assert.equal(children.complete, true);
+});
+
+test('relays: missing inventory total with a full page limit stays incomplete', async () => {
+  const d = new TapoDevice({
+    id: 'missing-sum-limit',
+    ip: '127.0.0.1',
+    port: 1,
+    protocol: 'klap',
+    family: 'tapo',
+    model: 'S112',
+    type: 'SMART.TAPOSWITCH',
+  }, { accounts: [ME] });
+  const starts = [];
+  d.request = async (method, params) => {
+    assert.equal(method, 'get_child_device_list');
+    starts.push(params.start_index);
+    return { child_device_list: [{ device_id: `relay-${params.start_index}` }] };
+  };
+
+  const children = await d.getChildren();
+  assert.equal(starts.length, 10);
+  assert.equal(children.complete, false, 'a page limit is not proof of a complete inventory');
+});
+
 test('relays: long lists come in pages', async () => {
   const sim = await new TapoSim({ ...ME, model: 'P316M', relays: Array.from({ length: 6 }, (_, i) => ({ category: SOCKET, nickname: `S${i + 1}` })) }).start();
   sim.page = 4;
