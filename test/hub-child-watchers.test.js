@@ -47,3 +47,37 @@ test('removed H100 children stop log polling and resume when paired again', asyn
   ]);
   assert.deepEqual(reachable, [false, true]);
 });
+
+test('incomplete hub child inventories do not mutate confirmed accessory state', async () => {
+  const calls = [];
+  const platform = Object.create(TapoHubPlatform.prototype);
+  platform.watchers = new Map();
+  platform.handlers = new Map();
+  platform.log = { debug() {}, info() {}, warn() {} };
+  platform.label = () => 'Hall hub';
+  platform.addChildren = (_hub, children) => calls.push(['add', children.length]);
+
+  const reachable = [];
+  const updates = [];
+  const handler = {
+    childId: 'contact-1',
+    hubKind: 'contact',
+    setReachable(value) { reachable.push(value); },
+    updateChild(value) { updates.push(value); },
+  };
+  platform.handlers.set('contact-1', handler);
+  const hub = {
+    id: 'hub-1',
+    childHandlers: [handler],
+    listFails: 0,
+    getChildren: async () => Object.assign([{
+      device_id: 'partial-new-child', status: 'online',
+    }], { complete: false }),
+  };
+
+  await platform.refreshChildren(hub);
+  assert.deepEqual(calls, [], 'partial rows are not admitted');
+  assert.deepEqual(reachable, [], 'confirmed child reachability is left unchanged');
+  assert.deepEqual(updates, [], 'confirmed child state is left unchanged');
+  assert.equal(hub.listFails, 1, 'the incomplete snapshot is retried');
+});
