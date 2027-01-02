@@ -208,6 +208,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   border-radius:.9rem;
 }
 .container-fluid details>summary{cursor:pointer}
+.container-fluid #plugin-settings>summary{text-align:center;padding-inline:.85rem}
+.container-fluid #plugin-settings #settings-form .form-label{display:block;text-align:center;padding-inline:.65rem;box-sizing:border-box}
 .container-fluid .chart-selection{
   color:var(--tapo-glass-text);
   border-radius:.75rem;
@@ -216,8 +218,8 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 .container-fluid #chart .axis{stroke:var(--tapo-glass-text);stroke-opacity:.24}
 .container-fluid #chart .chart-label,
 .container-fluid #chart .axis-label{fill:var(--tapo-glass-text)}
-.container-fluid #chart .bar{fill:#78aefb}
-.container-fluid #chart .bar.is-selected{fill:var(--tapo-glass-accent)}
+.container-fluid #chart .bar{fill:var(--bar-gradient-fill,#78aefb);stroke:rgba(255,255,255,.72);stroke-width:1;filter:drop-shadow(0 2px 3px rgba(20,45,75,.22))}
+.container-fluid #chart .bar.is-selected{fill:var(--bar-gradient-fill,#78aefb);stroke:rgba(255,255,255,.9);filter:drop-shadow(0 2px 4px rgba(20,45,75,.3))}
 .container-fluid #power,
 .container-fluid #total,
 .container-fluid #today,
@@ -524,6 +526,31 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       const center = barCenterX(index);
       const value = values[index];
       const barTop = value === null ? height - bottom - 2 : y(value);
+      // A per-column glass gradient: larger energy values receive a darker
+      // upper edge, while the lower edge stays bright and translucent.
+      const gradientId = 'tapo-glass-bar-' + index;
+      const gradient = document.createElementNS(svg.namespaceURI, 'linearGradient');
+      gradient.setAttribute('id', gradientId);
+      gradient.setAttribute('x1', '0'); gradient.setAttribute('y1', '0');
+      gradient.setAttribute('x2', '0'); gradient.setAttribute('y2', '1');
+      const intensity = value === null ? 0 : Math.min(1, Math.sqrt(value / maxValue));
+      const mixHex = (a, b, t) => {
+        const parse = hex => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
+        const aa = parse(a), bb = parse(b);
+        return '#' + aa.map((channel, i) => Math.round(channel + (bb[i] - channel) * t).toString(16).padStart(2, '0')).join('');
+      };
+      const topColor = mixHex('#b9e5ff', '#173b65', intensity);
+      const middleColor = mixHex('#8fc8ef', '#285783', intensity);
+      for (const [offset, color, opacity] of [
+        ['0%', topColor, '0.98'], ['48%', middleColor, '0.94'], ['100%', '#e5f7ff', '0.82']
+      ]) {
+        const stop = document.createElementNS(svg.namespaceURI, 'stop');
+        stop.setAttribute('offset', offset);
+        stop.setAttribute('stop-color', color);
+        stop.setAttribute('stop-opacity', opacity);
+        gradient.appendChild(stop);
+      }
+      svg.appendChild(gradient);
       const rect = document.createElementNS(svg.namespaceURI, 'rect');
       rect.setAttribute('x', center - barWidth / 2);
       rect.setAttribute('y', barTop);
@@ -531,6 +558,7 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
       rect.setAttribute('height', Math.max(2, height - bottom - barTop));
       rect.setAttribute('rx', '3');
       rect.setAttribute('class', 'bar' + (value === null ? ' is-empty' : ''));
+      rect.style.setProperty('--bar-gradient-fill', 'url(#' + gradientId + ')');
       rect.setAttribute('role', 'button');
       rect.setAttribute('tabindex', '0');
       rect.setAttribute('data-index', String(index));
