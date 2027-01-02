@@ -1,4 +1,16 @@
 <div class="container-fluid p-3">
+  <div id="tapo-skin-bar" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+      <span class="small fw-semibold" id="tapo-skin-label">Оформление</span>
+      <select id="tapo-skin-select" class="form-select form-select-sm" aria-labelledby="tapo-skin-label" style="width:auto;min-width:145px">
+        <option value="light">Apple Light</option>
+        <option value="dark">Apple Dark</option>
+        <option value="glass">Glass</option>
+        <option value="minimal">Minimal</option>
+      </select>
+    </div>
+    <span class="small text-muted">Настройка сохраняется на этом устройстве</span>
+  </div>
   <h5 class="mb-3">Общий счётчик электроэнергии</h5>
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
@@ -118,6 +130,26 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
+
+/* Local presentation skins. These rules are intentionally limited to the UI root. */
+#tapo-skin-bar{padding:.35rem 0}
+#tapo-skin-bar #tapo-skin-label{color:var(--tapo-skin-text,inherit)}
+.container-fluid[data-tapo-skin]{--tapo-skin-radius:1rem;--tapo-skin-shadow:0 2px 12px rgba(15,23,42,.055);--tapo-skin-border:rgba(120,130,145,.2);--tapo-skin-text:var(--bs-body-color);--tapo-skin-panel:var(--bs-body-bg);--tapo-skin-muted:var(--bs-secondary-color);--tapo-skin-accent:#0a84ff;--tapo-chart-bar:#76a9fa;--tapo-chart-bar-selected:#0a84ff}
+.container-fluid[data-tapo-skin] .card,.container-fluid[data-tapo-skin] .chart-selection{border-radius:var(--tapo-skin-radius);border-color:var(--tapo-skin-border);background:var(--tapo-skin-panel);color:var(--tapo-skin-text);box-shadow:var(--tapo-skin-shadow)}
+.container-fluid[data-tapo-skin] .card{overflow:hidden}
+.container-fluid[data-tapo-skin] .card-body{padding:1.15rem}
+.container-fluid[data-tapo-skin] .form-select{border-radius:.7rem}
+.container-fluid[data-tapo-skin] .btn{border-radius:.7rem}
+.container-fluid[data-tapo-skin] .text-muted,.container-fluid[data-tapo-skin] .form-text{color:var(--tapo-skin-muted)!important}
+.container-fluid[data-tapo-skin="light"]{--tapo-skin-panel:#fff;--tapo-skin-border:#e5e7eb;--tapo-skin-text:#1c1c1e;--tapo-skin-muted:#6e6e73;--tapo-selection-bg:#fff;--tapo-selection-border:#e5e7eb;--tapo-selection-text:#1c1c1e;--tapo-chart-text:#1c1c1e;--tapo-dashboard-label:#1c1c1e;--tapo-muted-text:#6e6e73;--tapo-energy-value:#1c1c1e;--tapo-chart-accent:#0a84ff;--tapo-chart-bar:#78aefb;--tapo-chart-bar-selected:#0a84ff}
+.container-fluid[data-tapo-skin="dark"]{--tapo-skin-panel:#1c1c1e;--tapo-skin-border:#38383a;--tapo-skin-text:#f5f5f7;--tapo-skin-muted:#a1a1a6;--tapo-selection-bg:#242426;--tapo-selection-border:#38383a;--tapo-selection-text:#f5f5f7;--tapo-chart-text:#f5f5f7;--tapo-dashboard-label:#f5f5f7;--tapo-muted-text:#a1a1a6;--tapo-energy-value:#fff;--tapo-chart-accent:#0a84ff;--tapo-chart-bar:#477fc7;--tapo-chart-bar-selected:#0a84ff;--tapo-skin-shadow:0 4px 18px rgba(0,0,0,.2)}
+.container-fluid[data-tapo-skin="glass"]{--tapo-skin-panel:rgba(255,255,255,.68);--tapo-skin-border:rgba(255,255,255,.72);--tapo-skin-text:#202124;--tapo-skin-muted:#62676e;--tapo-selection-bg:rgba(255,255,255,.62);--tapo-selection-border:rgba(255,255,255,.72);--tapo-selection-text:#202124;--tapo-chart-text:#202124;--tapo-dashboard-label:#202124;--tapo-muted-text:#62676e;--tapo-energy-value:#202124;--tapo-chart-bar:#78aefb;--tapo-chart-bar-selected:#0a84ff;--tapo-skin-shadow:0 8px 28px rgba(31,41,55,.09)}
+.container-fluid[data-tapo-skin="glass"] .card,.container-fluid[data-tapo-skin="glass"] .chart-selection{backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35)}
+.container-fluid[data-tapo-skin="minimal"]{--tapo-skin-panel:transparent;--tapo-skin-border:transparent;--tapo-skin-text:var(--bs-body-color);--tapo-skin-muted:var(--bs-secondary-color);--tapo-selection-bg:transparent;--tapo-selection-border:var(--bs-border-color);--tapo-selection-text:var(--bs-body-color);--tapo-skin-shadow:none;--tapo-skin-radius:.45rem;--tapo-chart-bar:#8b9aaa;--tapo-chart-bar-selected:#0a84ff}
+.container-fluid[data-tapo-skin="minimal"] .card{border-width:0 0 1px;border-radius:0;background:transparent;box-shadow:none}
+.container-fluid[data-tapo-skin="minimal"] .card-body{padding:1rem .25rem}
+.container-fluid[data-tapo-skin="minimal"] .chart-selection{box-shadow:none}
+@media(prefers-reduced-motion:no-preference){.container-fluid[data-tapo-skin] .card{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}}
 </style>
 
 <script src="csv-download.js"></script>
@@ -126,6 +158,26 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  const SKIN_STORAGE_KEY = 'tapo-energy-ui-skin';
+  const skinRoot = document.querySelector('.container-fluid');
+  const skinSelect = document.getElementById('tapo-skin-select');
+  function applySkin(value, persist = false) {
+    const allowed = ['light', 'dark', 'glass', 'minimal'];
+    const skin = allowed.includes(value) ? value : 'light';
+    if (skinRoot) skinRoot.dataset.tapoSkin = skin;
+    if (skinSelect && skinSelect.value !== skin) skinSelect.value = skin;
+    if (persist) {
+      try { window.localStorage.setItem(SKIN_STORAGE_KEY, skin); } catch {}
+    }
+  }
+  let savedSkin = 'light';
+  try {
+    const storedSkin = window.localStorage.getItem(SKIN_STORAGE_KEY);
+    if (storedSkin) savedSkin = storedSkin;
+  } catch {}
+  applySkin(savedSkin);
+  skinSelect?.addEventListener('change', () => applySkin(skinSelect.value, true));
+
   const UI_TEXT = {
     en: {
       'Общий счётчик электроэнергии':'Total electricity meter','Загружаем показания…':'Loading readings…','Текущая мощность':'Current power','Накопленная энергия':'Accumulated energy','По сохранённым счётчикам':'From saved meters','За сегодня':'Today','Сумма устройств':'Sum of devices','За месяц':'This month','История потребления':'Energy history','Выбранный интервал':'Selected interval','Выберите столбец, чтобы увидеть период.':'Select a bar to see the interval.','Потребление за выбранный период':'Consumption for selected period','Период':'Period','Устройство':'Device','Все устройства':'All devices','Скачать архив':'Download archive','Подготовить архив':'Prepare archive','Настройки плагина':'Plugin settings','Устройства':'Devices','Модель / IP':'Model / IP','Связь':'Connection','Мощность':'Power','Напряжение':'Voltage','Ток':'Current','Сегодня':'Today','Месяц':'Month','Всего':'Total','Данные плагина':'Plugin data','Сбросить интервал':'Reset interval','Очистить историю':'Clear history','Оставить данные для переустановки':'Keep data for reinstallation','Удалить историю и кэш плагина':'Delete plugin history and cache','В сети':'Online','Ошибка связи':'Connection error','Нет данных':'No data','Недоступна':'Unavailable','Все измерители мощности на связи':'All power meters are online','Нет полного набора актуальных показаний':'Not all current readings are available','Обновлено:':'Updated:','Ожидаем первый опрос':'Waiting for the first poll','Сбросить интервал':'Reset interval','Очистить историю':'Clear history','Сохранить настройки':'Save settings','Автоматически':'Automatic','Дата и время':'Date and time','Подготовить CSV':'Prepare CSV','Потребление энергии:':'Energy consumption:'
