@@ -104,6 +104,8 @@ jobs:
         with:
           node-version: 22.20.0
           registry-url: https://registry.npmjs.org
+      - name: Set beta version in the publish workspace only
+        run: npm pkg set version=0.1.10-beta.108
       - name: Verify this is the intended beta version
         run: |
           node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.108') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
