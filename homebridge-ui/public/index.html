@@ -164,6 +164,70 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 .container-fluid[data-tapo-skin="minimal"] .card-body{padding:1rem .25rem}
 .container-fluid[data-tapo-skin="minimal"] .chart-selection{box-shadow:none}
 @media(prefers-reduced-motion:no-preference){.container-fluid[data-tapo-skin] .card{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}}
+
+/* Four genuinely different page compositions; the same live DOM/data nodes
+   are rearranged once, so charts, controls and handlers are never duplicated. */
+.container-fluid .tapo-skin-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start}
+.container-fluid .tapo-skin-primary,.container-fluid .tapo-skin-secondary{min-width:0}
+.container-fluid .tapo-skin-secondary{display:flex;flex-direction:column;gap:1rem}
+.container-fluid .tapo-skin-secondary>.row{margin:0;row-gap:.7rem!important}
+.container-fluid .tapo-skin-secondary>.row>[class*="col-"]{padding:0}
+.container-fluid .tapo-skin-primary>.card{margin-bottom:0!important}
+.container-fluid .tapo-skin-primary>div:first-child{margin-bottom:.65rem!important}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr) 260px;grid-template-areas:"main side"}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-primary{grid-area:main}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-secondary{grid-area:side;position:sticky;top:.75rem}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-secondary>.row{display:grid;grid-template-columns:1fr;gap:.65rem!important}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-secondary .card-body{padding:1rem}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-secondary .fs-3{font-size:1.65rem!important}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr);gap:1.15rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary>.row{display:contents}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary>.row>[class*="col-"]{min-width:0}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary .card{background:linear-gradient(145deg,#29292d,#1c1c1e);border:1px solid #3a3a40;border-radius:1.1rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary .card-body{padding:1rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary .fs-3{font-size:clamp(1.25rem,2vw,1.8rem)!important}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-primary .card{background:#202024;border:1px solid #38383d;border-radius:1.35rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-primary .card-body{padding:1.35rem}
+.container-fluid[data-tapo-skin="glass"]{background:radial-gradient(ellipse at 12% 0%,rgba(119,170,255,.18),transparent 42%),radial-gradient(ellipse at 92% 18%,rgba(190,150,255,.16),transparent 38%)}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-layout{grid-template-columns:minmax(0,1.5fr) minmax(230px,.8fr);gap:1.1rem}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-primary{display:flex;flex-direction:column;gap:.7rem}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-primary .card{background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.75);box-shadow:0 12px 36px rgba(40,55,90,.10)}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{position:sticky;top:.75rem;padding:.8rem;border:1px solid rgba(255,255,255,.7);border-radius:1.5rem;background:rgba(255,255,255,.34);backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 16px 42px rgba(40,55,90,.09)}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row{display:grid;grid-template-columns:1fr 1fr;gap:.65rem!important}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row>[class*="col-"]{width:auto}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary .card{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.78);box-shadow:0 5px 18px rgba(40,55,90,.06)}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary .card-body{padding:.85rem}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary .fs-3{font-size:1.35rem!important}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr);gap:.5rem}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0!important;border-block:1px solid var(--bs-border-color);padding:.45rem 0}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row>[class*="col-"]{width:auto;padding:.35rem .65rem;border-right:1px solid var(--bs-border-color)}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row>[class*="col-"]:last-child{border-right:0}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary .card{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary .card-body{padding:.2rem .1rem}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary .fs-3{font-size:1.2rem!important;font-weight:650!important}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-primary .card{border:0;border-top:1px solid var(--bs-border-color);border-radius:0;background:transparent;box-shadow:none}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-primary .card-body{padding:1rem 0}
+.container-fluid[data-tapo-skin] #export{min-width:100%}
+@media(max-width:900px){
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-layout,
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr)}
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary,
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{position:static}
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ .container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row>[class*="col-"]:nth-child(2){border-right:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{transition:box-shadow .2s ease,background .2s ease}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary:hover{box-shadow:0 20px 48px rgba(40,55,90,.14)}
+}
+
 </style>
 
 <script src="csv-download.js"></script>
@@ -191,6 +255,34 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   } catch {}
   applySkin(savedSkin);
   skinSelect?.addEventListener('change', () => applySkin(skinSelect.value, true));
+  // Build independent presentation compositions around the existing data-bound
+  // elements. IDs, event handlers and Homebridge requests remain untouched.
+  function buildSkinLayout() {
+    const dashboard = document.getElementById('dashboard');
+    if (!dashboard || dashboard.querySelector('.tapo-skin-layout')) return;
+    const metrics = dashboard.querySelector(':scope > .row.g-3.mb-4');
+    const chartHeading = metrics?.nextElementSibling;
+    const chartCard = chartHeading?.nextElementSibling;
+    const exportBlock = chartCard?.nextElementSibling;
+    if (!metrics || !chartHeading || !chartCard || !exportBlock) return;
+    const layout = document.createElement('div');
+    layout.className = 'tapo-skin-layout';
+    const primary = document.createElement('section');
+    primary.className = 'tapo-skin-primary';
+    primary.setAttribute('aria-label', 'Основная статистика и история');
+    const secondary = document.createElement('aside');
+    secondary.className = 'tapo-skin-secondary';
+    secondary.setAttribute('aria-label', 'Сводные показатели и экспорт');
+    dashboard.insertBefore(layout, metrics);
+    layout.append(primary, secondary);
+    primary.append(chartHeading, chartCard);
+    secondary.append(metrics, exportBlock);
+  }
+  buildSkinLayout();
+  const skinLayoutObserver = new MutationObserver(() => buildSkinLayout());
+  const dashboardNode = document.getElementById('dashboard');
+  if (dashboardNode) skinLayoutObserver.observe(dashboardNode, { childList: true });
+
 
   const UI_TEXT = {
     en: {
