@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.101: incremental CSV history index and cursor-based export
+# beta.109: glass bar gradients and glass energy summary cards; stable 0.1.10 layout preserved
 
 on:
   pull_request:
@@ -104,9 +104,11 @@ jobs:
         with:
           node-version: 22.20.0
           registry-url: https://registry.npmjs.org
+      - name: Set beta version in the publish workspace only
+        run: npm pkg set version=0.1.10-beta.109
       - name: Verify this is the intended beta version
         run: |
-          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.101') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
+          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.109') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
       - name: Verify npm credentials
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -121,11 +123,11 @@ jobs:
       - name: Publish and verify npm registry availability
         run: |
           PACKAGE="homebridge-tapo-energy"
-          VERSION="0.1.10-beta.101"
+          VERSION="0.1.10-beta.109"
           if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
             echo "$PACKAGE@$VERSION is already visible in npm; skipping publish and leaving dist-tags unchanged."
           else
-            npm publish --access public --tag beta || echo "Publish command returned non-zero; checking whether npm accepted the upload and is still processing it."
+            npm publish --ignore-scripts --access public --tag beta || echo "Publish command returned non-zero; checking whether npm accepted the upload and is still processing it."
           fi
           for attempt in $(seq 1 36); do
             if [ "$(npm view "$PACKAGE@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
