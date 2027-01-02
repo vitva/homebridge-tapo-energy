@@ -105,10 +105,10 @@ jobs:
           node-version: 22.20.0
           registry-url: https://registry.npmjs.org
       - name: Set beta package version for this build
-        run: npm version 0.1.10-beta.102 --no-git-tag-version
+        run: npm version 0.1.10-beta.106 --no-git-tag-version
       - name: Verify this is the intended beta version
         run: |
-          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.102') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
+          node -e "const p=require('./package.json'); if (p.name !== 'homebridge-tapo-energy' || p.version !== '0.1.10-beta.106') { console.error('Unexpected package name/version:', p.name, p.version); process.exit(1); }"
       - name: Verify npm credentials
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -123,7 +123,7 @@ jobs:
       - name: Publish and verify npm registry availability
         run: |
           PACKAGE="homebridge-tapo-energy"
-          VERSION="0.1.10-beta.102"
+          VERSION="0.1.10-beta.106"
           if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
             echo "$PACKAGE@$VERSION is already visible in npm; skipping publish and leaving dist-tags unchanged."
           else
