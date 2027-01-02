@@ -856,3 +856,113 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
   });
 })();
 </script>
+
+<!-- UI-only appearance skins. This block does not alter dashboard data or requests. -->
+<style id="tapo-skins">
+  .container-fluid.tapo-skin-light,
+  .container-fluid.tapo-skin-dark,
+  .container-fluid.tapo-skin-glass,
+  .container-fluid.tapo-skin-minimal {
+    --skin-radius: 18px;
+    --skin-border: rgba(120,130,145,.20);
+    --skin-shadow: 0 8px 28px rgba(30,45,65,.07);
+    --skin-surface: var(--bs-body-bg);
+    --skin-surface-soft: var(--bs-tertiary-bg);
+    --skin-ink: var(--bs-body-color);
+    color: var(--skin-ink);
+  }
+  .container-fluid.tapo-skin-light {
+    --skin-surface:#fff; --skin-surface-soft:#f5f7fa; --skin-ink:#172033;
+    --skin-border:rgba(35,50,75,.10); --skin-shadow:0 8px 28px rgba(30,45,65,.07);
+  }
+  .container-fluid.tapo-skin-dark {
+    --skin-surface:#171a20; --skin-surface-soft:#20252d; --skin-ink:#f3f5f8;
+    --skin-border:rgba(220,230,245,.12); --skin-shadow:0 10px 30px rgba(0,0,0,.20);
+  }
+  .container-fluid.tapo-skin-glass {
+    --skin-surface:rgba(255,255,255,.66); --skin-surface-soft:rgba(255,255,255,.42);
+    --skin-ink:var(--bs-body-color); --skin-border:rgba(255,255,255,.52);
+    --skin-shadow:0 12px 36px rgba(35,55,85,.12);
+  }
+  .container-fluid.tapo-skin-minimal {
+    --skin-surface:transparent; --skin-surface-soft:transparent; --skin-ink:var(--bs-body-color);
+    --skin-border:rgba(120,130,145,.22); --skin-shadow:none;
+  }
+  .tapo-skin-toolbar { display:flex; justify-content:flex-end; align-items:center; gap:.65rem; margin:0 0 1rem; }
+  .tapo-skin-toolbar label { margin:0; color:var(--bs-secondary-color); font-size:.82rem; }
+  .tapo-skin-toolbar select { width:auto; min-width:145px; border-radius:999px; }
+  .container-fluid[class*="tapo-skin-"] #dashboard>.row.g-3.mb-4 .card,
+  .container-fluid[class*="tapo-skin-"] #dashboard>.card,
+  .container-fluid[class*="tapo-skin-"] #dashboard .card,
+  .container-fluid[class*="tapo-skin-"] #chart-detail,
+  .container-fluid[class*="tapo-skin-"] #plugin-settings {
+    background:var(--skin-surface)!important; color:var(--skin-ink);
+    border:1px solid var(--skin-border)!important; border-radius:var(--skin-radius);
+    box-shadow:var(--skin-shadow);
+  }
+  .container-fluid[class*="tapo-skin-"] #dashboard .card-body { padding:1.1rem; }
+  .container-fluid[class*="tapo-skin-"] #chart-detail { background:var(--skin-surface-soft)!important; }
+  .container-fluid[class*="tapo-skin-"] #plugin-settings { padding:1rem; }
+  .container-fluid.tapo-skin-dark #dashboard .card,
+  .container-fluid.tapo-skin-dark #plugin-settings,
+  .container-fluid.tapo-skin-dark #chart-detail { color:#f3f5f8; }
+  .container-fluid.tapo-skin-glass #dashboard .card,
+  .container-fluid.tapo-skin-glass #plugin-settings,
+  .container-fluid.tapo-skin-glass #chart-detail {
+    -webkit-backdrop-filter:blur(18px) saturate(145%);
+    backdrop-filter:blur(18px) saturate(145%);
+  }
+  .container-fluid.tapo-skin-minimal #dashboard>.row.g-3.mb-4 .card {
+    border-width:0 0 0 3px!important; border-radius:4px; box-shadow:none;
+  }
+  .container-fluid[class*="tapo-skin-"] .table { --bs-table-bg:transparent; }
+  .container-fluid[class*="tapo-skin-"] .form-select,
+  .container-fluid[class*="tapo-skin-"] .btn { border-radius:999px; }
+  @media (max-width:575.98px) {
+    .tapo-skin-toolbar { justify-content:space-between; }
+    .tapo-skin-toolbar select { flex:1; }
+    .container-fluid[class*="tapo-skin-"] #dashboard .card-body { padding:.85rem; }
+  }
+</style>
+<script>
+(() => {
+  const root = document.querySelector('.container-fluid');
+  if (!root || root.dataset.tapoSkinsReady === '1') return;
+  root.dataset.tapoSkinsReady = '1';
+  const key = 'tapo-energy-ui-skin';
+  const skins = [
+    { value:'light', label:'Светлая' },
+    { value:'dark', label:'Тёмная' },
+    { value:'glass', label:'Стекло' },
+    { value:'minimal', label:'Минимал' }
+  ];
+  const toolbar = document.createElement('div');
+  toolbar.className = 'tapo-skin-toolbar';
+  const label = document.createElement('label');
+  label.textContent = 'Оформление';
+  label.htmlFor = 'tapo-skin-select';
+  const select = document.createElement('select');
+  select.id = 'tapo-skin-select';
+  select.className = 'form-select form-select-sm';
+  select.setAttribute('aria-label', 'Оформление панели');
+  skins.forEach(skin => {
+    const option = document.createElement('option');
+    option.value = skin.value;
+    option.textContent = skin.label;
+    select.appendChild(option);
+  });
+  const apply = value => {
+    const safe = skins.some(skin => skin.value === value) ? value : 'light';
+    root.classList.remove('tapo-skin-light','tapo-skin-dark','tapo-skin-glass','tapo-skin-minimal');
+    root.classList.add('tapo-skin-' + safe);
+    select.value = safe;
+    try { localStorage.setItem(key, safe); } catch {}
+  };
+  let saved = 'light';
+  try { saved = localStorage.getItem(key) || 'light'; } catch {}
+  select.addEventListener('change', () => apply(select.value));
+  toolbar.append(label, select);
+  root.insertBefore(toolbar, root.firstChild);
+  apply(saved);
+})();
+</script>
