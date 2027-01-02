@@ -210,20 +210,68 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 .container-fluid[data-tapo-skin="minimal"] .tapo-skin-primary .card{border:0;border-top:1px solid var(--bs-border-color);border-radius:0;background:transparent;box-shadow:none}
 .container-fluid[data-tapo-skin="minimal"] .tapo-skin-primary .card-body{padding:1rem 0}
 .container-fluid[data-tapo-skin] #export{min-width:100%}
-@media(max-width:900px){
- .container-fluid[data-tapo-skin="light"] .tapo-skin-layout,
- .container-fluid[data-tapo-skin="glass"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr)}
- .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary,
- .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{position:static}
- .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr))}
- .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:1201px){
+ .container-fluid[data-tapo-skin] .tapo-skin-layout{gap:1.25rem}
+ .container-fluid[data-tapo-skin] #chart-viewport{min-height:320px}
+ .container-fluid[data-tapo-skin] #chart svg{height:320px}
+ .container-fluid[data-tapo-skin] #devices{font-size:.9rem}
 }
-@media(max-width:600px){
+@media (min-width:601px) and (max-width:1200px){
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr)}
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary{position:static}
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr))}
  .container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
- .container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr))}
- .container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row>[class*="col-"]:nth-child(2){border-right:0}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr)}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{position:static;display:block}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin] #chart-viewport{min-height:290px}
+ .container-fluid[data-tapo-skin] #chart svg{height:290px}
+}
+@media (max-width:600px){
+ .container-fluid[data-tapo-skin]{padding:.75rem!important}
+ .container-fluid[data-tapo-skin] #tapo-skin-bar{align-items:flex-start!important;gap:.55rem!important}
+ .container-fluid[data-tapo-skin] #tapo-skin-bar>span{width:100%;font-size:.75rem}
+ .container-fluid[data-tapo-skin] #tapo-skin-select{min-width:0!important;max-width: min(58vw,220px);font-size:.875rem}
+ .container-fluid[data-tapo-skin] h5{font-size:1.05rem}
+ .container-fluid[data-tapo-skin] .tapo-skin-layout{grid-template-columns:minmax(0,1fr);gap:.75rem}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary{position:static;display:block;padding:0}
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary>.row,
+ .container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary,
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem!important}
+ .container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary>.row{display:contents}
+ .container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr));gap:0!important}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .card-body{padding:.8rem}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .fs-3{font-size:clamp(1.05rem,5vw,1.35rem)!important;overflow-wrap:anywhere}
+ .container-fluid[data-tapo-skin] .tapo-skin-primary .card-body{padding:.85rem}
+ .container-fluid[data-tapo-skin] #chart-viewport{min-height:260px}
+ .container-fluid[data-tapo-skin] #chart svg{height:260px}
+ .container-fluid[data-tapo-skin] #chart-detail{padding:.55rem}
+ .container-fluid[data-tapo-skin] #chart-detail-energy{font-size:1rem}
+ .container-fluid[data-tapo-skin] #chart-frame .chart-y-axis-overlay{height:260px}
+ .container-fluid[data-tapo-skin] #chart-frame .chart-y-axis-overlay svg{height:260px}
+ .container-fluid[data-tapo-skin] #period,#device-filter{width:100%;min-width:0}
+ .container-fluid[data-tapo-skin] .tapo-skin-primary .d-flex.flex-wrap.align-items-end.gap-2.mb-2>div{flex:1 1 100%;min-width:0}
+ .container-fluid[data-tapo-skin] #export{width:100%;min-width:0}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .row>[class*="col-"]{min-width:0}
+ .container-fluid[data-tapo-skin] #plugin-settings .table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .container-fluid[data-tapo-skin] #plugin-settings table{min-width:760px}
+ .container-fluid[data-tapo-skin] #plugin-settings .energy-actions>button{flex:1 1 100%}
+ .container-fluid[data-tapo-skin] #plugin-settings .btn{white-space:normal}
+ .container-fluid[data-tapo-skin] #plugin-settings summary{line-height:1.35}
+}
+@media (max-width:380px){
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .card-body{padding:.65rem}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .text-muted{font-size:.7rem!important}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .fs-3{font-size:1rem!important}
+ .container-fluid[data-tapo-skin] #chart-viewport{min-height:230px}
+ .container-fluid[data-tapo-skin] #chart svg{height:230px}
+ .container-fluid[data-tapo-skin] #chart-frame .chart-y-axis-overlay,
+ .container-fluid[data-tapo-skin] #chart-frame .chart-y-axis-overlay svg{height:230px}
+ .container-fluid[data-tapo-skin] #chart-detail .chart-selection-heading{align-items:flex-start}
 }
 @media(prefers-reduced-motion:no-preference){
+ .container-fluid[data-tapo-skin] .card{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
  .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{transition:box-shadow .2s ease,background .2s ease}
  .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary:hover{box-shadow:0 20px 48px rgba(40,55,90,.14)}
 }
