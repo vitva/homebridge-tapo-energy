@@ -1,4 +1,16 @@
 <div class="container-fluid p-3">
+  <div id="tapo-skin-bar" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+      <span class="small fw-semibold" id="tapo-skin-label">Оформление</span>
+      <select id="tapo-skin-select" class="form-select form-select-sm" aria-labelledby="tapo-skin-label" style="width:auto;min-width:145px">
+        <option value="light">Apple Light</option>
+        <option value="dark">Apple Dark</option>
+        <option value="glass">Glass</option>
+        <option value="minimal">Minimal</option>
+      </select>
+    </div>
+    <span class="small text-muted">Настройка сохраняется на этом устройстве</span>
+  </div>
   <h5 class="mb-3">Общий счётчик электроэнергии</h5>
 
   <div id="status" class="alert alert-secondary" role="status">Загружаем показания…</div>
@@ -118,6 +130,172 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
+
+/* Local presentation skins. These rules are intentionally limited to the UI root. */
+#tapo-skin-bar{padding:.35rem 0}
+#tapo-skin-bar #tapo-skin-label{color:var(--tapo-skin-text,inherit)}
+.container-fluid[data-tapo-skin]{--tapo-skin-radius:1rem;--tapo-skin-shadow:0 2px 12px rgba(15,23,42,.055);--tapo-skin-border:rgba(120,130,145,.2);--tapo-skin-text:var(--bs-body-color);--tapo-skin-panel:var(--bs-body-bg);--tapo-skin-muted:var(--bs-secondary-color);--tapo-skin-accent:#0a84ff;--tapo-chart-bar:#76a9fa;--tapo-chart-bar-selected:#0a84ff}
+.container-fluid[data-tapo-skin] .card,.container-fluid[data-tapo-skin] .chart-selection{border-radius:var(--tapo-skin-radius);border-color:var(--tapo-skin-border);background:var(--tapo-skin-panel);color:var(--tapo-skin-text);box-shadow:var(--tapo-skin-shadow)}
+.container-fluid[data-tapo-skin] .card{overflow:hidden}
+.container-fluid[data-tapo-skin] .card-body{padding:1.15rem}
+.container-fluid[data-tapo-skin] .form-select{border-radius:.7rem}
+.container-fluid[data-tapo-skin] .btn{border-radius:.7rem}
+.container-fluid[data-tapo-skin] .text-muted,.container-fluid[data-tapo-skin] .form-text{color:var(--tapo-skin-muted)!important}
+.container-fluid[data-tapo-skin="light"]{--tapo-skin-panel:#fff;--tapo-skin-border:#e5e7eb;--tapo-skin-text:#1c1c1e;--tapo-skin-muted:#6e6e73;--tapo-selection-bg:#fff;--tapo-selection-border:#e5e7eb;--tapo-selection-text:#1c1c1e;--tapo-chart-text:#1c1c1e;--tapo-dashboard-label:#1c1c1e;--tapo-muted-text:#6e6e73;--tapo-energy-value:#1c1c1e;--tapo-chart-accent:#0a84ff;--tapo-chart-bar:#78aefb;--tapo-chart-bar-selected:#0a84ff}
+.container-fluid[data-tapo-skin="dark"]{color-scheme:dark}
+.container-fluid[data-tapo-skin="dark"] .form-select,
+.container-fluid[data-tapo-skin="dark"] .form-control,
+.container-fluid[data-tapo-skin="dark"] .form-check-input{background-color:#2c2c2e;color:#f5f5f7;border-color:#48484a}
+.container-fluid[data-tapo-skin="dark"] .form-select{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23f5f5f7' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e")}
+.container-fluid[data-tapo-skin="dark"] .form-control::placeholder{color:#a1a1a6;opacity:1}
+.container-fluid[data-tapo-skin="dark"] .form-select option{background:#2c2c2e;color:#f5f5f7}
+.container-fluid[data-tapo-skin="dark"] .form-select:focus,
+.container-fluid[data-tapo-skin="dark"] .form-control:focus{border-color:#0a84ff;box-shadow:0 0 0 .2rem rgba(10,132,255,.2)}
+.container-fluid[data-tapo-skin="dark"] .table{--bs-table-color:#e5e5ea;--bs-table-bg:transparent;--bs-table-border-color:#38383a;--bs-table-hover-color:#fff;--bs-table-hover-bg:rgba(255,255,255,.055)}
+.container-fluid[data-tapo-skin="dark"] .alert-secondary{--bs-alert-color:#e5e5ea;--bs-alert-bg:#2c2c2e;--bs-alert-border-color:#48484a}
+.container-fluid[data-tapo-skin="dark"] .btn-outline-secondary{--bs-btn-color:#d1d1d6;--bs-btn-border-color:#636366;--bs-btn-hover-color:#fff;--bs-btn-hover-bg:#48484a;--bs-btn-hover-border-color:#636366}
+.container-fluid[data-tapo-skin="light"]{color-scheme:light}
+.container-fluid[data-tapo-skin="glass"],.container-fluid[data-tapo-skin="minimal"]{color-scheme:light}
+.container-fluid[data-tapo-skin="dark"]{--tapo-skin-panel:#1c1c1e;--tapo-skin-border:#38383a;--tapo-skin-text:#f5f5f7;--tapo-skin-muted:#a1a1a6;--tapo-selection-bg:#242426;--tapo-selection-border:#38383a;--tapo-selection-text:#f5f5f7;--tapo-chart-text:#f5f5f7;--tapo-dashboard-label:#f5f5f7;--tapo-muted-text:#a1a1a6;--tapo-energy-value:#fff;--tapo-chart-accent:#0a84ff;--tapo-chart-bar:#477fc7;--tapo-chart-bar-selected:#0a84ff;--tapo-skin-shadow:0 4px 18px rgba(0,0,0,.2)}
+.container-fluid[data-tapo-skin="glass"]{--tapo-skin-panel:rgba(255,255,255,.68);--tapo-skin-border:rgba(255,255,255,.72);--tapo-skin-text:#202124;--tapo-skin-muted:#62676e;--tapo-selection-bg:rgba(255,255,255,.62);--tapo-selection-border:rgba(255,255,255,.72);--tapo-selection-text:#202124;--tapo-chart-text:#202124;--tapo-dashboard-label:#202124;--tapo-muted-text:#62676e;--tapo-energy-value:#202124;--tapo-chart-bar:#78aefb;--tapo-chart-bar-selected:#0a84ff;--tapo-skin-shadow:0 8px 28px rgba(31,41,55,.09)}
+.container-fluid[data-tapo-skin="glass"] .card,.container-fluid[data-tapo-skin="glass"] .chart-selection{backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35)}
+.container-fluid[data-tapo-skin="minimal"]{--tapo-skin-panel:transparent;--tapo-skin-border:transparent;--tapo-skin-text:var(--bs-body-color);--tapo-skin-muted:var(--bs-secondary-color);--tapo-selection-bg:transparent;--tapo-selection-border:var(--bs-border-color);--tapo-selection-text:var(--bs-body-color);--tapo-skin-shadow:none;--tapo-skin-radius:.45rem;--tapo-chart-bar:#8b9aaa;--tapo-chart-bar-selected:#0a84ff}
+.container-fluid[data-tapo-skin="minimal"] .card{border-width:0 0 1px;border-radius:0;background:transparent;box-shadow:none}
+.container-fluid[data-tapo-skin="minimal"] .card-body{padding:1rem .25rem}
+.container-fluid[data-tapo-skin="minimal"] .chart-selection{box-shadow:none}
+@media(prefers-reduced-motion:no-preference){.container-fluid[data-tapo-skin] .card{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}}
+
+/* Four genuinely different page compositions; the same live DOM/data nodes
+   are rearranged once, so charts, controls and handlers are never duplicated. */
+.container-fluid .tapo-skin-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start}
+.container-fluid .tapo-skin-primary,.container-fluid .tapo-skin-secondary{min-width:0}
+.container-fluid .tapo-skin-secondary{display:flex;flex-direction:column;gap:1rem}
+.container-fluid .tapo-skin-secondary>.row{margin:0;row-gap:.7rem!important}
+.container-fluid .tapo-skin-secondary>.row>[class*="col-"]{padding:0}
+.container-fluid .tapo-skin-primary>.card{margin-bottom:0!important}
+.container-fluid .tapo-skin-primary>div:first-child{margin-bottom:.65rem!important}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr) 260px;grid-template-areas:"main side"}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-primary{grid-area:main}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-secondary{grid-area:side;position:sticky;top:.75rem}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-secondary>.row{display:grid;grid-template-columns:1fr;gap:.65rem!important}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-secondary .card-body{padding:1rem}
+.container-fluid[data-tapo-skin="light"] .tapo-skin-secondary .fs-3{font-size:1.65rem!important}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr);gap:1.15rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary>.row{display:contents}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary>.row>[class*="col-"]{min-width:0}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary .card{background:linear-gradient(145deg,#29292d,#1c1c1e);border:1px solid #3a3a40;border-radius:1.1rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary .card-body{padding:1rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary .fs-3{font-size:clamp(1.25rem,2vw,1.8rem)!important}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-primary .card{background:#202024;border:1px solid #38383d;border-radius:1.35rem}
+.container-fluid[data-tapo-skin="dark"] .tapo-skin-primary .card-body{padding:1.35rem}
+.container-fluid[data-tapo-skin="glass"]{background:radial-gradient(ellipse at 12% 0%,rgba(119,170,255,.18),transparent 42%),radial-gradient(ellipse at 92% 18%,rgba(190,150,255,.16),transparent 38%)}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-layout{grid-template-columns:minmax(0,1.5fr) minmax(230px,.8fr);gap:1.1rem}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-primary{display:flex;flex-direction:column;gap:.7rem}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-primary .card{background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.75);box-shadow:0 12px 36px rgba(40,55,90,.10)}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{position:sticky;top:.75rem;padding:.8rem;border:1px solid rgba(255,255,255,.7);border-radius:1.5rem;background:rgba(255,255,255,.34);backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);box-shadow:0 16px 42px rgba(40,55,90,.09)}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row{display:grid;grid-template-columns:1fr 1fr;gap:.65rem!important}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row>[class*="col-"]{width:auto}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary .card{background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.78);box-shadow:0 5px 18px rgba(40,55,90,.06)}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary .card-body{padding:.85rem}
+.container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary .fs-3{font-size:1.35rem!important}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr);gap:.5rem}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0!important;border-block:1px solid var(--bs-border-color);padding:.45rem 0}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row>[class*="col-"]{width:auto;padding:.35rem .65rem;border-right:1px solid var(--bs-border-color)}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row>[class*="col-"]:last-child{border-right:0}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary .card{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary .card-body{padding:.2rem .1rem}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary .fs-3{font-size:1.2rem!important;font-weight:650!important}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-primary .card{border:0;border-top:1px solid var(--bs-border-color);border-radius:0;background:transparent;box-shadow:none}
+.container-fluid[data-tapo-skin="minimal"] .tapo-skin-primary .card-body{padding:1rem 0}
+.container-fluid[data-tapo-skin] #export{min-width:100%}
+@media (min-width:1201px){
+ .container-fluid[data-tapo-skin] .tapo-skin-layout{gap:1.25rem}
+ .container-fluid[data-tapo-skin] #chart-viewport{min-height:320px}
+ .container-fluid[data-tapo-skin] #chart svg{height:320px}
+ .container-fluid[data-tapo-skin] #devices{font-size:.9rem}
+}
+@media (min-width:601px) and (max-width:1200px){
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr)}
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary{position:static}
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-layout{grid-template-columns:minmax(0,1fr)}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{position:static;display:block}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .container-fluid[data-tapo-skin] #chart-viewport{min-height:290px}
+ .container-fluid[data-tapo-skin] #chart svg{height:290px}
+}
+@media (max-width:600px){
+ .container-fluid[data-tapo-skin]{padding:.75rem!important}
+ .container-fluid[data-tapo-skin] #tapo-skin-bar{align-items:flex-start!important;gap:.55rem!important}
+ .container-fluid[data-tapo-skin] #tapo-skin-bar>span{width:100%;font-size:.75rem}
+ .container-fluid[data-tapo-skin] #tapo-skin-select{min-width:0!important;max-width: min(58vw,220px);font-size:.875rem}
+ .container-fluid[data-tapo-skin] h5{font-size:1.05rem}
+ .container-fluid[data-tapo-skin] .tapo-skin-layout{grid-template-columns:minmax(0,1fr);gap:.75rem}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary{position:static;display:block;padding:0}
+ .container-fluid[data-tapo-skin="light"] .tapo-skin-secondary>.row,
+ .container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary,
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary>.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem!important}
+ .container-fluid[data-tapo-skin="dark"] .tapo-skin-secondary>.row{display:contents}
+ .container-fluid[data-tapo-skin="minimal"] .tapo-skin-secondary>.row{grid-template-columns:repeat(2,minmax(0,1fr));gap:0!important}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .card-body{padding:.8rem}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .fs-3{font-size:clamp(1.05rem,5vw,1.35rem)!important;overflow-wrap:anywhere}
+ .container-fluid[data-tapo-skin] .tapo-skin-primary .card-body{padding:.85rem}
+ .container-fluid[data-tapo-skin] #chart-viewport{min-height:260px}
+ .container-fluid[data-tapo-skin] #chart svg{height:260px}
+ .container-fluid[data-tapo-skin] #chart-detail{padding:.55rem}
+ .container-fluid[data-tapo-skin] #chart-detail-energy{font-size:1rem}
+ .container-fluid[data-tapo-skin] #chart-frame .chart-y-axis-overlay{height:260px}
+ .container-fluid[data-tapo-skin] #chart-frame .chart-y-axis-overlay svg{height:260px}
+ .container-fluid[data-tapo-skin] #period,.container-fluid[data-tapo-skin] #device-filter{width:100%;min-width:0}
+ .container-fluid[data-tapo-skin] .tapo-skin-primary .d-flex.flex-wrap.align-items-end.gap-2.mb-2>div{flex:1 1 100%;min-width:0}
+ .container-fluid[data-tapo-skin] #export{width:100%;min-width:0}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .row>[class*="col-"]{min-width:0}
+ .container-fluid[data-tapo-skin] #plugin-settings .table-responsive{overflow:visible}
+ .container-fluid[data-tapo-skin] #plugin-settings table{width:100%;min-width:0;display:block;border:0}
+ .container-fluid[data-tapo-skin] #plugin-settings thead{display:none}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .7rem;padding:.65rem .75rem;border:1px solid var(--tapo-skin-border);border-radius:var(--tapo-skin-radius);background:var(--tapo-skin-panel);box-shadow:var(--tapo-skin-shadow)}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td{display:flex;justify-content:space-between;align-items:baseline;gap:.45rem;min-width:0;padding:.3rem 0;border:0!important;white-space:normal!important;text-align:right!important;font-size:.8rem}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:before{color:var(--tapo-skin-muted);font-size:.72rem;text-align:left;flex:0 1 auto}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(1),
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(2){grid-column:1/-1;justify-content:flex-start;text-align:left!important;font-weight:600}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(1):before{content:"Устройство:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(2):before{content:"Модель / IP:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(3):before{content:"Связь:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(4):before{content:"Мощность:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(5):before{content:"Напряжение:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(6):before{content:"Ток:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(7):before{content:"Сегодня:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(8):before{content:"Месяц:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td:nth-child(9):before{content:"Всего:"}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td[colspan]{grid-column:1/-1}
+ .container-fluid[data-tapo-skin] #plugin-settings tbody td[colspan]:before{content:none}
+ .container-fluid[data-tapo-skin] #settings-form .form-control,
+ .container-fluid[data-tapo-skin] #settings-form .form-select{width:100%;max-width:100%}
+ .container-fluid[data-tapo-skin] #plugin-settings .energy-actions>button{flex:1 1 100%}
+ .container-fluid[data-tapo-skin] #plugin-settings .btn{white-space:normal}
+ .container-fluid[data-tapo-skin] #plugin-settings summary{line-height:1.35}
+}
+@media (max-width:380px){
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .card-body{padding:.65rem}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .text-muted{font-size:.7rem!important}
+ .container-fluid[data-tapo-skin] .tapo-skin-secondary .fs-3{font-size:1rem!important}
+ .container-fluid[data-tapo-skin] #chart-viewport{min-height:230px}
+ .container-fluid[data-tapo-skin] #chart svg{height:230px}
+ .container-fluid[data-tapo-skin] #chart-frame .chart-y-axis-overlay,
+ .container-fluid[data-tapo-skin] #chart-frame .chart-y-axis-overlay svg{height:230px}
+ .container-fluid[data-tapo-skin] #chart-detail .chart-selection-heading{align-items:flex-start}
+}
+@media(prefers-reduced-motion:no-preference){
+ .container-fluid[data-tapo-skin] .card{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary{transition:box-shadow .2s ease,background .2s ease}
+ .container-fluid[data-tapo-skin="glass"] .tapo-skin-secondary:hover{box-shadow:0 20px 48px rgba(40,55,90,.14)}
+}
+
 </style>
 
 <script src="csv-download.js"></script>
@@ -126,26 +304,81 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  const SKIN_STORAGE_KEY = 'tapo-energy-ui-skin';
+  const skinRoot = document.querySelector('.container-fluid');
+  const skinSelect = document.getElementById('tapo-skin-select');
+  function applySkin(value, persist = false) {
+    const allowed = ['light', 'dark', 'glass', 'minimal'];
+    const skin = allowed.includes(value) ? value : 'light';
+    if (skinRoot) skinRoot.dataset.tapoSkin = skin;
+    if (skinSelect && skinSelect.value !== skin) skinSelect.value = skin;
+    if (persist) {
+      try { window.localStorage.setItem(SKIN_STORAGE_KEY, skin); } catch {}
+    }
+  }
+  let savedSkin = 'light';
+  try {
+    const storedSkin = window.localStorage.getItem(SKIN_STORAGE_KEY);
+    if (storedSkin) savedSkin = storedSkin;
+  } catch {}
+  applySkin(savedSkin);
+  skinSelect?.addEventListener('change', () => applySkin(skinSelect.value, true));
+  // Build independent presentation compositions around the existing data-bound
+  // elements. IDs, event handlers and Homebridge requests remain untouched.
+  function buildSkinLayout() {
+    const dashboard = document.getElementById('dashboard');
+    if (!dashboard || dashboard.querySelector('.tapo-skin-layout')) return;
+    const metrics = dashboard.querySelector(':scope > .row.g-3.mb-4');
+    const chartHeading = metrics?.nextElementSibling;
+    const chartCard = chartHeading?.nextElementSibling;
+    const exportBlock = chartCard?.nextElementSibling;
+    if (!metrics || !chartHeading || !chartCard || !exportBlock) return;
+    const layout = document.createElement('div');
+    layout.className = 'tapo-skin-layout';
+    const primary = document.createElement('section');
+    primary.className = 'tapo-skin-primary';
+    primary.setAttribute('aria-label', 'Основная статистика и история');
+    const secondary = document.createElement('aside');
+    secondary.className = 'tapo-skin-secondary';
+    secondary.setAttribute('aria-label', 'Сводные показатели и экспорт');
+    dashboard.insertBefore(layout, metrics);
+    layout.append(primary, secondary);
+    primary.append(chartHeading, chartCard);
+    secondary.append(metrics, exportBlock);
+  }
+  buildSkinLayout();
+  const skinLayoutObserver = new MutationObserver(() => buildSkinLayout());
+  const dashboardNode = document.getElementById('dashboard');
+  if (dashboardNode) skinLayoutObserver.observe(dashboardNode, { childList: true });
+
+
   const UI_TEXT = {
     en: {
+      'Оформление':'Appearance','Настройка сохраняется на этом устройстве':'Preference is saved on this device',
       'Общий счётчик электроэнергии':'Total electricity meter','Загружаем показания…':'Loading readings…','Текущая мощность':'Current power','Накопленная энергия':'Accumulated energy','По сохранённым счётчикам':'From saved meters','За сегодня':'Today','Сумма устройств':'Sum of devices','За месяц':'This month','История потребления':'Energy history','Выбранный интервал':'Selected interval','Выберите столбец, чтобы увидеть период.':'Select a bar to see the interval.','Потребление за выбранный период':'Consumption for selected period','Период':'Period','Устройство':'Device','Все устройства':'All devices','Скачать архив':'Download archive','Подготовить архив':'Prepare archive','Настройки плагина':'Plugin settings','Устройства':'Devices','Модель / IP':'Model / IP','Связь':'Connection','Мощность':'Power','Напряжение':'Voltage','Ток':'Current','Сегодня':'Today','Месяц':'Month','Всего':'Total','Данные плагина':'Plugin data','Сбросить интервал':'Reset interval','Очистить историю':'Clear history','Оставить данные для переустановки':'Keep data for reinstallation','Удалить историю и кэш плагина':'Delete plugin history and cache','В сети':'Online','Ошибка связи':'Connection error','Нет данных':'No data','Недоступна':'Unavailable','Все измерители мощности на связи':'All power meters are online','Нет полного набора актуальных показаний':'Not all current readings are available','Обновлено:':'Updated:','Ожидаем первый опрос':'Waiting for the first poll','Сбросить интервал':'Reset interval','Очистить историю':'Clear history','Сохранить настройки':'Save settings','Автоматически':'Automatic','Дата и время':'Date and time','Подготовить CSV':'Prepare CSV','Потребление энергии:':'Energy consumption:'
     },
     de: {
+      'Оформление':'Darstellung','Настройка сохраняется на этом устройстве':'Die Einstellung wird auf diesem Gerät gespeichert',
       'Общий счётчик электроэнергии':'Gesamtstromzähler','Загружаем показания…':'Messwerte werden geladen…','Текущая мощность':'Aktuelle Leistung','Накопленная энергия':'Gesamte Energie','По сохранённым счётчикам':'Aus gespeicherten Zählern','За сегодня':'Heute','Сумма устройств':'Summe der Geräte','За месяц':'Diesen Monat','История потребления':'Verbrauchsverlauf','Выбранный интервал':'Ausgewählter Zeitraum','Выберите столбец, чтобы увидеть период.':'Wählen Sie einen Balken, um den Zeitraum anzuzeigen.','Потребление за выбранный период':'Verbrauch im ausgewählten Zeitraum','Период':'Zeitraum','Устройство':'Gerät','Все устройства':'Alle Geräte','Скачать архив':'Archiv herunterladen','Подготовить архив':'Archiv vorbereiten','Настройки плагина':'Plugineinstellungen','Устройства':'Geräte','Модель / IP':'Modell / IP','Связь':'Verbindung','Мощность':'Leistung','Напряжение':'Spannung','Ток':'Strom','Сегодня':'Heute','Месяц':'Monat','Всего':'Gesamt','Данные плагина':'Plugindaten','Сбросить интервал':'Intervall zurücksetzen','Очистить историю':'Verlauf löschen','Оставить данные для переустановки':'Daten für Neuinstallation behalten','Удалить историю и кэш плагина':'Pluginverlauf und Cache löschen','В сети':'Online','Ошибка связи':'Verbindungsfehler','Нет данных':'Keine Daten','Недоступна':'Nicht verfügbar','Все измерители мощности на связи':'Alle Leistungsmesser sind erreichbar','Нет полного набора актуальных показаний':'Nicht alle aktuellen Messwerte verfügbar','Обновлено:':'Aktualisiert:','Ожидаем первый опрос':'Warte auf die erste Abfrage','Сохранить настройки':'Einstellungen speichern','Автоматически':'Automatisch','Дата и время':'Datum und Uhrzeit','Подготовить CSV':'CSV vorbereiten','Потребление энергии:':'Energieverbrauch:'
     },
     fr: {
+      'Оформление':'Apparence','Настройка сохраняется на этом устройстве':'Le choix est enregistré sur cet appareil',
       'Общий счётчик электроэнергии':'Compteur électrique global','Загружаем показания…':'Chargement des relevés…','Текущая мощность':'Puissance actuelle','Накопленная энергия':'Énergie cumulée','По сохранённым счётчикам':'D’après les compteurs enregistrés','За сегодня':'Aujourd’hui','Сумма устройств':'Total des appareils','За месяц':'Ce mois-ci','История потребления':'Historique de consommation','Выбранный интервал':'Intervalle sélectionné','Выберите столбец, чтобы увидеть период.':'Sélectionnez une barre pour voir la période.','Потребление за выбранный период':'Consommation sur la période sélectionnée','Период':'Période','Устройство':'Appareil','Все устройства':'Tous les appareils','Скачать архив':'Télécharger l’archive','Подготовить архив':'Préparer l’archive','Настройки плагина':'Paramètres du plugin','Устройства':'Appareils','Модель / IP':'Modèle / IP','Связь':'Connexion','Мощность':'Puissance','Напряжение':'Tension','Ток':'Courant','Сегодня':'Aujourd’hui','Месяц':'Mois','Всего':'Total','Данные плагина':'Données du plugin','Сбросить интервал':'Réinitialiser l’intervalle','Очистить историю':'Effacer l’historique','Оставить данные для переустановки':'Conserver les données pour réinstallation','Удалить историю и кэш плагина':'Supprimer l’historique et le cache','В сети':'En ligne','Ошибка связи':'Erreur de connexion','Нет данных':'Aucune donnée','Недоступна':'Indisponible','Обновлено:':'Mis à jour :','Ожидаем первый опрос':'En attente du premier relevé','Сохранить настройки':'Enregistrer les paramètres','Автоматически':'Automatique','Дата и время':'Date et heure'
     },
     es: {
+      'Оформление':'Apariencia','Настройка сохраняется на этом устройстве':'La preferencia se guarda en este dispositivo',
       'Общий счётчик электроэнергии':'Contador eléctrico general','Загружаем показания…':'Cargando lecturas…','Текущая мощность':'Potencia actual','Накопленная энергия':'Energía acumulada','По сохранённым счётчикам':'De los contadores guardados','За сегодня':'Hoy','Сумма устройств':'Suma de dispositivos','За месяц':'Este mes','История потребления':'Historial de consumo','Выбранный интервал':'Intervalo seleccionado','Выберите столбец, чтобы увидеть период.':'Seleccione una barra para ver el intervalo.','Потребление за выбранный период':'Consumo del periodo seleccionado','Период':'Periodo','Устройство':'Dispositivo','Все устройства':'Todos los dispositivos','Скачать архив':'Descargar archivo','Подготовить архив':'Preparar archivo','Настройки плагина':'Configuración del plugin','Устройства':'Dispositivos','Модель / IP':'Modelo / IP','Связь':'Conexión','Мощность':'Potencia','Напряжение':'Voltaje','Ток':'Corriente','Сегодня':'Hoy','Месяц':'Mes','Всего':'Total','Данные плагина':'Datos del plugin','Сбросить интервал':'Restablecer intervalo','Очистить историю':'Borrar historial','Оставить данные для переустановки':'Conservar datos para reinstalar','Удалить историю и кэш плагина':'Eliminar historial y caché','В сети':'En línea','Ошибка связи':'Error de conexión','Нет данных':'Sin datos','Недоступна':'No disponible','Обновлено:':'Actualizado:','Ожидаем первый опрос':'Esperando la primera consulta','Сохранить настройки':'Guardar configuración','Автоматически':'Automático','Дата и время':'Fecha y hora'
     },
     it: {
+      'Оформление':'Aspetto','Настройка сохраняется на этом устройстве':'La preferenza viene salvata su questo dispositivo',
       'Общий счётчик электроэнергии':'Contatore elettrico generale','Загружаем показания…':'Caricamento letture…','Текущая мощность':'Potenza attuale','Накопленная энергия':'Energia accumulata','По сохранённым счётчикам':'Dai contatori salvati','За сегодня':'Oggi','Сумма устройств':'Somma dispositivi','За месяц':'Questo mese','История потребления':'Cronologia consumi','Выбранный интервал':'Intervallo selezionato','Выберите столбец, чтобы увидеть период.':'Seleziona una barra per vedere l’intervallo.','Потребление за выбранный период':'Consumo nel periodo selezionato','Период':'Periodo','Устройство':'Dispositivo','Все устройства':'Tutti i dispositivi','Скачать архив':'Scarica archivio','Подготовить архив':'Prepara archivio','Настройки плагина':'Impostazioni plugin','Устройства':'Dispositivi','Модель / IP':'Modello / IP','Связь':'Connessione','Мощность':'Potenza','Напряжение':'Tensione','Ток':'Corrente','Сегодня':'Oggi','Месяц':'Mese','Всего':'Totale','Данные плагина':'Dati plugin','Сбросить интервал':'Reimposta intervallo','Очистить историю':'Cancella cronologia','В сети':'Online','Ошибка связи':'Errore di connessione','Нет данных':'Nessun dato','Недоступна':'Non disponibile','Сохранить настройки':'Salva impostazioni','Автоматически':'Automatico','Дата и время':'Data e ora'
     },
     pl: {
+      'Оформление':'Wygląd','Настройка сохраняется на этом устройстве':'Ustawienie jest zapisywane na tym urządzeniu',
       'Общий счётчик электроэнергии':'Główny licznik energii','Загружаем показания…':'Wczytywanie odczytów…','Текущая мощность':'Bieżąca moc','Накопленная энергия':'Zgromadzona energia','По сохранённым счётчикам':'Z zapisanych liczników','За сегодня':'Dzisiaj','Сумма устройств':'Suma urządzeń','За месяц':'W tym miesiącu','История потребления':'Historia zużycia','Выбранный интервал':'Wybrany przedział','Выберите столбец, чтобы увидеть период.':'Wybierz słupek, aby zobaczyć przedział.','Потребление за выбранный период':'Zużycie w wybranym okresie','Период':'Okres','Устройство':'Urządzenie','Все устройства':'Wszystkie urządzenia','Скачать архив':'Pobierz archiwum','Подготовить архив':'Przygotuj archiwum','Настройки плагина':'Ustawienia wtyczki','Устройства':'Urządzenia','Модель / IP':'Model / IP','Связь':'Połączenie','Мощность':'Moc','Напряжение':'Napięcie','Ток':'Prąd','Сегодня':'Dzisiaj','Месяц':'Miesiąc','Всего':'Łącznie','Данные плагина':'Dane wtyczki','Сбросить интервал':'Zresetuj przedział','Очистить историю':'Wyczyść historię','В сети':'Online','Ошибка связи':'Błąd połączenia','Нет данных':'Brak danych','Недоступна':'Niedostępna','Сохранить настройки':'Zapisz ustawienia','Автоматически':'Automatycznie','Дата и время':'Data i godzina'
     },
     uk: {
+      'Оформление':'Оформлення','Настройка сохраняется на этом устройстве':'Налаштування зберігається на цьому пристрої',
       'Общий счётчик электроэнергии':'Загальний лічильник електроенергії','Загружаем показания…':'Завантаження показників…','Текущая мощность':'Поточна потужність','Накопленная энергия':'Накопичена енергія','По сохранённым счётчикам':'За збереженими лічильниками','За сегодня':'За сьогодні','Сумма устройств':'Сума пристроїв','За месяц':'За місяць','История потребления':'Історія споживання','Выбранный интервал':'Вибраний інтервал','Выберите столбец, чтобы увидеть период.':'Виберіть стовпчик, щоб побачити період.','Потребление за выбранный период':'Споживання за вибраний період','Период':'Період','Устройство':'Пристрій','Все устройства':'Усі пристрої','Скачать архив':'Завантажити архів','Подготовить архив':'Підготувати архів','Настройки плагина':'Налаштування плагіна','Устройства':'Пристрої','Модель / IP':'Модель / IP','Связь':'Зв’язок','Мощность':'Потужність','Напряжение':'Напруга','Ток':'Струм','Сегодня':'Сьогодні','Месяц':'Місяць','Всего':'Усього','Данные плагина':'Дані плагіна','Сбросить интервал':'Скинути інтервал','Очистить историю':'Очистити історію','В сети':'У мережі','Ошибка связи':'Помилка зв’язку','Нет данных':'Немає даних','Недоступна':'Недоступна','Сохранить настройки':'Зберегти налаштування','Автоматически':'Автоматично','Дата и время':'Дата й час'
     }
   };
