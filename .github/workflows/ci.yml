@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'fix/settings-form-render', 'fix/archive-index-export-beta101-verify', 'beta/**', 'release/**', 'ui/**', 'fix/chart-x-labels-below-bars-beta24']
+    branches: [main, 'fix/settings-form-render', 'fix/archive-index-export-beta101-verify', 'beta/**', 'release/**', 'fix/chart-x-labels-below-bars-beta24']
   pull_request:
     branches: [main, 'beta/**']
 
