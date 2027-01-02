@@ -127,7 +127,7 @@ jobs:
           if npm view "$PACKAGE@$VERSION" version >/dev/null 2>&1; then
             echo "$PACKAGE@$VERSION is already visible in npm; skipping publish and leaving dist-tags unchanged."
           else
-            npm publish --access public --tag beta || echo "Publish command returned non-zero; checking whether npm accepted the upload and is still processing it."
+            npm publish --ignore-scripts --access public --tag beta || echo "Publish command returned non-zero; checking whether npm accepted the upload and is still processing it."
           fi
           for attempt in $(seq 1 36); do
             if [ "$(npm view "$PACKAGE@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
