@@ -1,5 +1,5 @@
 name: Publish beta to npm
-# beta.101: incremental CSV history index and cursor-based export
+# beta.108: global Glass UI styling; stable 0.1.10 layout preserved
 
 on:
   pull_request:
