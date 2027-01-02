@@ -118,6 +118,124 @@ body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],
 #devices td{white-space:nowrap}
 #devices td:first-child{white-space:normal;min-width:120px}
 #dashboard .energy-actions>button{flex:1 1 0;min-width:0;white-space:nowrap}
+
+/* Global Glass visual theme for the stable 0.1.10 layout.
+   Deliberately preserves the original DOM order, dimensions, typography,
+   spacing and counter placement. Presentation only: no data/API behavior. */
+:root{
+  --tapo-glass-bg:rgba(255,255,255,.52);
+  --tapo-glass-panel:rgba(255,255,255,.62);
+  --tapo-glass-panel-strong:rgba(255,255,255,.76);
+  --tapo-glass-border:rgba(255,255,255,.78);
+  --tapo-glass-shadow:0 8px 28px rgba(31,41,55,.09);
+  --tapo-glass-text:#202124;
+  --tapo-glass-muted:#62676e;
+  --tapo-glass-accent:#0a84ff;
+  --tapo-glass-table-hover:rgba(255,255,255,.36);
+}
+body.dark-mode,body[class*="dark-mode"],html.dark-mode,html[class*="dark-mode"],[data-bs-theme="dark"]{
+  --tapo-glass-bg:rgba(28,30,36,.58);
+  --tapo-glass-panel:rgba(38,40,48,.66);
+  --tapo-glass-panel-strong:rgba(43,45,54,.82);
+  --tapo-glass-border:rgba(255,255,255,.13);
+  --tapo-glass-shadow:0 10px 32px rgba(0,0,0,.24);
+  --tapo-glass-text:#f5f5f7;
+  --tapo-glass-muted:#b5bac3;
+  --tapo-glass-accent:#64aaff;
+  --tapo-glass-table-hover:rgba(255,255,255,.055);
+}
+.container-fluid{
+  color:var(--tapo-glass-text);
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(119,170,255,.18),transparent 42%),
+    radial-gradient(ellipse at 92% 18%,rgba(190,150,255,.16),transparent 38%);
+}
+.container-fluid .card,
+.container-fluid .alert,
+.container-fluid .chart-selection,
+.container-fluid details,
+.container-fluid .table-responsive{
+  background:var(--tapo-glass-panel);
+  border:1px solid var(--tapo-glass-border);
+  box-shadow:var(--tapo-glass-shadow);
+  backdrop-filter:blur(18px) saturate(1.35);
+  -webkit-backdrop-filter:blur(18px) saturate(1.35);
+}
+.container-fluid .card{color:var(--tapo-glass-text)}
+.container-fluid .alert{color:var(--tapo-glass-text)}
+.container-fluid .text-muted,
+.container-fluid .form-text,
+.container-fluid .small.text-muted{color:var(--tapo-glass-muted)!important}
+.container-fluid .form-control,
+.container-fluid .form-select{
+  color:var(--tapo-glass-text);
+  background-color:var(--tapo-glass-panel-strong);
+  border-color:var(--tapo-glass-border);
+}
+.container-fluid .form-control::placeholder{color:var(--tapo-glass-muted);opacity:1}
+.container-fluid .form-control:focus,
+.container-fluid .form-select:focus{
+  border-color:var(--tapo-glass-accent);
+  box-shadow:0 0 0 .2rem rgba(10,132,255,.16);
+}
+.container-fluid .btn-outline-secondary{
+  color:var(--tapo-glass-text);
+  border-color:var(--tapo-glass-border);
+  background:var(--tapo-glass-bg);
+}
+.container-fluid .btn-outline-secondary:hover{
+  color:var(--tapo-glass-text);
+  background:var(--tapo-glass-panel-strong);
+  border-color:var(--tapo-glass-accent);
+}
+.container-fluid .btn-primary,
+.container-fluid .btn-success,
+.container-fluid .btn-danger{
+  box-shadow:0 3px 12px rgba(31,41,55,.12);
+}
+.container-fluid .table{
+  --bs-table-color:var(--tapo-glass-text);
+  --bs-table-bg:transparent;
+  --bs-table-border-color:var(--tapo-glass-border);
+  --bs-table-hover-color:var(--tapo-glass-text);
+  --bs-table-hover-bg:var(--tapo-glass-table-hover);
+}
+.container-fluid .table-responsive{
+  overflow-x:auto;
+  border-radius:.75rem;
+}
+.container-fluid details{
+  border-radius:.9rem;
+  padding:.75rem;
+}
+.container-fluid details>summary{cursor:pointer}
+.container-fluid .chart-selection{
+  color:var(--tapo-glass-text);
+  border-radius:.75rem;
+}
+.container-fluid #chart{color:var(--tapo-glass-text)}
+.container-fluid #chart .axis{stroke:var(--tapo-glass-text);stroke-opacity:.24}
+.container-fluid #chart .chart-label,
+.container-fluid #chart .axis-label{fill:var(--tapo-glass-text)}
+.container-fluid #chart .bar{fill:#78aefb}
+.container-fluid #chart .bar.is-selected{fill:var(--tapo-glass-accent)}
+.container-fluid #power,
+.container-fluid #total,
+.container-fluid #today,
+.container-fluid #month,
+.container-fluid #period-energy,
+.container-fluid #chart-detail-energy{color:var(--tapo-glass-text)!important}
+.container-fluid #devices tr{background:transparent}
+.container-fluid #devices tr:hover{background:var(--tapo-glass-table-hover)}
+@media(prefers-reduced-motion:no-preference){
+  .container-fluid .card,
+  .container-fluid .btn,
+  .container-fluid .form-control,
+  .container-fluid .form-select{
+    transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease;
+  }
+}
+
 </style>
 
 <script src="csv-download.js"></script>
